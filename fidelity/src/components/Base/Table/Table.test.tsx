@@ -65,4 +65,30 @@ describe("Table", () => {
     expect(screen.getByRole("columnheader", { name: "Referenza" })).toHaveClass("sticky", "top-0", "px-3");
     expect(screen.getByRole("cell", { name: "Pasta 500 g" })).toHaveClass("px-3", "py-1.5");
   });
+
+  it("è il riferimento dei testi nascosti delle intestazioni, che così non allargano la pagina sul telefono", () => {
+    // Lo span sr-only è position absolute: se la tabella non è posizionata, il riquadro con
+    // overflow-x-auto non lo taglia e la pagina diventa larga quanto la tabella (es. 634 px su 390)
+    render(
+      <div className="overflow-x-auto">
+        <Table className="min-w-[40rem]">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Ordine</Table.Th>
+              <Table.Th className="text-right"><span className="sr-only">Azioni</span></Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+        </Table>
+      </div>
+    );
+
+    expect(screen.getByRole("table")).toHaveClass("relative", "min-w-[40rem]");
+  });
+
+  it("una classe di posizione passata dalla pagina sostituisce relative", () => {
+    render(<Table className="sticky"><Table.Tbody /></Table>);
+
+    expect(screen.getByRole("table")).toHaveClass("sticky");
+    expect(screen.getByRole("table")).not.toHaveClass("relative");
+  });
 });

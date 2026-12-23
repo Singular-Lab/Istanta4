@@ -158,10 +158,11 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
     };
 
     const etichettaNodo = `Nodo ${localNode.priority || 0}`;
-    const classiGruppo = "rounded-card border border-slate-200 bg-white p-4";
+    // Su telefono rientri e margini più stretti: i nodi annidati altrimenti spingono i pulsanti fuori dallo schermo
+    const classiGruppo = "min-w-0 rounded-card border border-slate-200 bg-white p-3 sm:p-4";
 
     return (
-        <div className="my-2 ml-4 border-l border-slate-200 py-2 pl-4">
+        <div className="my-2 ml-1 min-w-0 border-l border-slate-200 py-2 pl-2 sm:ml-4 sm:pl-4">
             {/* Intestazione con apertura/chiusura ed eliminazione del nodo */}
             <div className="flex items-center justify-between gap-3 rounded-control bg-slate-50 px-3 py-2">
                 <div className="flex items-center gap-3">
@@ -201,7 +202,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
 
             {/* Se il nodo non è collassato, mostra i dettagli */}
             {!isCollapsed && (
-                <div className="mt-3 space-y-4 pl-2">
+                <div className="mt-3 space-y-4 sm:pl-2">
                     <div className={classiGruppo}>
                         <FormField etichetta="Priorità" className="max-w-40">
                             <FormInput
@@ -213,7 +214,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
                     </div>
 
                     <div className={classiGruppo}>
-                        <div className="mb-3 flex items-center justify-between gap-3">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                             <h4 className="title-eyebrow">Condizioni</h4>
                             <Button
                                 type="button"
@@ -239,12 +240,12 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
                         {localNode.conditions && localNode.conditions.length > 0 && (
                             <div className="space-y-2">
                                 {localNode.conditions.map((cond, idx) => (
-                                    <div key={idx} className="flex items-center gap-2 rounded-control bg-slate-50 p-2">
+                                    <div key={idx} className="flex flex-wrap items-center gap-2 rounded-control bg-slate-50 p-2 sm:flex-nowrap">
                                         <FormSelect
                                             aria-label={`Campo della condizione ${idx + 1}`}
                                             value={cond.field}
                                             onChange={(e) => handleConditionChange(idx, 'field', e.target.value)}
-                                            className="w-1/3"
+                                            className="w-full sm:w-1/3"
                                         >
                                             <option value="">Seleziona campo</option>
                                             <option value="area">Area</option>
@@ -254,7 +255,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
                                             aria-label={`Operatore della condizione ${idx + 1}`}
                                             value={cond.operator}
                                             onChange={(e) => handleConditionChange(idx, 'operator', e.target.value)}
-                                            className="w-1/4"
+                                            className="w-full sm:w-1/4"
                                         >
                                             <option value="">Operatore</option>
                                             <option value="==">Uguale a (==)</option>
@@ -264,7 +265,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
                                             aria-label={`Valore della condizione ${idx + 1}`}
                                             value={cond.value}
                                             onChange={(e) => handleConditionChange(idx, 'value', e.target.value)}
-                                            className="w-1/3"
+                                            className="w-full sm:w-1/3"
                                         >
                                             {(() => {
                                                 if (cond.field === "area") {
@@ -420,7 +421,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
                     </div>
 
                     <div className={classiGruppo}>
-                        <div className="mb-3 flex items-center justify-between gap-3">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                             <h4 className="title-eyebrow">Nodi figli</h4>
                             <Button
                                 type="button"

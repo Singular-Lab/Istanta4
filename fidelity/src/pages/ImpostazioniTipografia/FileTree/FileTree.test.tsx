@@ -69,4 +69,19 @@ describe("Struttura delle cartelle del contratto tipografia", () => {
 
     expect(within(await screen.findByRole("dialog")).getByText(/insieme al suo nodo figlio/)).toBeInTheDocument();
   });
+
+  it("su telefono i pulsanti dei nodi annidati vanno a capo invece di uscire dallo schermo", () => {
+    const conCondizione = { ...nodo(1), conditions: [{ field: "area", operator: "==", value: "" }] } as FileTreeNode;
+    render(
+      <FileTree contratto={{ root: "root", root_file_tree: [conCondizione] }} canali={[]} aree={[]} onChange={vi.fn()} onCreateNew={vi.fn()} />
+    );
+
+    // Le righe con il titolo e il pulsante possono andare a capo
+    expect(screen.getByRole("button", { name: "Aggiungi condizione" }).parentElement).toHaveClass("flex-wrap");
+    expect(screen.getByRole("button", { name: "Aggiungi nodo figlio" }).parentElement).toHaveClass("flex-wrap");
+    // I campi della condizione stanno uno sotto l'altro, larghi quanto la riga, e affiancati da sm in su
+    const campo = screen.getByRole("combobox", { name: "Campo della condizione 1" });
+    expect(campo).toHaveClass("w-full", "sm:w-1/3");
+    expect(campo.parentElement).toHaveClass("flex-wrap", "sm:flex-nowrap");
+  });
 });

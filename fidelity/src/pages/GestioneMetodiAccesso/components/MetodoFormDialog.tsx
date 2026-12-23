@@ -326,7 +326,7 @@ const MetodoFormDialog = ({ open, provider, submitting = false, onClose, onSubmi
   return (
     <Dialog open={open} onClose={onClose} size="2xl">
       <Dialog.Panel className="overflow-hidden">
-        <form onSubmit={invia} className="flex max-h-[calc(100vh-8rem)] flex-col">
+        <form onSubmit={invia} className="flex max-h-[calc(100dvh-8rem)] flex-col">
           <Dialog.Title>
             <Lucide icon={modifica ? "PencilLine" : "KeyRound"} aria-hidden="true" className="h-5 w-5 text-primary" />
             {modifica ? `Modifica ${provider?.nome}` : "Nuovo metodo di accesso"}

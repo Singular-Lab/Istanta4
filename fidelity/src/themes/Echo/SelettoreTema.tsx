@@ -11,12 +11,37 @@ export const VOCI_TEMA: ReadonlyArray<{ valore: PreferenzaTema; etichetta: strin
   { valore: "sistema", etichetta: "Sistema", icona: "Monitor" },
 ];
 
+/** Le tre scelte come voci di un menu aperto, con la spunta su quella attuale. */
+function VociTema() {
+  const dispatch = useAppDispatch();
+  const preferenza = useAppSelector(selectPreferenzaTema);
+  return (
+    <>
+      {VOCI_TEMA.map((voce) => {
+        const scelta = voce.valore === preferenza;
+        return (
+          <Menu.Item key={voce.valore} onClick={() => dispatch(setPreferenzaTema(voce.valore))}>
+            <Lucide icon={voce.icona} aria-hidden="true" className="w-4 h-4 mr-2" />
+            <span className="flex-1">{voce.etichetta}</span>
+            {scelta && (
+              <>
+                <Lucide icon="Check" aria-hidden="true" className="w-4 h-4 ml-2 text-primary" />
+                <span className="sr-only">, scelto</span>
+              </>
+            )}
+          </Menu.Item>
+        );
+      })}
+    </>
+  );
+}
+
 /**
  * Scelta del tema nella barra in alto: Chiaro, Scuro o Sistema (segue il sistema operativo).
  * Il pulsante mostra l'icona della scelta attuale e la dice nel suo nome; nel menu la scelta ha la spunta.
+ * className va al contenitore del menu (per esempio per nasconderlo sul telefono).
  */
-export default function SelettoreTema() {
-  const dispatch = useAppDispatch();
+export default function SelettoreTema({ className }: { className?: string }) {
   const preferenza = useAppSelector(selectPreferenzaTema);
   const corrente =
     VOCI_TEMA.find((voce) => voce.valore === preferenza) ??
@@ -24,7 +49,7 @@ export default function SelettoreTema() {
     VOCI_TEMA[0];
 
   return (
-    <Menu>
+    <Menu className={className}>
       <Menu.Button
         as={IconButton}
         icona={corrente.icona}
@@ -35,22 +60,22 @@ export default function SelettoreTema() {
         className="rounded-full"
       />
       <Menu.Items className="w-44 text-sm text-slate-700">
-        {VOCI_TEMA.map((voce) => {
-          const scelta = voce.valore === preferenza;
-          return (
-            <Menu.Item key={voce.valore} onClick={() => dispatch(setPreferenzaTema(voce.valore))}>
-              <Lucide icon={voce.icona} aria-hidden="true" className="w-4 h-4 mr-2" />
-              <span className="flex-1">{voce.etichetta}</span>
-              {scelta && (
-                <>
-                  <Lucide icon="Check" aria-hidden="true" className="w-4 h-4 ml-2 text-primary" />
-                  <span className="sr-only">, scelto</span>
-                </>
-              )}
-            </Menu.Item>
-          );
-        })}
+        <VociTema />
       </Menu.Items>
     </Menu>
+  );
+}
+
+/**
+ * La stessa scelta dentro un altro menu, con il titolo "Tema" e una riga sotto: sul telefono sta nel
+ * menu dell'avatar, perché nella barra in alto non c'è posto per il suo pulsante.
+ */
+export function SceltaTemaNelMenu() {
+  return (
+    <>
+      <Menu.Header className="px-2 pb-1 pt-1.5 text-xs font-medium text-slate-500">Tema</Menu.Header>
+      <VociTema />
+      <Menu.Divider />
+    </>
   );
 }

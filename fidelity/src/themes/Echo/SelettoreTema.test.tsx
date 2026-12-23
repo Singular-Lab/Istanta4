@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createAppStore } from "@/stores/store";
 import { setPreferenzaTema } from "@/stores/temaSlice";
 import { CHIAVE_TEMA } from "@/themes/tema";
-import SelettoreTema from "./SelettoreTema";
+import { Menu } from "@/components/Base/Headless";
+import SelettoreTema, { SceltaTemaNelMenu } from "./SelettoreTema";
 
 // jsdom non implementa ResizeObserver, usato da Headless UI all'apertura del Menu
 globalThis.ResizeObserver ??= class {
@@ -80,5 +81,52 @@ describe("SelettoreTema", () => {
     await userEvent.keyboard("{ArrowDown}");
     await userEvent.keyboard("{Enter}");
     expect(negozio.getState().tema.preferenza).toBe("scuro");
+  });
+});
+
+describe("SceltaTemaNelMenu, nel menu dell'avatar sul telefono", () => {
+  const disegnaNelMenu = () => {
+    const negozio = createAppStore();
+    render(
+      <Provider store={negozio}>
+        <Menu>
+          <Menu.Button>Menu utente</Menu.Button>
+          <Menu.Items>
+            <SceltaTemaNelMenu />
+            <Menu.Item>Esci</Menu.Item>
+          </Menu.Items>
+        </Menu>
+      </Provider>
+    );
+    return negozio;
+  };
+
+  it("mette in cima al menu il titolo Tema e le tre scelte, prima delle altre voci", async () => {
+    disegnaNelMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Menu utente" }));
+
+    expect(screen.getByText("Tema")).toBeInTheDocument();
+    const voci = screen.getAllByRole("menuitem");
+    expect(voci.map((voce) => voce.textContent)).toEqual(["Chiaro, scelto", "Scuro", "Sistema", "Esci"]);
+  });
+
+  it("scegliere Sistema dal menu cambia la preferenza come il pulsante della barra", async () => {
+    const negozio = disegnaNelMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Menu utente" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Sistema" }));
+
+    expect(negozio.getState().tema.preferenza).toBe("sistema");
+    expect(localStorage.getItem(CHIAVE_TEMA)).toBe("sistema");
+  });
+
+  it("il pulsante della barra si può nascondere sul telefono", () => {
+    const negozio = createAppStore();
+    render(
+      <Provider store={negozio}>
+        <SelettoreTema className="max-sm:hidden" />
+      </Provider>
+    );
+
+    expect(screen.getByRole("button", { name: "Tema: Chiaro" }).closest(".max-sm\\:hidden")).not.toBeNull();
   });
 });

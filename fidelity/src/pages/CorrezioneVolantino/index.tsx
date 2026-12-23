@@ -7,6 +7,7 @@ import Segmenti from "@/components/Base/Segmenti";
 import Skeleton from "@/components/Base/Skeleton";
 import StatusBadge from "@/components/Base/StatusBadge";
 import withSessionCheck from "@/components/SessionChecker";
+import { soloDaComputer } from "@/components/Base/SoloDaComputer";
 import { useVolantinoDaCorreggere } from "@/query/correzioneVolantino";
 import { formatData } from "@/utils/format";
 import { useMemo } from "react";
@@ -127,4 +128,9 @@ function CorrezioneVolantino() {
   );
 }
 
-export default withSessionCheck(CorrezioneVolantino);
+// Sotto i 1024 px un avviso al posto della correzione, che si fa disegnando riquadri sulla pagina
+export default withSessionCheck(
+  soloDaComputer(CorrezioneVolantino, {
+    descrizione: "La correzione si fa disegnando e spostando i riquadri sulle pagine del volantino: serve uno schermo largo.",
+  })
+);

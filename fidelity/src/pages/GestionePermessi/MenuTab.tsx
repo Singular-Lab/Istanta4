@@ -1,3 +1,4 @@
+import SoloDaComputer from '@/components/Base/SoloDaComputer';
 import EditorMenu from './menu/EditorMenu';
 
 /**
@@ -5,5 +6,10 @@ import EditorMenu from './menu/EditorMenu';
  * (src/pages/GestionePermessi/menu/).
  */
 export default function MenuTab() {
-  return <EditorMenu />;
+  // Sotto i 1024 px un avviso al posto dell'editor: le voci si spostano trascinandole fra gruppi e aree
+  return (
+    <SoloDaComputer descrizione="I menu si compongono trascinando le voci fra gruppi e aree: servono uno schermo largo e il mouse.">
+      <EditorMenu />
+    </SoloDaComputer>
+  );
 }

@@ -12,7 +12,7 @@ import { lazy, startTransition, Suspense, useContext, useEffect, useState } from
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ElementoMenuFormattato, FormattedMenu, nestedMenu } from "./side-menu";
 import IndicatoreNavigazione from "./IndicatoreNavigazione";
-import SelettoreTema from "./SelettoreTema";
+import SelettoreTema, { SceltaTemaNelMenu } from "./SelettoreTema";
 import SideMenu from "./SideMenu";
 import { useSimpleBar } from "./useSimpleBar";
 import { useSorvoloMenu } from "./useSorvoloMenu";
@@ -34,6 +34,7 @@ import withSessionCheck, { AccessoPaginaContext } from "@/components/SessionChec
 import SwitchAccount from "@/components/SwitchAccount";
 import { useUser } from "@/context/UserContext.tsx";
 import { SocketProvider } from "@/hooks/useSocket";
+import { MEDIA_TELEFONO, useMedia } from "@/hooks/useMedia";
 import { useFetchAttivita, useFetchAvvisoManutenzione } from "@/query/query";
 import { useMutation } from "@tanstack/react-query";
 import { eSezioneMenu } from "../../../lib/accessi/sezioni";
@@ -88,6 +89,8 @@ function Layout() {
   const [notificationsPanel, setNotificationsPanel] = useState(false);
   const [activitiesPanel, setActivitiesPanel] = useState(false);
   const [activeMobileMenu, setActiveMobileMenu] = useState(false);
+  // Sul telefono la barra in alto non ha posto per tutti i comandi: il tema passa nel menu dell'avatar
+  const telefono = useMedia(MEDIA_TELEFONO);
   const [menuCompresso, setMenuCompresso] = useState(() => {
     try {
       return localStorage.getItem(CHIAVE_MENU_COMPRESSO) === "1";
@@ -440,13 +443,15 @@ function Layout() {
                   {/* Larghe quanto le icone: lo spazio che resta va al breadcrumb, che a 1280 altrimenti si tronca */}
                   <div className="flex items-center flex-none ml-auto">
                     <div className="flex items-center gap-1 ml-auto">
-                      <SelettoreTema />
+                      {/* Sul telefono il tema si sceglie dal menu dell'avatar: qui il posto serve a percorso e avatar */}
+                      <SelettoreTema className="max-sm:hidden" />
                       <IconButton
                         icona={isFullScreen ? "Minimize" : "Expand"}
                         etichetta={isFullScreen ? "Esci da schermo intero" : "Schermo intero"}
                         misura="lg"
                         suggerimento="bottom"
-                        variante="su-scuro" className="rounded-full"
+                        // Non sul telefono: su iPhone lo schermo intero non c'è, e lo spazio serve all'avatar
+                        variante="su-scuro" className="rounded-full max-sm:hidden"
                         onClick={() => {
                           if (isFullScreen) {
                             exitFullscreen();
@@ -512,6 +517,7 @@ function Layout() {
                         />
                       </Menu.Button>
                       <Menu.Items className="w-56 text-sm text-slate-700">
+                        {telefono && <SceltaTemaNelMenu />}
                         {user?.outsider == false && (
                           <>
                             <Menu.Item onClick={() => setSwitchAccount(true)}>

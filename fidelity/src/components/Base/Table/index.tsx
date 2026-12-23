@@ -61,7 +61,9 @@ function Table({
     >
       <table
         className={twMerge([
-          "w-full text-left",
+          // relative: i testi nascosti (sr-only, position absolute) delle intestazioni restano dentro
+          // il riquadro che fa scorrere la tabella; senza, su telefono allargano tutta la pagina
+          "relative w-full text-left",
           densita === "compatta" && "text-xs",
           dark && "bg-dark text-white",
           className,
@@ -193,6 +195,8 @@ export function PulsanteOrdinamento({ direzione, onClick, children, className }:
       onClick={onClick}
       className={twMerge(
         "group inline-flex select-none items-center gap-1.5 rounded-control hover:text-slate-800",
+        // Schermo a tocco: almeno 24 px di altezza per il dito
+        "touch:min-h-6",
         ANELLO_FOCUS,
         direzione && "text-slate-700",
         className

@@ -1,0 +1,13 @@
+/*
+ * Telefono: i campi di testo a 16 px. Sotto i 16 px Safari su iPhone ingrandisce la pagina
+ * quando si tocca un campo, e senza maximum-scale nel viewport (lo zoom con due dita deve
+ * restare possibile) non c'è altro modo di evitarlo. Nessun campo di Fidelity supera i 16 px
+ * (text-base), quindi !important non ne rimpicciolisce nessuno.
+ */
+@media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}

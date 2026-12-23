@@ -5,8 +5,8 @@
     "comune": {
       "moduli": [],
       "js": {
-        "gzip": 221,
-        "brotli": 182
+        "gzip": 224,
+        "brotli": 185
       },
       "css": {
         "gzip": 34,
@@ -20,8 +20,8 @@
         "src/router/loaderFunctions.ts"
       ],
       "js": {
-        "gzip": 433,
-        "brotli": 364
+        "gzip": 437,
+        "brotli": 367
       },
       "css": {
         "gzip": 98,
@@ -33,8 +33,8 @@
         "src/pages/HubLogin/index.tsx"
       ],
       "js": {
-        "gzip": 318,
-        "brotli": 267
+        "gzip": 324,
+        "brotli": 272
       },
       "css": {
         "gzip": 34,
@@ -48,8 +48,8 @@
         "src/pages/LavorazioniInCorso/index.tsx"
       ],
       "js": {
-        "gzip": 402,
-        "brotli": 342
+        "gzip": 414,
+        "brotli": 353
       },
       "css": {
         "gzip": 38,
@@ -63,8 +63,8 @@
         "src/pages/LavorazioniInCorso/DettagliLavorazioneInCorso/index.tsx"
       ],
       "js": {
-        "gzip": 505,
-        "brotli": 434
+        "gzip": 510,
+        "brotli": 439
       },
       "css": {
         "gzip": 39,
@@ -76,11 +76,11 @@
         "src/pages/MenaboPromo/index.tsx"
       ],
       "js": {
-        "gzip": 352,
-        "brotli": 297
+        "gzip": 363,
+        "brotli": 307
       },
       "css": {
-        "gzip": 34,
+        "gzip": 35,
         "brotli": 26
       }
     }

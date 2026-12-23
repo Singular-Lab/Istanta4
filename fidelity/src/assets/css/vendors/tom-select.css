@@ -54,6 +54,13 @@
     &.ts-wrapper.plugin-remove_button:not(.rtl) .item .remove {
         margin-left: theme("spacing.2");
     }
+    /* Schermo a tocco: la × che toglie una voce è larga e alta almeno 24 px per il dito */
+    @media (pointer: coarse) {
+        &.ts-wrapper.plugin-remove_button .item .remove {
+            min-width: 24px;
+            min-height: 24px;
+        }
+    }
     &.ts-wrapper .dropdown-header {
         border-color: theme("colors.slate.200");
         background-color: theme("colors.slate.100");

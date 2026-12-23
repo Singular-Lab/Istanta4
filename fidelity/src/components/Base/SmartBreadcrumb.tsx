@@ -125,12 +125,13 @@ const SmartBreadcrumb: React.FC<SmartBreadcrumbProps> = ({
   const breadcrumbItems = getBreadcrumbItems();
 
   return (
-    // Mai oltre il suo spazio nella barra. Da sm una riga sola: ogni voce ha una larghezza massima e
-    // si tronca con i puntini (il nome intero nel title), l'ultima prende lo spazio che resta e cede
-    // per ultima. Su mobile restano la GDO e la pagina corrente, che va al più su due righe.
-    // Il nome della GDO non si restringe: ha una sua larghezza massima e si tronca da solo.
+    // Mai oltre il suo spazio nella barra. Una riga sola: ogni voce ha una larghezza massima e si
+    // tronca con i puntini (il nome intero nel title), l'ultima prende lo spazio che resta e cede per
+    // ultima. Su telefono restano la GDO e la pagina corrente, tutte e due troncate su una riga.
+    // Da sm il nome della GDO non si restringe (ha una sua larghezza massima e si tronca da solo);
+    // su telefono cede spazio fino a 2,5 rem, altrimenti spingerebbe l'avatar fuori dallo schermo.
     <Breadcrumb light={light} small={small} className={`min-w-0 overflow-hidden ${className}`}>
-      <Breadcrumb.Link breadcrumbKey={"0"} to={startPage} className="flex-none max-w-[9rem] sm:max-w-[12rem]">
+      <Breadcrumb.Link breadcrumbKey={"0"} to={startPage} className="min-w-[2.5rem] max-w-[9rem] shrink sm:flex-none sm:max-w-[12rem]">
         <span className="block truncate" title={radice}>
           {radice}
         </span>
@@ -139,7 +140,7 @@ const SmartBreadcrumb: React.FC<SmartBreadcrumbProps> = ({
         {breadcrumbItems.map((item, index) => {
           return item.isLast ? (
             <Breadcrumb.Link key={index} breadcrumbKey={index + 1} to={item.path} active={true} className="min-w-0 max-sm:ml-4">
-              <span className="block max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate" title={item.label}>
+              <span className="block truncate" title={item.label}>
                 {item.label}
               </span>
             </Breadcrumb.Link>

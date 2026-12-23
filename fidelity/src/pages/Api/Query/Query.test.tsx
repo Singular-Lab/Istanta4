@@ -117,6 +117,14 @@ describe("Pagina Dati API", () => {
     expect(screen.getByText("Nessuna chiave")).toBeInTheDocument();
   });
 
+  it("le tabelle dei dati e delle chiavi scorrono nel loro riquadro: sul telefono non allargano la pagina", () => {
+    render(<MemoryRouter><DatiApiPage /></MemoryRouter>);
+
+    const tabelle = screen.getAllByRole("table");
+    expect(tabelle).toHaveLength(2);
+    for (const tabella of tabelle) expect(tabella.parentElement).toHaveClass("overflow-x-auto");
+  });
+
   it("mostra la chiave generata una volta sola", async () => {
     finti.genera.mockResolvedValue({ id_chiave: "k9", etichetta: "Sito", prefisso: "fid_zz99aabb", creata_il: "2026-11-30T10:00:00Z", scade_il: "2027-11-30T10:00:00Z", prova: false, chiave: `fid_zz99aabb${"0".repeat(40)}` });
     const utente = userEvent.setup();

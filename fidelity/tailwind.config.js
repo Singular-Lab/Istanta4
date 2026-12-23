@@ -353,6 +353,11 @@ export default /** @type {import('tailwindcss').Config} */({
     /* --------------------  PLUGINS  -------------------------- */
     plugins: [
         forms,
+        // touch: schermi a tocco (dito, non mouse). Lì i controlli piccoli crescono fino ai 24 px
+        // che servono per toccarli (WCAG 2.5.8); col mouse restano come sono
+        plugin(function ({ addVariant }) {
+            addVariant('touch', '@media (pointer: coarse)');
+        }),
         plugin(function ({ addBase, matchUtilities, addUtilities }) {
             // Tinte delle tonalità nel tema scuro (TINTE_SCURE): generate solo per le classi usate
             addUtilities(Object.fromEntries(

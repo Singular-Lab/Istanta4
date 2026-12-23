@@ -194,8 +194,8 @@ describe("SmartBreadcrumb nelle pagine dei punti vendita", () => {
 
     await screen.findByText("Condimento con tonno");
     const [fp, ...segmenti] = screen.getAllByRole("listitem");
-    // FP non si restringe mai
-    expect(fp).toHaveClass("flex-none");
+    // Da sm FP non si restringe; su telefono cede spazio fino a 2,5 rem, per lasciare posto all'avatar
+    expect(fp).toHaveClass("sm:flex-none", "shrink", "min-w-[2.5rem]");
     const intermedie = segmenti.slice(0, -1);
     const ultima = segmenti[segmenti.length - 1];
     for (const voce of intermedie) {
@@ -206,10 +206,11 @@ describe("SmartBreadcrumb nelle pagine dei punti vendita", () => {
       expect(voce).toHaveClass("max-w-[11rem]", "shrink-[8]", "max-sm:hidden");
     }
     expect(screen.getByTitle("Bologna Sant'Isaia 67/2")).toHaveTextContent("Bologna Sant'Isaia 67/2");
-    // L'ultima senza larghezza massima: da sm una riga con i puntini, su mobile al più due righe
+    // L'ultima senza larghezza massima: una riga con i puntini, anche su telefono (mai una lettera per riga)
     expect(ultima).toHaveClass("min-w-0");
     expect(ultima).not.toHaveClass("max-w-[11rem]");
-    expect(screen.getByTitle("Condimento con tonno")).toHaveClass("sm:truncate", "max-sm:line-clamp-2");
+    expect(screen.getByTitle("Condimento con tonno")).toHaveClass("block", "truncate");
+    expect(screen.getByTitle("Condimento con tonno")).not.toHaveClass("max-sm:line-clamp-2", "max-sm:[overflow-wrap:anywhere]");
   });
 
   it("la gestione mostra il nome del punto vendita del loader, senza richieste", async () => {
@@ -346,8 +347,8 @@ describe("SmartBreadcrumb, nome della GDO come prima voce", () => {
     apriConGdo({ ...GDO, nome });
 
     const [prima] = screen.getAllByRole("listitem");
-    // Non cede spazio alle altre voci ma ha una larghezza massima
-    expect(prima).toHaveClass("flex-none", "max-w-[9rem]", "sm:max-w-[12rem]");
+    // Da sm non cede spazio alle altre voci ma ha una larghezza massima; su telefono si restringe
+    expect(prima).toHaveClass("sm:flex-none", "max-w-[9rem]", "sm:max-w-[12rem]", "shrink");
     expect(screen.getByTitle(nome)).toHaveClass("block", "truncate");
     expect(screen.getByTitle(nome)).toHaveTextContent(nome);
   });
