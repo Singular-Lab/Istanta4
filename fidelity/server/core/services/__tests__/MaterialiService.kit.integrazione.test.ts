@@ -50,6 +50,21 @@ describeConDatabase('MaterialiService: kit delle viste Volantini e POP', () => {
     expect(istanta.getAllKitPerGestioneLavorazione).not.toHaveBeenCalled();
   });
 
+  it('TASK-7761b5e1: i file di Correggo si riconoscono dal nome del tipo di export, non dal codice', async () => {
+    const volantino = await creaKitRuntime({ titolo: 'Volantino pubblicato' });
+    // Correggo con il codice della joboption, per id e per codice salvato: non si contano
+    const correggo = await creaTipoExport('Qualita_CorreggoWEB', 'CORREGGO');
+    // Il codice CORREGGO con un altro nome e' un export qualsiasi: si conta
+    const stampa = await creaTipoExport('CORREGGO', 'Stampa web');
+    await creaFile({ nome: 'correggo-id.pdf', idRuntime: volantino.idRuntime, tipoExport: correggo, idOlimpoCloud: 'olimpo-c1' });
+    await creaFile({ nome: 'correggo-codice.pdf', idRuntime: volantino.idRuntime, tipoExportCodice: 'Qualita_CorreggoWEB', idOlimpoCloud: 'olimpo-c2' });
+    await creaFile({ nome: 'stampa.pdf', idRuntime: volantino.idRuntime, tipoExport: stampa, idOlimpoCloud: 'olimpo-s', mime: 'application/pdf' });
+
+    const pagina = await service.getVolantini({ periodo: 'attivi' }, req);
+
+    expect(pagina.kit[0]).toMatchObject({ id: volantino.idRuntime, numeroFile: 1 });
+  });
+
   it('Volantini attivi: cerca nel titolo del kit e nel nome della promo, a pagine', async () => {
     const primo = await creaKitRuntime({ titolo: 'Superstore Toscana', nomePromo: 'Sottocosto ottobre' });
     await creaKitRuntime({ promo: { idGdo: primo.idGdo, idPromo: primo.idPromo }, titolo: 'Ipermercati Lazio' });
@@ -86,6 +101,8 @@ describeConDatabase('MaterialiService: kit delle viste Volantini e POP', () => {
     const inRevisione = await creaKitRuntime({ promo, tipoLavorazione: 2, statoLavorazione: 'IN_REVISIONE' });
     await creaFile({ nome: 'a.pdf', idRuntime: pop.idRuntime });
     await creaFile({ nome: 'b.pdf', idRuntime: pop.idRuntime });
+    // TASK-7761b5e1: il file salvato col solo codice e' di Correggo se il tipo con quel codice ha nome Correggo
+    await creaTipoExport('CORREGGO');
     await creaFile({ nome: 'c.pdf', idRuntime: pop.idRuntime, tipoExportCodice: 'CORREGGO' });
     await creaFile({ nome: 'd.pdf', idRuntime: inRevisione.idRuntime });
     await creaKitRuntime({ nomePromo: 'Solo volantini' });

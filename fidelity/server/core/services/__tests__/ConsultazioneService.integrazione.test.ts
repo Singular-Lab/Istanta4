@@ -105,6 +105,7 @@ describeConDatabase('ConsultazioneService', () => {
     await creaKitRuntime({ promo, titolo: 'Manuale', tipo: 'MANUALE' });
     await creaKitRuntime({ nomePromo: 'Di un\'altra GDO', titolo: 'Altro VOL' });
     const copertina = await creaFile({ nome: 'volantino.pdf', idRuntime: nostro.idRuntime, tipoExport: vol, idOlimpoCloud: 'olimpo-1', mime: 'application/pdf' });
+    await creaTipoExport('CORREGGO');
     await creaFile({ nome: 'correggo.pdf', idRuntime: nostro.idRuntime, tipoExportCodice: 'CORREGGO', idOlimpoCloud: 'olimpo-c' });
 
     const pagina = await service.getVolantini({ periodo: 'attivi' }, della(nostro));
@@ -259,6 +260,7 @@ describeConDatabase('ConsultazioneService', () => {
     const nostro = await creaKitRuntime({ nomePromo: 'Natale' });
     await creaFile({ nome: 'volantino.pdf', idRuntime: nostro.idRuntime, tipoExport: vol, idOlimpoCloud: 'olimpo-1', mime: 'application/pdf' });
     await creaFile({ nome: 'social.jpg', idRuntime: nostro.idRuntime, tipoExportCodice: 'WEB', idOlimpoCloud: 'olimpo-2', mime: 'image/jpeg' });
+    await creaTipoExport('CORREGGO');
     await creaFile({ nome: 'correggo.pdf', idRuntime: nostro.idRuntime, tipoExportCodice: 'CORREGGO', idOlimpoCloud: 'olimpo-c' });
     const inRevisione = await creaKitRuntime({ idGdo: nostro.idGdo, statoLavorazione: 'IN_REVISIONE' });
     const altrui = await creaKitRuntime({});
@@ -277,6 +279,7 @@ describeConDatabase('ConsultazioneService', () => {
     const nostro = await creaKitRuntime({});
     const ambito = della(nostro);
     const pdf = await creaFile({ nome: 'volantino (Lavorazione: 3).pdf', idRuntime: nostro.idRuntime, idOlimpoCloud: 'olimpo-1', mime: 'application/pdf' });
+    await creaTipoExport('CORREGGO');
     const correggo = await creaFile({ nome: 'correggo.pdf', idRuntime: nostro.idRuntime, tipoExportCodice: 'CORREGGO', idOlimpoCloud: 'olimpo-c' });
     const inRevisione = await creaKitRuntime({ idGdo: nostro.idGdo, statoLavorazione: 'IN_REVISIONE' });
     const nonPubblicato = await creaFile({ nome: 'bozza.pdf', idRuntime: inRevisione.idRuntime, idOlimpoCloud: 'olimpo-b' });
@@ -307,6 +310,7 @@ describeConDatabase('ConsultazioneService', () => {
     const automatico = await creaKitRuntime({ idGdo: manuale.idGdo });
     await creaFile({ nome: 'cartello-1.pdf', idRuntime: manuale.idRuntime, tipoExport: pdf, idOlimpoCloud: 'o1', meta: { codice_referenza: { content: '0014823' } } });
     await creaFile({ nome: 'cartello-2.pdf', idRuntime: lazio.idRuntime, tipoExport: pdf, idOlimpoCloud: 'o2' });
+    await creaTipoExport('CORREGGO');
     await creaFile({ nome: 'correggo.pdf', idRuntime: manuale.idRuntime, tipoExportCodice: 'CORREGGO', idOlimpoCloud: 'oc' });
     await creaFile({ nome: 'bozza.pdf', idRuntime: bozza.idRuntime, idOlimpoCloud: 'ob' });
     await creaFile({ nome: 'volantino.pdf', idRuntime: automatico.idRuntime, idOlimpoCloud: 'ov' });

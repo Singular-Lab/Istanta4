@@ -19,7 +19,7 @@ import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
 import clsx from "clsx";
 import React, { FC, useMemo, useState } from "react";
 import { FileItemKit, OggettoTipiDiExport } from "../../../../lib/types";
-import { EXPORT_DI_SISTEMA } from "../../../../lib/enums";
+import { eExportCorreggo } from "../../../../lib/enums";
 
 interface FileRevisionTableProps {
   filesData: FileItemKit[];
@@ -180,7 +180,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
   // Get unique export types for filter (excluding WEB and CORREGGO)
   const availableExportTypes = useMemo(() => {
     return tipiDiExportInKit.filter(tipo =>
-      tipo.codice !== "WEB" && tipo.codice !== EXPORT_DI_SISTEMA.CORREGGO
+      tipo.codice !== "WEB" && !eExportCorreggo(tipo.nome)
     );
   }, [tipiDiExportInKit]);
 

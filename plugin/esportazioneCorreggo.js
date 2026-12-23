@@ -17,7 +17,8 @@
  *     bollino che non copre nessun box, che copre due box allo stesso modo o senza testo, e un box con piu'
  *     bollini fermano l'export prima di svuotare. Voce assente o vuota: niente bollini. Correggo.Alias c'e'
  *     sempre nei box esportati verso Correggo, "" senza bollino (TASK-f458dc76, aliasDelBox).
- * Valgono solo per il tipo di export CORREGGO: con gli altri i campi non compaiono e non contano.
+ * Valgono solo per il tipo di export Correggo: con gli altri i campi non compaiono e non contano. Il tipo di export
+ * Correggo si riconosce dal titolo, non dal codice (TASK-7761b5e1, eCorreggo).
  *
  * Modulo puro, senza dipendenze: l'intervallo lo legge confronti.pagineDellIntervallo, lo stesso dello
  * svuotamento, che il chiamante passa. Usato da ficoProcess e dalla schermata Impostazioni.
@@ -25,7 +26,9 @@
 
 const EsportazioneCorreggo = {
 
-    CODICE_EXPORT: "CORREGGO",
+    /// TASK-7761b5e1: l'export Correggo si riconosce dal titolo del tipo di export, senza spazi ai lati e in
+    /// minuscolo uguale a questo, non dal codice: il codice e' il nome della joboption e si puo' cambiare.
+    TITOLO_EXPORT: "correggo",
     SEZIONE: "esportazioneCorreggo",
     TIPO_VOCE: "opzioneExportCorreggo",
     INTERVALLO_PAGINE: "intervalloPagine",
@@ -49,10 +52,15 @@ const EsportazioneCorreggo = {
     /// cancella appena fatto il PDF; se ne resta uno (InDesign interrotto a meta'), all'export dopo si ricrea pulito.
     LIVELLO_CENSURA: "CENSURA_CORREGGO",
 
+    /// TASK-7761b5e1: vero se il titolo e' quello dell'export Correggo. Uguale, non "contiene"; vuoto o mancante: no.
+    eCorreggo(titoloExport) {
+        return String(titoloExport == null ? "" : titoloExport).trim().toLowerCase() === this.TITOLO_EXPORT;
+    },
+
     /// Quali campi mostrare nella scheda Esporta: solo per l'export CORREGGO, e solo quelli con la voce
     /// accesa. valoreDi(idSezione, idVoce) e' pluginMiddleware.valoreImpostazione: una voce assente vale spenta.
-    opzioniVisibili(codiceExport, valoreDi) {
-        const correggo = codiceExport === this.CODICE_EXPORT && typeof valoreDi === "function";
+    opzioniVisibili(titoloExport, valoreDi) {
+        const correggo = this.eCorreggo(titoloExport) && typeof valoreDi === "function";
         return {
             intervalloPagine: correggo && valoreDi(this.SEZIONE, this.INTERVALLO_PAGINE) === true,
             promoAlias: correggo && valoreDi(this.SEZIONE, this.PROMO_ALIAS) === true
@@ -62,8 +70,8 @@ const EsportazioneCorreggo = {
     /// I20-1316: la sigla del simbolo di censura se il campo Pagine nascoste va mostrato, altrimenti null. Serve
     /// l'export CORREGGO, la voce pagineNascoste accesa e la voce simboloCensura compilata: senza sigla il Plugin
     /// non saprebbe con cosa coprire le pagine, e il campo non compare.
-    simboloDiCensura(codiceExport, valoreDi) {
-        if (codiceExport !== this.CODICE_EXPORT || typeof valoreDi !== "function"
+    simboloDiCensura(titoloExport, valoreDi) {
+        if (!this.eCorreggo(titoloExport) || typeof valoreDi !== "function"
             || valoreDi(this.SEZIONE, this.PAGINE_NASCOSTE) !== true) {
             return null;
         }
@@ -171,8 +179,8 @@ const EsportazioneCorreggo = {
 
     /// IST-462: il nome del livello dei bollini, se l'export e' CORREGGO e la voce livelloBollini e' compilata;
     /// altrimenti null, e i bollini non si cercano.
-    livelloDeiBollini(codiceExport, valoreDi) {
-        if (codiceExport !== this.CODICE_EXPORT || typeof valoreDi !== "function") {
+    livelloDeiBollini(titoloExport, valoreDi) {
+        if (!this.eCorreggo(titoloExport) || typeof valoreDi !== "function") {
             return null;
         }
         const nome = valoreDi(this.SEZIONE, this.LIVELLO_BOLLINI);

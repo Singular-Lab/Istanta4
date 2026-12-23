@@ -4,7 +4,7 @@
  *   - campo Pagine: "1-4", "3,7,9", "1-4,7"; PDF, pagine e box inviati sono solo quelli; vuoto, tutto;
  *     un intervallo sbagliato o una pagina che non c'e' fermano l'export prima di svuotare;
  *   - Alias della promo: compilato, il pacchetto porta "promo": { "promoAlias": ... }; vuoto, come prima.
- * Solo per il tipo di export CORREGGO.
+ * Solo per il tipo di export Correggo, riconosciuto dal titolo e non dal codice (TASK-7761b5e1).
  *
  * Il modulo esportazioneCorreggo.js e la schermata si caricano come sono; l'intervallo lo legge il
  * confronti.pagineDellIntervallo vero. L'esportazione, che vive in InDesign, si prova sul sorgente.
@@ -20,6 +20,7 @@ const SchermataImpostazioni = require("../../plugin/impostazioni/schermata");
 const confronti = require("../../plugin/confronti.js");
 
 const FICO = leggiFileDelPlugin("ficoProcess.js").replace(/\r/g, "");
+const INDEX_NEW = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
 const HTML = leggiFileDelPlugin("index.html").replace(/\r/g, "");
 
 const DODICI = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
@@ -87,6 +88,38 @@ test("senza alias il pacchetto non ha la promo, come prima", () => {
     for (const vuoto of ["", "   ", null, undefined]) {
         assert.strictEqual(EsportazioneCorreggo.promoDelPacchetto(vuoto), null, JSON.stringify(vuoto));
     }
+});
+
+/* ---- quale tipo di export e' Correggo ---- */
+
+test("TASK-7761b5e1: l'export Correggo si riconosce dal titolo, senza spazi ai lati e senza badare alle maiuscole", () => {
+    for (const titolo of ["Correggo", "CORREGGO", "correggo", "  Correggo "]) {
+        assert.strictEqual(EsportazioneCorreggo.eCorreggo(titolo), true, JSON.stringify(titolo));
+    }
+});
+
+test("TASK-7761b5e1: un titolo diverso, anche se contiene correggo, o vuoto non e' l'export Correggo", () => {
+    for (const titolo of ["Qualita_CorreggoWEB", "Correggo WEB", "VOL", "", "   ", null, undefined]) {
+        assert.strictEqual(EsportazioneCorreggo.eCorreggo(titolo), false, JSON.stringify(titolo));
+    }
+});
+
+test("TASK-7761b5e1: col titolo Correggo i campi si vedono qualunque sia il codice; il codice CORREGGO da solo non basta", () => {
+    const tipi = [{ titolo: "Correggo", codice: "Qualita_CorreggoWEB" }, { titolo: "Stampa web", codice: "CORREGGO" }];
+    const visibili = tipi.map(t => EsportazioneCorreggo.opzioniVisibili(t.titolo, valoriCon(["intervalloPagine", "promoAlias"])));
+    assert.deepStrictEqual(visibili, [{ intervalloPagine: true, promoAlias: true }, { intervalloPagine: false, promoAlias: false }]);
+});
+
+test("TASK-7761b5e1: Plugin e scheda Esporta scelgono l'export Correggo dal titolo, la joboption resta quella del codice", () => {
+    const membro = FICO.substring(FICO.indexOf("eExportCorreggo: function"), FICO.indexOf("mostraOpzioniCorreggo: function"));
+    assert.ok(membro.includes("EsportazioneCorreggo.eCorreggo(tipoExport.titolo)"), "ficoProcess.eExportCorreggo legge il titolo");
+    assert.ok(INDEX_NEW.includes("if (ficoProcess.eExportCorreggo(itemTipoExport)) {"), "indexNew sceglie dal titolo");
+    assert.ok(!INDEX_NEW.includes('itemTipoExport.codice == "CORREGGO"'), "niente piu' scelta dal codice");
+    for (const f of ["opzioniVisibili", "simboloDiCensura", "livelloDeiBollini"]) {
+        assert.ok(FICO.includes("EsportazioneCorreggo." + f + "(tipoExportObj.titolo,"), f);
+        assert.ok(!FICO.includes("EsportazioneCorreggo." + f + "(tipoExportObj.codice,"), f + " col codice");
+    }
+    assert.ok(FICO.includes("app.pdfExportPresets.itemByName(tipoExportObj.codice)"), "la joboption si cerca ancora per codice");
 });
 
 /* ---- quando si vedono i campi ---- */
@@ -165,7 +198,7 @@ test("la scheda Esporta ha i due campi, nascosti finche' non servono, e la scelt
     }
     assert.ok(HTML.includes('id="paginePerCorreggo"') && HTML.includes('id="aliasPromoCorreggo"'));
     const scelta = FICO.substring(FICO.indexOf("selezionatoTipoDiExport: function"), FICO.indexOf("creaBannerAvviso: function"));
-    assert.ok(scelta.includes("this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.codice : null);"));
+    assert.ok(scelta.includes("this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.titolo : null);"));
 });
 
 test("TASK-1cbe82be: i campi stanno a sinistra come tendina e pulsante, larghi la riga e alti da leggersi", () => {
@@ -741,7 +774,7 @@ test("IST-462: gli oggetti del livello e del gruppo si risolvono col tipo vero p
 });
 
 test("IST-462: i bollini si controllano prima di svuotare il volantino gia' esportato", () => {
-    const livello = ESPORTAZIONE.indexOf("const livelloBollini = EsportazioneCorreggo.livelloDeiBollini(tipoExportObj.codice,");
+    const livello = ESPORTAZIONE.indexOf("const livelloBollini = EsportazioneCorreggo.livelloDeiBollini(tipoExportObj.titolo,");
     const controllo = ESPORTAZIONE.indexOf("ficoProcess.bolliniPerCorreggo(app.activeDocument, livelloBollini, pagineScelte, pagineNascoste)");
     const blocco = ESPORTAZIONE.indexOf('messaggioUtente("Code FIP-24 Esportazione verso Correggo bloccata');
     const svuota = ESPORTAZIONE.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/');

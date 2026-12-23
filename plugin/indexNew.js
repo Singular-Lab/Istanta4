@@ -12853,7 +12853,8 @@ async function esportaMateriale(sender)
 
         scaricaContenutoKit(idKitLavorazione, true, async function () {
             setTimeout(function(){showLoading("Esportazione in corso...");},200);
-            if (itemTipoExport.codice == "CORREGGO") {
+            //TASK-7761b5e1: Correggo si riconosce dal titolo del tipo di export, non dal codice (nome della joboption).
+            if (ficoProcess.eExportCorreggo(itemTipoExport)) {
                 ficoProcess.processCorreggoExport(itemTipoExport);
             }
             else {

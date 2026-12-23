@@ -5,7 +5,7 @@ import withSessionCheck from "@/components/SessionChecker";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { useLoaderData, useParams, useRevalidator } from "react-router-dom";
-import { EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from "../../../lib/enums";
+import { eExportCorreggo, EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
 import { FileItemKit, RUNTIME_KIT } from "../../../lib/types";
 import { KitProvider, KitType, useKit } from "./context/KitContext";
@@ -301,7 +301,7 @@ const DettaglioKit: React.FC = () => {
   // Find correggo export type
   const correggoExport = useMemo(() => {
     return kit?.tipiExport?.find(
-      (tipo) => tipo.codice_tipiexport === EXPORT_DI_SISTEMA.CORREGGO
+      (tipo) => eExportCorreggo(tipo.nome_tipiexport)
     )?.id_tipiexport ?? null;
   }, [kit?.tipiExport]);
 

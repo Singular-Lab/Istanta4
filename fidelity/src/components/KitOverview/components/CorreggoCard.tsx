@@ -6,7 +6,7 @@ import StatusBadge from "@/components/Base/StatusBadge";
 import type { TonoStato } from "@/constants/stati";
 import { formatDataOra } from "@/utils/format";
 import { FC, useMemo } from "react";
-import { EXPORT_DI_SISTEMA, STATO_LOG_FILE } from "../../../../lib/enums";
+import { eExportCorreggo, STATO_LOG_FILE } from "../../../../lib/enums";
 import { FileItemKit, OggettoTipiDiExport } from "../../../../lib/types";
 
 interface CorreggoCardProps {
@@ -25,11 +25,11 @@ const CorreggoCard: FC<CorreggoCardProps> = ({ correggoFile: correggoFileProp, f
   const correggoFile = useMemo(() => {
     // Use pre-identified file if provided (preferred path)
     if (correggoFileProp) return correggoFileProp;
-    // Fallback: search in filesData by codice or UUID lookup
+    // Fallback: il tipo di export del file, per id o per codice salvato; e' Correggo se lo dice il nome (TASK-7761b5e1)
     return filesData.find(f => {
-      if (f.tipo_export_codice) return f.tipo_export_codice === EXPORT_DI_SISTEMA.CORREGGO;
-      const exportType = tipiDiExportInKit.find(t => t.tipoDiExportGuidID === f.tipo_export);
-      return exportType?.codice === EXPORT_DI_SISTEMA.CORREGGO;
+      const exportType = tipiDiExportInKit.find(t => t.tipoDiExportGuidID === f.tipo_export)
+        ?? (f.tipo_export_codice ? tipiDiExportInKit.find(t => t.codice === f.tipo_export_codice) : undefined);
+      return eExportCorreggo(exportType?.nome);
     });
   }, [correggoFileProp, filesData, tipiDiExportInKit]);
 

@@ -65,7 +65,10 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
   });
 
   /** Olimpo e Correggo finti dietro fetch; i log del file e le attivita' simulati sul modello. */
-  function prepara(rispostaCorreggo: unknown, logEsistenti: RigaLog[]) {
+  /** TASK-7761b5e1: il tipo di export Correggo si riconosce dal nome, non dal codice. */
+  const TIPO_CORREGGO = { id: 'tipo-correggo', codice: 'CORREGGO', nome: 'Correggo' };
+
+  function prepara(rispostaCorreggo: unknown, logEsistenti: RigaLog[], tipoExport: Record<string, string> = TIPO_CORREGGO) {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
       const url = String(input);
       chiamate.push({ url, init });
@@ -92,7 +95,7 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
       insertNewFileRuntime: vi.fn().mockResolvedValue({ id: 'file-1' }),
       updateSingleFileRuntime: vi.fn(),
     };
-    const tipoExportService = { getTipoExportById: vi.fn().mockResolvedValue({ id: 'tipo-correggo', codice: 'CORREGGO' }) };
+    const tipoExportService = { getTipoExportById: vi.fn().mockResolvedValue(tipoExport) };
     const dipendenze = [kitRuntimeService, tipoExportService, {}, {}, {}, {}, {}];
     const service = new FileManagementService(
       ...(dipendenze as unknown as ConstructorParameters<typeof FileManagementService>)
@@ -120,6 +123,26 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
     versione,
     stato: STATO_LOG_FILE.IN_ATTESA,
     logs: [{ messaggio: `caricamento v${versione}`, data_notifica: '2026-10-01T08:00:00.000Z', azione: 'Upload' }],
+  });
+
+  it('TASK-7761b5e1: il nome Correggo, in qualunque maiuscolo e con spazi ai lati, manda a Correggo anche con un altro codice', async () => {
+    for (const nome of ['CORREGGO', ' correggo ']) {
+      chiamate.length = 0;
+      fs.writeFileSync(temporaneo, PDF);
+      const { invia } = prepara({ result: 'ok', errorDetails: '' }, [], { id: 'tipo-correggo', codice: 'Qualita_CorreggoWEB', nome });
+
+      await invia();
+
+      expect(chiamataCorreggo().url).toBe(`${CORREGGO_FINTO}/UploadVolFromFP.ashx`);
+    }
+  });
+
+  it('TASK-7761b5e1: il codice CORREGGO con un altro nome non va a Correggo: e\' un PDF normale', async () => {
+    const { invia } = prepara({ result: 'ok', errorDetails: '' }, [], { id: 'tipo-correggo', codice: 'CORREGGO', nome: 'Stampa web' });
+
+    // Il pacchetto di Correggo non e' un elenco di referenze: il ramo del PDF normale lo rifiuta
+    await expect(invia()).rejects.toThrow();
+    expect(chiamate.filter(c => c.url.endsWith('/UploadVolFromFP.ashx'))).toHaveLength(0);
   });
 
   it('il .pack e\' lunghezza header (byte, big-endian) + header UTF-8 + lunghezza PDF + PDF, byte per byte', async () => {

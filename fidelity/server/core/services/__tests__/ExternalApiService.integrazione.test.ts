@@ -59,6 +59,18 @@ describeConDatabase('ExternalApiService.getFiles sul database', () => {
     expect(await nomi({ tipo_export: ['CORREGGO'], filters: [[filtro('reparto', 'equals', 'Ortofrutta')]] })).toEqual([]);
   });
 
+  it('TASK-7761b5e1: il tipo Correggo si riconosce dal nome: con un altro codice non si chiede, il codice CORREGGO con un altro nome si', async () => {
+    await svuotaTabelle('files_runtime', 'tipi_export');
+    const correggo = await creaTipoExport('Qualita_CorreggoWEB', ' Correggo ');
+    const stampa = await creaTipoExport('CORREGGO', 'Stampa web');
+    await creaFile({ nome: 'correggo-nuovo', tipoExport: correggo, meta: { reparto: 'Ortofrutta' } });
+    await creaFile({ nome: 'stampa-web', tipoExport: stampa, meta: { reparto: 'Ortofrutta' } });
+
+    expect(await nomi({ tipo_export: ['Qualita_CorreggoWEB'] })).toEqual([]);
+    expect(await nomi({ tipo_export: ['Qualita_CorreggoWEB'], filters: [[filtro('reparto', 'equals', 'Ortofrutta')]] })).toEqual([]);
+    expect(await nomi({ tipo_export: ['CORREGGO'] })).toEqual(['stampa-web']);
+  });
+
   it('not_equals tiene anche i file senza quel campo', async () => {
     await creaFile({ nome: 'vol-senza-reparto', tipoExport: vol, meta: { pagina: '1' } });
 
