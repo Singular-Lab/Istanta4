@@ -1925,6 +1925,14 @@ const confronti = {
     /// usano anche schedaRef e schedaFoto per offrire gli stessi pulsanti di "non corrispondente".
     NUOVA_VERSIONE_SUL_SERVER: "è stata caricata una nuova versione di questa foto sul server:",
 
+    /// IST-643: la differenza "nuova versione della foto sul server", riconosciuta dalla sua dicitura,
+    /// per mostrarla in blu nella scheda e nel Report Integrita': non e' un errore del box, e' una
+    /// novita' del server.
+    eNuovaVersioneSulServer(diff) {
+        return diff != null && typeof diff.difference === "string"
+            && diff.difference.startsWith(confronti.NUOVA_VERSIONE_SUL_SERVER);
+    },
+
     segnalazioniFotoCollegata(foto, esitoLink, fileNeiLinks, percorsoNeiLinks) {
         var nome = foto == null || foto.nomeFoto == null ? "" : String(foto.nomeFoto);
         var esito = esitoLink || {};

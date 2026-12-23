@@ -6404,6 +6404,15 @@ const schedaRef = {
             && confronti.eDifferenzaGrave(diff);
     },
 
+    /// IST-643: la nuova versione della foto sul server, in blu nella finestra. La riconosce il motore
+    /// di confronto (confronti.eNuovaVersioneSulServer).
+    differenzaNuovaVersione(diff) {
+        return typeof confronti !== "undefined" && confronti != null && typeof confronti.eNuovaVersioneSulServer === "function"
+            && confronti.eNuovaVersioneSulServer(diff);
+    },
+
+    COLORE_NUOVA_VERSIONE: "#1565c0",
+
     ciSonoDifferenzeGravi(differenze) {
         return Array.isArray(differenze) && differenze.some(d => this.differenzaGrave(d));
     },
@@ -6638,9 +6647,12 @@ const schedaRef = {
             const riquadro = $('<div class="riquadroDifferenza"></div>');
             //I20-1081: la differenza grave (il box di un altro tipo) arriva per prima ed e' tutta in rosso.
             const grave = gruppo.differenze.some(d => me.differenzaGrave(d));
+            //IST-643: il bordo e' blu solo se nel riquadro c'e' soltanto la nuova versione della foto
+            //sul server; con un'altra differenza accanto resta rosso, perche' c'e' anche un errore.
+            const soloNuovaVersione = !grave && gruppo.differenze.length > 0 && gruppo.differenze.every(d => me.differenzaNuovaVersione(d));
             riquadro.css(grave ? me.STILE_RIQUADRO_GRAVE : {
                 "border": "1px solid #e3e3e3",
-                "border-left": "3px solid #b21d1d",
+                "border-left": "3px solid " + (soloNuovaVersione ? me.COLORE_NUOVA_VERSIONE : "#b21d1d"),
                 "border-radius": "4px",
                 "padding": "6px 8px"
             });
@@ -6660,7 +6672,7 @@ const schedaRef = {
                 const riga = $('<div></div>');
                 riga.css({ "padding": indice === 0 ? "0 0 2px 0" : "4px 0 2px 0", "border-top": indice === 0 ? "none" : "1px dashed #e3e3e3" });
                 const problema = $('<div></div>').text(me.testoDifferenza(diff));
-                problema.css({ "font-size": "12px", "color": "#555555" });
+                problema.css({ "font-size": "12px", "color": me.differenzaNuovaVersione(diff) ? me.COLORE_NUOVA_VERSIONE : "#555555" });
                 //TASK-4b0592eb: la testata in due colonne, senza separatori: a sinistra il problema,
                 //che va a capo se serve; a destra i pulsanti (aggiungiAzioniDifferenza), che hanno lo
                 //spazio che chiedono. Sotto, i valori. Con i pulsanti in fondo restavano staccati dal problema.

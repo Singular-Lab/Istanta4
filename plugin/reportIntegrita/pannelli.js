@@ -754,6 +754,8 @@ const pannelli = {
                             //I20-1081: il box di un tipo diverso da quello del dato e' grave: in rosso,
                             //col segnale davanti e il modo di risolverlo.
                             this._evidenziaDifferenzaGrave(diffRow, diff);
+                            //IST-643: la nuova versione della foto sul server in blu.
+                            this._evidenziaNuovaVersione(diffRow, diff);
                             diffList.appendChild(diffRow);
                         });
                     }
@@ -1725,6 +1727,19 @@ const pannelli = {
         comeRisolvere.textContent = "Il box non e' del tipo che il dato chiede: usa Fix per rifarlo con il dato.";
         comeRisolvere.style.fontSize = "11px";
         riga.appendChild(comeRisolvere);
+        return true;
+    },
+
+    /// IST-643: la nuova versione della foto sul server (confronti.eNuovaVersioneSulServer) nella riga
+    /// del report: testo e bordo sinistro blu, il colore delle informazioni, invece del nero delle
+    /// altre segnalazioni. Le altre righe restano come sono.
+    _evidenziaNuovaVersione(riga, diff) {
+        if (riga == null || !confronti.eNuovaVersioneSulServer(diff)) {
+            return false;
+        }
+        riga.style.color = "#1565c0";
+        riga.style.borderLeft = "3px solid #1565c0";
+        riga.style.paddingLeft = "6px";
         return true;
     },
 
