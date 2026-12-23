@@ -489,16 +489,24 @@ public class TimoneBordoSpostatoTests
     }
 
     [Fact]
-    public void Il_bordo_si_ferma_dove_la_regola_non_lo_tiene()
+    public void Il_bordo_segue_il_mouse_dentro_i_limiti_e_si_aggancia_al_rilascio()
     {
         string s = Timone();
+        // i limiti si calcolano alla pressione: l'ultimo quarto che la regola tiene, nei due versi
+        int giu = s.IndexOf("document.addEventListener('pointerdown'", StringComparison.Ordinal);
+        Assert.True(giu >= 0);
+        string pressione = s.Substring(giu, s.IndexOf("function provaBordo(", giu, StringComparison.Ordinal) - giu);
+        Assert.Contains("provaBordo(bordoInCorso, bordoInCorso.minimo - PASSO_BORDO)", pressione);
+        Assert.Contains("provaBordo(bordoInCorso, bordoInCorso.massimo + PASSO_BORDO)", pressione);
+        // mentre si trascina niente scatti: il valore del mouse, fermato ai limiti
         int inizio = s.IndexOf("document.addEventListener('pointermove'", StringComparison.Ordinal);
         Assert.True(inizio >= 0, "il trascinamento del bordo segue il mouse");
         string f = s.Substring(inizio, s.IndexOf("function fineBordo(", inizio, StringComparison.Ordinal) - inizio);
-        Assert.Contains("arrotondaBordo(", f);
-        Assert.Contains("if (ottenuto !== prova) return;", f);
-        // al rilascio entra nella bozza come le altre modifiche
+        Assert.Contains("grezzo = Math.max(b.minimo, Math.min(b.massimo, grezzo));", f);
+        Assert.Contains("s1[x.id === b.voce.id ? b.chiave : b.opposta] = grezzo;", f);
+        // al rilascio si aggancia al quarto ed entra nella bozza come le altre modifiche
         string fine = Funzione(s, "function fineBordo(");
+        Assert.Contains("b.valore = arrotondaBordo(b.grezzo);", fine);
         Assert.Contains("segnaModifica();", fine);
         Assert.Contains("b.vicina[b.campoVicina] = 0;", fine);
     }
@@ -587,6 +595,30 @@ public class TimoneBordoSpostatoTests
         string f = s.Substring(inizio, 700);
         Assert.Contains("/^(INPUT|TEXTAREA|SELECT)$/", f);
         Assert.Contains("if (e.shiftKey) rifaiPasso(); else annullaPasso();", f);
+    }
+
+    // ------------------------------------------------------------------ l'allargamento
+
+    [Fact]
+    public void Allargando_si_usano_prima_le_caselle_libere_accanto()
+    {
+        string f = Funzione(Timone(), "function allarga(v, dcol, drig) {");
+        int accanto = f.IndexOf("var crescendo = col >= (v.colonne || 1) && rig >= (v.righe || 1);", StringComparison.Ordinal);
+        int griglie = f.IndexOf("var candidate = ", StringComparison.Ordinal);
+        Assert.True(accanto >= 0 && griglie > accanto, "le caselle accanto si provano prima di cercare un'altra griglia");
+        // ferma dov'e', poi indietro di quanto cresce (a sinistra o in alto), nella griglia di adesso
+        Assert.Contains("[[0, 0], [col - (v.colonne || 1), rig - (v.righe || 1)]].some(", f);
+        Assert.Contains("provaSistemare({ id: v.id, posizione: r * g.colonne + c + 1 }, col, rig, g, g, dentro, bl)", f);
+        // e senza muovere nessun altro
+        Assert.Contains("return x.id === v.id || !x.posizione || e.posizioni[x.id] === x.posizione;", f);
+        Assert.Contains("for (var k = 0; !accanto && k < candidate.length; k++) {", f);
+    }
+
+    [Fact]
+    public void Allargando_le_altre_referenze_non_scalano_indietro()
+    {
+        string f = Funzione(Timone(), "function allarga(v, dcol, drig) {");
+        Assert.Contains("var scalate = crescendo ? 0 : chiudiIBuchi(pagina);", f);
     }
 
     private static string RadiceApplicazione()

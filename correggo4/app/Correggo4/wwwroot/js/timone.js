@@ -5220,6 +5220,30 @@ var STILE_REPORT = `
         // j280: le caselle bloccate occupano posto anche loro, sia nel conto dell'area sia in
         // quello di quanta griglia serve
         var bl = blocchiDi(pagina.id);
+
+        /* IST-623: PRIMA LE CASELLE LIBERE ACCANTO. Allargando, la referenza cresceva solo a destra (e
+           in basso) dalla sua casella in alto a sinistra: nell'ultima colonna di una 3x3, con le caselle
+           a sinistra libere, la pagina passava alla 4x4 e restavano tre caselle vuote. Adesso si prova,
+           nella griglia di adesso e senza muovere nessun altro, prima a crescere da dove cresceva
+           sempre, poi dalla parte opposta (la casella della referenza torna indietro di quanto cresce).
+           Solo se nessuna delle due va, si fa come prima: si spingono le vicine o si cambia griglia. */
+        var crescendo = col >= (v.colonne || 1) && rig >= (v.righe || 1);
+        var accanto = null;
+        if (crescendo && v.posizione) {
+            var i0 = v.posizione - 1, c0 = i0 % g.colonne, r0 = Math.floor(i0 / g.colonne);
+            [[0, 0], [col - (v.colonne || 1), rig - (v.righe || 1)]].some(function (indietro) {
+                var c = c0 - indietro[0], r = r0 - indietro[1];
+                if (c < 0 || r < 0) return false;
+                var e = provaSistemare({ id: v.id, posizione: r * g.colonne + c + 1 }, col, rig, g, g, dentro, bl);
+                if (!e || e.sospesi.length) return false;
+                var fermi = dentro.concat(bl).every(function (x) {
+                    return x.id === v.id || !x.posizione || e.posizioni[x.id] === x.posizione;
+                });
+                if (fermi) accanto = e;
+                return fermi;
+            });
+        }
+
         /* j326: anche qui il conto era sbagliato nello stesso modo - sommava tutte le voci della
            pagina, compagni di gruppo compresi. Allargare una referenza su una pagina con dei
            gruppi faceva saltare la griglia molto piu' in alto del necessario, esattamente come
@@ -5260,8 +5284,8 @@ var STILE_REPORT = `
             });
         }
 
-        var scelta = null, esito = null;
-        for (var k = 0; k < candidate.length; k++) {
+        var scelta = accanto ? g : null, esito = accanto;
+        for (var k = 0; !accanto && k < candidate.length; k++) {
             var e = provaSistemare(v, col, rig, g, candidate[k], dentro, bl);
             if (!e) continue;
             if (!scelta || e.sospesi.length < esito.sospesi.length) { scelta = candidate[k]; esito = e; }
@@ -5315,7 +5339,9 @@ var STILE_REPORT = `
            servono quando si STRINGE. Le due cose non si pestano i piedi: con la referenza
            allargata non ci sono buchi da chiudere (le caselle che copre risultano occupate, j328)
            e riadattaGiu non sale mai. */
-        var scalate = chiudiIBuchi(pagina);
+        // IST-623: i buchi si chiudono solo stringendo; allargando, le caselle vuote che c'erano gia'
+        // restano dove sono, e nessuna referenza che non c'entra scala indietro
+        var scalate = crescendo ? 0 : chiudiIBuchi(pagina);
         var tornata = riadattaGiu(pagina);
 
         segnaModifica();
@@ -5418,34 +5444,56 @@ var STILE_REPORT = `
             cellaPx: l.asse === 'x'
                 ? r.w / Number(pagina.colonne) / Number(pagina.larghezza) * (foglio.clientWidth || 1)
                 : r.h / Number(pagina.righe) / Number(pagina.altezza) * (foglio.clientHeight || 1),
-            p0: l.asse === 'x' ? e.clientX : e.clientY, partenza: partenza, valore: partenza
+            p0: l.asse === 'x' ? e.clientX : e.clientY, partenza: partenza, valore: partenza, grezzo: partenza,
+            opposta: { x1: 'x2', x2: 'x1', y1: 'y2', y2: 'y1' }[chiave], prove: {}
         };
+        // fin dove puo' arrivare il bordo, nei due versi: l'ultimo quarto che la regola tiene
+        bordoInCorso.minimo = partenza;
+        while (bordoInCorso.minimo - PASSO_BORDO >= -10 && provaBordo(bordoInCorso, bordoInCorso.minimo - PASSO_BORDO))
+            bordoInCorso.minimo -= PASSO_BORDO;
+        bordoInCorso.massimo = partenza;
+        while (bordoInCorso.massimo + PASSO_BORDO <= 10 && provaBordo(bordoInCorso, bordoInCorso.massimo + PASSO_BORDO))
+            bordoInCorso.massimo += PASSO_BORDO;
         try { h.setPointerCapture(e.pointerId); } catch (x) { }
         h.classList.add('attivo');
     });
 
-    document.addEventListener('pointermove', function (e) {
-        var b = bordoInCorso;
-        if (!b) return;
-        var prova = arrotondaBordo(b.partenza + ((b.asse === 'x' ? e.clientX : e.clientY) - b.p0) / (b.cellaPx || 1));
-        if (prova === b.valore) return;
-        // si prova su una copia: il bordo va dove chiede il mouse solo se la regola lo tiene li'
+    /* gli spostamenti della pagina con il bordo a <valore> (un quarto esatto), se la regola lo tiene li';
+       null se no. Si prova su una copia delle voci, e il risultato si tiene per non rifare i conti. */
+    function provaBordo(b, valore) {
+        if (Object.prototype.hasOwnProperty.call(b.prove, valore)) return b.prove[valore];
         var copia = b.dentro.map(function (x) {
             var y = { id: x.id, posizione: x.posizione, colonne: x.colonne, righe: x.righe,
                       bordoSinistro: x.bordoSinistro, bordoDestro: x.bordoDestro,
                       bordoSopra: x.bordoSopra, bordoSotto: x.bordoSotto };
-            if (x.id === b.voce.id) y[b.campo] = prova;
+            if (x.id === b.voce.id) y[b.campo] = valore;
             if (x.id === b.vicina.id) y[b.campoVicina] = 0;
             return y;
         });
         var sp = spostamentiBordi(b.pagina, copia);
         var ottenuto = sp[b.voce.id] ? sp[b.voce.id][b.chiave] : 0;
-        if (ottenuto !== prova) return;   // oltre la mezza casella il bordo si ferma
-        b.valore = prova;
+        return (b.prove[valore] = ottenuto === valore ? sp : null);
+    }
+
+    /* il bordo segue il mouse senza scatti, dentro i limiti della regola; si aggancia al quarto solo al
+       rilascio (fineBordo). Le due caselle si disegnano con gli spostamenti del quarto piu' vicino, e il
+       bordo che hanno in comune dove sta davvero il mouse. */
+    document.addEventListener('pointermove', function (e) {
+        var b = bordoInCorso;
+        if (!b) return;
+        var grezzo = b.partenza + ((b.asse === 'x' ? e.clientX : e.clientY) - b.p0) / (b.cellaPx || 1);
+        grezzo = Math.max(b.minimo, Math.min(b.massimo, grezzo));
+        if (grezzo === b.grezzo) return;
+        b.grezzo = grezzo;
+        var sp = provaBordo(b, arrotondaBordo(grezzo));
+        if (!sp) return;
         var dw = Number(b.pagina.larghezza), dh = Number(b.pagina.altezza);
         [b.voce, b.vicina].forEach(function (x) {
+            var s0 = sp[x.id] || { x1: 0, x2: 0, y1: 0, y2: 0 };
+            var s1 = { x1: s0.x1, x2: s0.x2, y1: s0.y1, y2: s0.y2 };
+            s1[x.id === b.voce.id ? b.chiave : b.opposta] = grezzo;
             var el = b.foglio.querySelector('.tim_casella[data-voce="' + x.id + '"]');
-            var q = rettangoloConBordi(rettangoloDi(b.r, b.pagina, x.posizione, x.colonne, x.righe), b.r, b.pagina, sp[x.id]);
+            var q = rettangoloConBordi(rettangoloDi(b.r, b.pagina, x.posizione, x.colonne, x.righe), b.r, b.pagina, s1);
             if (!el || !q || !dw || !dh) return;
             el.style.left = (q.x / dw * 100) + '%';
             el.style.width = (q.w / dw * 100) + '%';
@@ -5459,7 +5507,9 @@ var STILE_REPORT = `
         if (!b) return;
         bordoInCorso = null;
         b.maniglia.classList.remove('attivo');
-        if (annullato || b.valore === b.partenza) { disegna(); return; }
+        // l'aggancio: il quarto di casella piu' vicino a dove e' stato lasciato (dentro i limiti, quindi valido)
+        b.valore = arrotondaBordo(b.grezzo);
+        if (annullato || b.valore === b.partenza || !provaBordo(b, b.valore)) { disegna(); return; }
         b.voce[b.campo] = b.valore;
         b.vicina[b.campoVicina] = 0;
         segnaModifica();
