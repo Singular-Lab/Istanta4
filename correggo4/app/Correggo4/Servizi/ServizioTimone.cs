@@ -45,9 +45,13 @@ public sealed partial class ServizioTimone
     /// correzioni (AccessoFico). I test e chi crea il servizio a mano usano l'altro costruttore, e
     /// GestionePagine resta spenta finché non la accendono loro.
     /// </summary>
-    public ServizioTimone(Correggo4Context ctx, IConfiguration config) : this(ctx) =>
+    public ServizioTimone(Correggo4Context ctx, IConfiguration config) : this(ctx)
+    {
         GestionePagine = string.Equals(config["Fico:NomeGdo"]?.Trim(), PolicyManager.ClienteCoopFi,
                                        StringComparison.OrdinalIgnoreCase);
+        // IST-623: i bordi spostati stanno in un file per piano, non nel database
+        CartellaBordi = CartellaBordiDa(config);
+    }
 
     /// <summary>IST-617: aggiungere, togliere e spostare le pagine del menabò avanzato (solo Coop).</summary>
     public bool GestionePagine { get; init; }
@@ -685,6 +689,9 @@ public sealed partial class ServizioTimone
             });
         }
 
+        // IST-623: i bordi spostati, dal file del piano (solo Coop)
+        var bordiFile = GestionePagine ? LeggiBordi(piano.Id, piano.Revisione)
+                                       : new Dictionary<long, BordiDellaVoce>();
         var vociFuori = new List<object>();
         foreach (var v in voci.OrderBy(v => v.PaginaOrigine).ThenBy(v => v.Posizione ?? short.MaxValue))
         {
@@ -719,6 +726,12 @@ public sealed partial class ServizioTimone
                 // j274: quante caselle occupa. La "posizione" e' quella in alto a sinistra.
                 colonne = v.Colonne < 1 ? (short)1 : v.Colonne,
                 righe = v.Righe < 1 ? (short)1 : v.Righe,
+                // IST-623: i bordi spostati della referenza allargata, in caselle (solo Coop):
+                // sinistro/destro positivi verso destra, sopra/sotto positivi verso il basso
+                bordoSinistro = bordiFile.TryGetValue(v.Id, out var bs) ? bs.Sinistro : 0m,
+                bordoDestro = bordiFile.TryGetValue(v.Id, out var bd) ? bd.Destro : 0m,
+                bordoSopra = bordiFile.TryGetValue(v.Id, out var bsu) ? bsu.Sopra : 0m,
+                bordoSotto = bordiFile.TryGetValue(v.Id, out var bgi) ? bgi.Sotto : 0m,
                 idPagina = v.IdPaginaTimone,
                 posizione = v.Posizione,
                 idGruppo = v.IdGruppo,
@@ -759,6 +772,8 @@ public sealed partial class ServizioTimone
             // IST-617: le pagine si aggiungono, si tolgono e si spostano (solo Coop; chi le cambia lo
             // dice puoScrivere, come per tutto il resto)
             gestionePagine = GestionePagine,
+            // IST-623: il bordo fra due referenze affiancate si sposta, e c'e' annulla/rifai (solo Coop)
+            bordiSpostabili = GestionePagine,
             quanteSospese = voci.Count(v => v.Stato == VoceInSospeso),
             // j254: le griglie fra cui si puo' scegliere. Sono fisse, non arrivano da Istanta:
             // vedi il commento in GriglieFormato.Ammesse().

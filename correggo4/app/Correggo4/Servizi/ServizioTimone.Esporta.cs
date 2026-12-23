@@ -203,7 +203,9 @@ public sealed partial class ServizioTimone
         string filtri = CostruisciFiltri(pagine, voci, blocchi);
         string escluse = CostruisciEscluse(voci);
         string chiaro = CostruisciTimoneInChiaro(vol.Titolo, vol.Classificazione, versione, piano,
-                                                 chiHaSalvato, pagine, voci, blocchi);
+                                                 chiHaSalvato, pagine, voci, blocchi,
+                                                 // IST-623: i bordi spostati, dal file del piano (c'e' solo per Coop)
+                                                 LeggiBordi(piano.Id, piano.Revisione));
         string leggimi = CostruisciLeggimi(vol.Titolo, versione, piano,
                                            chiHaSalvato, voci, fine);
 
@@ -378,7 +380,8 @@ public sealed partial class ServizioTimone
         Models.VolantiniTimone piano, string? chiHaSalvato,
         List<Models.VolantiniTimonePagine> pagine,
         List<Models.VolantiniTimoneVoci> voci,
-        List<Models.VolantiniTimoneBlocchi> blocchi)
+        List<Models.VolantiniTimoneBlocchi> blocchi,
+        IReadOnlyDictionary<long, BordiDellaVoce> bordiFile)
     {
         // i gruppi, nella forma del tracciato: i codici separati da virgola, e per primo quello
         // della voce che tiene la casella (nel plug-in e' quella con StatoSelezione = 1)
@@ -440,6 +443,12 @@ public sealed partial class ServizioTimone
                 posizione = v.Posizione,
                 righe = v.Righe < 1 ? (short)1 : v.Righe,
                 colonne = v.Colonne < 1 ? (short)1 : v.Colonne,
+                // IST-623: il bordo spostato della referenza allargata, in caselle (positivo = verso destra)
+                bordoSinistro = bordiFile.TryGetValue(v.Id, out var bs) && bs.Sinistro != 0m ? bs.Sinistro : (decimal?)null,
+                bordoDestro = bordiFile.TryGetValue(v.Id, out var bd) && bd.Destro != 0m ? bd.Destro : (decimal?)null,
+                // sopra e sotto, positivi verso il basso
+                bordoSopra = bordiFile.TryGetValue(v.Id, out var bsu) && bsu.Sopra != 0m ? bsu.Sopra : (decimal?)null,
+                bordoSotto = bordiFile.TryGetValue(v.Id, out var bgi) && bgi.Sotto != 0m ? bgi.Sotto : (decimal?)null,
                 idGruppo = v.IdGruppo,
                 paginaOrigine = v.PaginaOrigine,
                 // ATTENZIONE a come si legge: posizioneOrigine NON e' una casella della griglia.

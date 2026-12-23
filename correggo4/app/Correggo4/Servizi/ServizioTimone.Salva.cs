@@ -39,10 +39,14 @@ public sealed partial class ServizioTimone
     /// ModificaGruppo (I20-1186) e' la correzione del gruppo fatta dalla «Modifica referenza»:
     /// se non arriva la voce tiene quella salvata (un browser vecchio non la cancella), se arriva
     /// null la si toglie.
+    /// BordoSinistro, BordoDestro, BordoSopra e BordoSotto (IST-623, solo Coop) sono i bordi spostati di
+    /// una referenza allargata, in caselle: se non arrivano la voce tiene quelli salvati.
     /// </summary>
     public sealed record VoceSalvata(long Id, long? IdPagina, short? Posizione, short Stato,
                                      long? IdGruppo, short? Colonne = null, short? Righe = null,
-                                     JsonElement ModificaGruppo = default);
+                                     JsonElement ModificaGruppo = default,
+                                     decimal? BordoSinistro = null, decimal? BordoDestro = null,
+                                     decimal? BordoSopra = null, decimal? BordoSotto = null);
 
     /// <summary>
     /// Una casella bloccata come la manda il browser (j279): niente altro che la pagina e la
@@ -85,6 +89,10 @@ public sealed partial class ServizioTimone
         var righeBlocchi = await ctx.TimoneBlocchi.Where(b => b.IdTimone == piano.Id).ToListAsync();
         var perIdPagina = righePagine.ToDictionary(p => p.Id);
         var perIdVoce = righeVoci.ToDictionary(v => v.Id);
+        // IST-623: i bordi salvati non stanno nel database ma nel file del piano (ServizioTimone.Bordi)
+        var bordiSalvati = GestionePagine ? LeggiBordi(piano.Id, piano.Revisione)
+                                          : new Dictionary<long, BordiDellaVoce>();
+        BordiDellaVoce BordiSalvati(long id) => bordiSalvati.TryGetValue(id, out var b) ? b : default;
 
         // ---------------------------------------------------------------- le pagine
         var grigliaDi = new Dictionary<long, Griglia?>();
@@ -182,7 +190,10 @@ public sealed partial class ServizioTimone
 
         // lo stato finale di ogni voce: quelle che il browser non ha mandato restano come sono
         var finale = new List<(VolantiniTimoneVoci Riga, long? IdPagina, short? Posizione, short Stato,
-                               long? IdGruppo, short Colonne, short Righe)>();
+                               long? IdGruppo, short Colonne, short Righe, BordiDellaVoce Bordi)>();
+        // IST-623: i bordi spostati arrivano solo dove si possono spostare (Coop); altrove nessuno
+        decimal BordoMandato(decimal? mandato, decimal? salvato) =>
+            GestionePagine ? ArrotondaBordo(mandato ?? salvato) : 0m;
         foreach (var riga in righeVoci)
         {
             if (nuovoStato.TryGetValue(riga.Id, out var v))
@@ -192,13 +203,18 @@ public sealed partial class ServizioTimone
                 // fuori dalla pagina l'ingombro non vuol dire niente: torna a una casella sola
                 if (v.Stato != VoceInPagina) { col = 1; rig = 1; }
                 finale.Add((riga, v.Stato == VoceInPagina ? v.IdPagina : null,
-                            v.Stato == VoceInPagina ? v.Posizione : null, v.Stato, v.IdGruppo, col, rig));
+                            v.Stato == VoceInPagina ? v.Posizione : null, v.Stato, v.IdGruppo, col, rig,
+                            new BordiDellaVoce(BordoMandato(v.BordoSinistro, BordiSalvati(riga.Id).Sinistro),
+                                               BordoMandato(v.BordoDestro, BordiSalvati(riga.Id).Destro),
+                                               BordoMandato(v.BordoSopra, BordiSalvati(riga.Id).Sopra),
+                                               BordoMandato(v.BordoSotto, BordiSalvati(riga.Id).Sotto))));
             }
             else
             {
                 finale.Add((riga, riga.IdPaginaTimone, riga.Posizione, riga.Stato, riga.IdGruppo,
                             riga.Colonne < 1 ? (short)1 : riga.Colonne,
-                            riga.Righe < 1 ? (short)1 : riga.Righe));
+                            riga.Righe < 1 ? (short)1 : riga.Righe,
+                            GestionePagine ? BordiSalvati(riga.Id) : default));
             }
         }
         var modificaDi = finale.ToDictionary(f => f.Riga.Id,
@@ -416,8 +432,39 @@ public sealed partial class ServizioTimone
            il report e il pacchetto esportato le segnalano. Se la finestra del Marketing si chiude
            con elementi in sospeso, l'Agenzia sente il cliente per sapere dove vanno. */
 
+        /* IST-623: i bordi spostati. Non si rifiuta niente: un bordo che non vale piu' (la referenza si
+           e' spostata, la vicina se n'e' andata, la pagina ha cambiato griglia) torna sulla casella,
+           come fa il menabo' (bordiValidi in timone.js). E una referenza il cui bordo si e' mosso - anche
+           la vicina, che non ha niente di scritto - e' cambiata: il Report Correggo la deve portare. */
+        var bordiFinali = new Dictionary<long, BordiDellaVoce>();
+        var spostamentoDopo = new Dictionary<long, SpostamentoBordi>();
+        foreach (var gr in finale.Where(f => f.Stato == VoceInPagina && f.IdPagina != null && f.Posizione != null)
+                                 .GroupBy(f => f.IdPagina!.Value))
+        {
+            var g = grigliaDi.TryGetValue(gr.Key, out var gg) ? gg : null;
+            var conBordi = gr.Select(f => new VoceConBordi(f.Riga.Id, f.Posizione!.Value, f.Colonne, f.Righe,
+                                                           f.Bordi.Sinistro, f.Bordi.Destro,
+                                                           f.Bordi.Sopra, f.Bordi.Sotto)).ToList();
+            foreach (var b in BordiValidi(g, conBordi)) bordiFinali[b.Key] = b.Value;
+            foreach (var s in Spostamenti(g, conBordi)) spostamentoDopo[s.Key] = s.Value;
+        }
+        var spostamentoPrima = new Dictionary<long, SpostamentoBordi>();
+        foreach (var gr in righeVoci.Where(r => r.Stato == VoceInPagina && r.IdPaginaTimone != null && r.Posizione != null
+                                                && perIdPagina.ContainsKey(r.IdPaginaTimone.Value))
+                                    .GroupBy(r => r.IdPaginaTimone!.Value))
+        {
+            var g = GriglieFormato.Trova(perIdPagina[gr.Key].Griglia);
+            var conBordi = gr.Select(r => new VoceConBordi(r.Id, r.Posizione!.Value, Math.Max((short)1, r.Colonne),
+                                                           Math.Max((short)1, r.Righe), BordiSalvati(r.Id).Sinistro,
+                                                           BordiSalvati(r.Id).Destro, BordiSalvati(r.Id).Sopra,
+                                                           BordiSalvati(r.Id).Sotto)).ToList();
+            foreach (var s in Spostamenti(g, conBordi)) spostamentoPrima[s.Key] = s.Value;
+        }
+        var nessunoSpostamento = new SpostamentoBordi(0m, 0m);
+
         // ---------------------------------------------------------------- si scrive, tutto insieme
         var adesso = DateTime.UtcNow;
+        Action? mettiBordi = null;
         using var trans = await ctx.Database.BeginTransactionAsync();
         try
         {
@@ -453,10 +500,15 @@ public sealed partial class ServizioTimone
             foreach (var f in finale)
             {
                 string? modifica = modificaFinale[f.Riga.Id];
+                // IST-623: il bordo della referenza (suo o della vicina) si e' mosso?
+                bool bordiMossi = (spostamentoPrima.TryGetValue(f.Riga.Id, out var sp1) ? sp1 : nessunoSpostamento)
+                                  != (spostamentoDopo.TryGetValue(f.Riga.Id, out var sp2) ? sp2 : nessunoSpostamento);
                 bool cambiata = f.Riga.IdPaginaTimone != f.IdPagina || f.Riga.Posizione != f.Posizione
                                 || f.Riga.Stato != f.Stato || f.Riga.IdGruppo != f.IdGruppo
                                 || f.Riga.Colonne != f.Colonne || f.Riga.Righe != f.Righe
-                                || f.Riga.ModificaGruppo != modifica;
+                                || f.Riga.ModificaGruppo != modifica
+                                || (bordiFinali.TryGetValue(f.Riga.Id, out var bf) ? bf : default) != BordiSalvati(f.Riga.Id)
+                                || bordiMossi;
                 // I20-1186: una correzione del gruppo nuova o cambiata accende il «da sistemare»
                 f.Riga.ModificaGruppo = modifica;
                 f.Riga.IdPaginaTimone = Vero(f.IdPagina);
@@ -491,6 +543,20 @@ public sealed partial class ServizioTimone
             piano.DataSalvataggio = adesso;
             piano.IdUltimoSalvataggio = chi.Id;
 
+            /* IST-623: il file dei bordi si prepara prima del commit e va al suo posto dopo. Se non si
+               riesce a scriverlo il salvataggio si ferma qui e il database resta com'era. */
+            if (GestionePagine)
+            {
+                try { mettiBordi = PreparaBordi(piano.Id, piano.Revisione, bordiFinali); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    await trans.RollbackAsync();
+                    return Esito.No(500, "bordi_non_salvati",
+                        "Non riesco a salvare i bordi spostati, e il menabo' non e' stato salvato: riprova. " +
+                        "Se si ripete, avvisa l'assistenza (cartella timone-bordi non scrivibile).");
+                }
+            }
+
             await ctx.SaveChangesAsync();
             await trans.CommitAsync();
         }
@@ -499,6 +565,9 @@ public sealed partial class ServizioTimone
             await trans.RollbackAsync();
             throw;
         }
+
+        try { mettiBordi?.Invoke(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 
         return await PianoAsync(chi, idVolantino);
     }
@@ -528,6 +597,7 @@ public sealed partial class ServizioTimone
         if (piano == null)
             return Esito.No(404, "piano_non_trovato", "Il timone di questo volantino non e' ancora stato aperto.");
 
+        long idVecchio = piano.Id;
         using var trans = await ctx.Database.BeginTransactionAsync();
         try
         {
@@ -546,6 +616,8 @@ public sealed partial class ServizioTimone
             await trans.RollbackAsync();
             throw;
         }
+        // IST-623: il piano rifatto ha un id nuovo, i bordi del vecchio non servono piu'
+        CancellaBordi(idVecchio);
 
         return await PianoAsync(chi, idVolantino);
     }

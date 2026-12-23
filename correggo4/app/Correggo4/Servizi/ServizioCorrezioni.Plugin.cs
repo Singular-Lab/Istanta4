@@ -143,7 +143,7 @@ public sealed partial class ServizioCorrezioni
     /// </summary>
     private async Task<List<ChiusuraPlugin>> ChiudiTimoneAsync(Utente u, int idVolantino, List<string> scambi)
     {
-        var timone = await new ServizioTimone(ctx).ScambiPerPluginAsync(idVolantino);
+        var timone = await new ServizioTimone(ctx) { CartellaBordi = cartellaBordi }.ScambiPerPluginAsync(idVolantino);
         if (timone == null)
             return scambi.Select(id => new ChiusuraPlugin(id, false, "non_aperta",
                 "Il menabò avanzato non ha più scambi che aspettano l'Agenzia.")).ToList();
@@ -168,7 +168,7 @@ public sealed partial class ServizioCorrezioni
             return esiti;
         }
 
-        await new ServizioTimone(ctx).SistematoDalPluginAsync(timone.IdPiano, u.Id);
+        await new ServizioTimone(ctx) { CartellaBordi = cartellaBordi }.SistematoDalPluginAsync(timone.IdPiano, u.Id);
         esiti.AddRange(validi.Select(id => new ChiusuraPlugin(id, true, null, null)));
         return esiti;
     }
@@ -283,7 +283,7 @@ public sealed partial class ServizioCorrezioni
         }
 
         //I20-1233: gli scambi del menabo' avanzato che aspettano l'Agenzia.
-        var timone = await new ServizioTimone(ctx).ScambiPerPluginAsync(vol.Id);
+        var timone = await new ServizioTimone(ctx) { CartellaBordi = cartellaBordi }.ScambiPerPluginAsync(vol.Id);
         if (timone != null)
         {
             risultato.AltreModificheTimone = timone.AltreModifiche;
