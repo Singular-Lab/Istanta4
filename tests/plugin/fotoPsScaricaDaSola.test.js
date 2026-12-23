@@ -134,6 +134,8 @@ test("il ramo del collegamento rotto di Foto P/S passa da rigaFotoCollegamentoRo
     const ramo = testo.substring(inizio, fine);
     assert.match(ramo, /me\.rigaFotoCollegamentoRotto\(fotoNomeDato\)/);
     const ricollega = ramo.substring(ramo.indexOf('if (rigaRotto.azione == "ricollega") {'), ramo.indexOf("else {", ramo.indexOf('if (rigaRotto.azione == "ricollega") {')));
-    assert.match(ricollega, /FotoPlacer\.updateFoto\(fotoNomeDato, box, fotoRectangle, codice\)/);
-    assert.doesNotMatch(ricollega, /avviaSyncPacchettoFoto/);
+    //IST-631: il ricollegamento passa da impaginaFotoDallaRiga (updateFoto sul riquadro, poi le segnalazioni).
+    assert.match(ricollega, /me\.impaginaFotoDallaRiga\(fotoNomeDato, box, fotoRectangle, codice, fotoPrimaria\)/);
+    assert.doesNotMatch(ricollega, /avviaSyncPacchettoFoto|scaricaEImpaginaDallaRiga/);
+    assert.match(testo, /impaginaFotoDallaRiga\([^)]*\) \{\n\s*let result = FotoPlacer\.updateFoto\(nomeFoto, box, fotoRectangle, codice\);/);
 });

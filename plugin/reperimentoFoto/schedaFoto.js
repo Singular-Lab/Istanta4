@@ -20,6 +20,9 @@ const NoRenderElementi = require('../noRenderElementi');
 //TASK-22d7fad2: lo slot dell'idRec nel DNA e l'Id della riga di un box derivato.
 const DnaBox = require('../dnaBox');
 const FotoExtraGruppo = require('./fotoExtraGruppo');
+//IST-631: il bollino del box, per ricalcolare le segnalazioni sul nome delle foto dopo un cambio foto.
+const Segnalazioni = require('../segnalazioni/segnalazioni');
+const etichettaSegnalazioni = require('../segnalazioni/etichetta');
 
 const schedaFoto = {
     /// Le foto che la schermata Cambia foto propone, dopo le regole del cliente
@@ -1367,6 +1370,76 @@ const schedaFoto = {
         return true;
     },
 
+    /// IST-631: se le segnalazioni sono disattivate per la lavorazione (SchermataSegnalazioni.disattivate).
+    /// La schermata si chiede qui, quando serve: si carica con mezzo Plugin.
+    segnalazioniDisattivate() {
+        return require('../segnalazioni/schermata').disattivate();
+    },
+
+    /// IST-631: dopo un cambio foto da Foto P/S (Carica foto, foto dell'archivio, Applica) ricalcola nel
+    /// bollino le segnalazioni personalizzate sul nome delle foto (Edro21: PSD-01), come l'impaginazione:
+    /// sul nome della foto di ogni referenza primaria o secondaria della scheda. Quella della foto di prima
+    /// sparisce, quella della foto nuova compare, le altre segnalazioni restano. Si usano i nomi del dato e
+    /// non i file in pagina: una foto non trovata mostra il segnaposto, che non e' la foto da controllare.
+    /// Con le segnalazioni disattivate, o senza regole sul nome della foto, il box non si tocca. Se il
+    /// bollino si ridisegna il box si rigruppa: la scheda e la selezione seguono il box nuovo, che si
+    /// restituisce. Non lancia: la foto e' gia' impaginata.
+    aggiornaSegnalazioniFotoDelBox(box) {
+        try {
+            if (box == null || !box.isValid || this.segnalazioniDisattivate()) {
+                return box;
+            }
+            const codici = pluginMiddleware.getSegnalazioniPersonalizzate()
+                .filter(r => r.campo === "nomeFoto" && r.codice !== "")
+                .map(r => r.codice);
+            if (codici.length === 0) {
+                return box;
+            }
+            const vociFoto = [];
+            (this.schedeRefDati || []).forEach(scheda => {
+                const record = scheda != null ? scheda.recordInTracciato : null;
+                if (record == null || (record.StatoSelezione != 1 && record.StatoSelezione != 2)) {
+                    return;
+                }
+                pluginMiddleware.segnalazioniPersonalizzate("nomeFoto", record["Foto.Nome"]).forEach(s => {
+                    vociFoto.push(etichettaSegnalazioni.daSegnalazione({ msg: s.testo, typeMessage: s.gravita }));
+                });
+            });
+            const esito = Segnalazioni.aggiornaVociFoto(box, codici, vociFoto);
+            const aggiornato = esito.box != null ? esito.box : box;
+            //Il box si segue solo se il bollino l'ha rigruppato; l'elenco della scheda si rilegge ogni
+            //volta che le voci cambiano, anche quando sparisce l'ultima e il box resta lo stesso.
+            if (aggiornato !== box) {
+                this.seguiBoxRicostruito(aggiornato);
+            }
+            if (esito.cambiate) {
+                this.rileggiSegnalazioniDellaScheda(aggiornato);
+            }
+            return aggiornato;
+        }
+        catch (e) {
+            console.error("Code SRF-181 Segnalazioni sulle foto del box non aggiornate dopo il cambio foto: " + e);
+            return box;
+        }
+    },
+
+    /// IST-631: dopo che il ricalcolo ha riscritto il bollino, la scheda fa quello che fa dopo "Risolvi":
+    /// rilegge le voci dal box (l'elenco "Segnalazioni di impaginazione" le tiene in memoria, lette
+    /// all'apertura della scheda), aggiorna il segnalino accanto al codice e riallinea l'icona della pagina.
+    /// Non lancia: il bollino e' gia' giusto, al peggio l'elenco si riallinea riaprendo la scheda.
+    rileggiSegnalazioniDellaScheda(box) {
+        try {
+            this.leggiVociBollino(box);
+            this.aggiornaPulsanteSegnalazioni();
+            if (box != null && box.isValid && box.parentPage != null) {
+                require('../segnalazioni/schermata').controllaPagine([box.parentPage.name]);
+            }
+        }
+        catch (e) {
+            console.error("Code SRF-183 Segnalazioni della scheda non rilette dopo il cambio foto: " + e);
+        }
+    },
+
     /// I20-1205: gli stati P/S che le caselle della scheda mostrano adesso, { codice: stato }. Vuoto
     /// se la scheda non ha caselle (gruppo di una referenza sola).
     statiFotoPsDelleCaselle() {
@@ -1515,6 +1588,52 @@ const schedaFoto = {
             messaggioUtente("Code SRF-153 Edit P/S: la foto " + nomeFoto + " della referenza " + codice + " non si e' potuta scaricare, scaricarla dal pulsante di Foto P/S", "warning");
         }
         return await ReperimentoFoto.impaginaFotoAppenaDisponibile(nomeFoto, box, imgRectangle, codice, stato, noRender);
+    },
+
+    /// IST-631: un pulsante di una riga di errore di Foto P/S impagina la foto del dato nel box (nel
+    /// riquadro della referenza, o dove la trova updateFoto se nel box non c'e'), la mette dietro la
+    /// primaria se non e' la primaria stessa e ricalcola le segnalazioni sul nome delle foto: la PSD-01
+    /// di un jpg sostituito dal psd non deve restare nel bollino. Restituisce il box, che il ricalcolo
+    /// puo' aver rifatto.
+    impaginaFotoDallaRiga(nomeFoto, box, fotoRectangle, codice, fotoPrimaria) {
+        let result = FotoPlacer.updateFoto(nomeFoto, box, fotoRectangle, codice);
+        if (result != null && result.box != null) {
+            box = result.box;
+        }
+        let fotoImpaginata = result != null ? result.fotoRectangle : null;
+        if (fotoPrimaria != null && fotoImpaginata != null && fotoImpaginata.id != fotoPrimaria.rectangle.id) {
+            fotoImpaginata.sendToBack(fotoPrimaria.rectangle);
+        }
+        return this.aggiornaSegnalazioniFotoDelBox(box);
+    },
+
+    /// IST-631: il pulsante di download di una riga di errore di Foto P/S. Scaricava e ridisegnava
+    /// soltanto, e la riga diventava "ricollegarla" o "impaginare": un secondo clic per una foto
+    /// appena scaricata. Ora, se lo scaricamento la porta nei Links, la foto si impagina da sola, con
+    /// il secondo tentativo se InDesign non vede ancora il file, e le segnalazioni si ricalcolano.
+    /// Se il file non e' arrivato il box non cambia e la riga resta quella di download.
+    scaricaEImpaginaDallaRiga(nomeFoto, box, fotoRectangle, codice, fotoPrimaria) {
+        let me = this;
+        return ReperimentoFoto.avviaSyncPacchettoFoto(2, async function () {
+            try {
+                if (nomeFoto != null && nomeFoto !== "" && ReperimentoFoto.fotoPresenteNeiLinks(nomeFoto)) {
+                    let result = await ReperimentoFoto.impaginaFotoAppenaDisponibile(nomeFoto, box, fotoRectangle, codice);
+                    if (result != null && result.box != null) {
+                        box = result.box;
+                    }
+                    let fotoImpaginata = result != null ? result.fotoRectangle : null;
+                    if (fotoPrimaria != null && fotoImpaginata != null && fotoImpaginata.id != fotoPrimaria.rectangle.id) {
+                        fotoImpaginata.sendToBack(fotoPrimaria.rectangle);
+                    }
+                    box = me.aggiornaSegnalazioniFotoDelBox(box);
+                }
+            }
+            catch (e) {
+                console.error("Code SRF-182 Foto " + nomeFoto + " scaricata ma non impaginata dalla riga di Foto P/S: " + e);
+                messaggioUtente("Code SRF-182 Foto " + nomeFoto + " scaricata ma non impaginata, impaginarla dal pulsante della riga", "warning");
+            }
+            me.EditFotoPrimarieSecondarie(box);
+        }, [codice]);
     },
 
     /// I20-1230: la riga di Foto P/S per una foto nel box con il collegamento rotto. Se nei Links c'e'
@@ -1732,13 +1851,7 @@ const schedaFoto = {
                         errorText.css({ "font-size": "14px", "color": "yellow" });
 
                         imgSync.on('click', function () {
-                            let result = FotoPlacer.updateFoto(fotoNomeDato, box, null, codice);
-                            box = result.box;
-                            let fotoImpaginata = result.fotoRectangle;
-
-                            if (fotoPrimaria != null && fotoImpaginata != null) {
-                                fotoImpaginata.sendToBack(fotoPrimaria.rectangle);
-                            }
+                            box = me.impaginaFotoDallaRiga(fotoNomeDato, box, null, codice, fotoPrimaria);
                             me.EditFotoPrimarieSecondarie(box);
                         });
 
@@ -1748,11 +1861,7 @@ const schedaFoto = {
                         errorText = $('<span>Errore: la foto non è stata trovata nei Links, scaricare l\'immagine attraverso il pulsante adiacente</span>');
                         errorText.css({ "font-size": "14px", "color": "yellow" });
                         imgSync.on('click', function () {
-
-
-                            ReperimentoFoto.avviaSyncPacchettoFoto(2, function () {
-                                me.EditFotoPrimarieSecondarie(box);
-                            }, [codice]);
+                            me.scaricaEImpaginaDallaRiga(fotoNomeDato, box, null, codice, fotoPrimaria);
                         });
                     }
                 }
@@ -1769,20 +1878,13 @@ const schedaFoto = {
                         errorText.css({ "font-size": "14px", "color": "yellow" });
                         if (rigaRotto.azione == "ricollega") {
                             imgSync.on('click', function () {
-                                let result = FotoPlacer.updateFoto(fotoNomeDato, box, fotoRectangle, codice);
-                                box = result.box;
-                                let fotoImpaginata = result.fotoRectangle;
-                                if (fotoPrimaria != null && fotoImpaginata != null && fotoImpaginata.id != fotoPrimaria.rectangle.id) {
-                                    fotoImpaginata.sendToBack(fotoPrimaria.rectangle);
-                                }
+                                box = me.impaginaFotoDallaRiga(fotoNomeDato, box, fotoRectangle, codice, fotoPrimaria);
                                 me.EditFotoPrimarieSecondarie(box);
                             });
                         }
                         else {
                             imgSync.on('click', function () {
-                                ReperimentoFoto.avviaSyncPacchettoFoto(2, function () {
-                                    me.EditFotoPrimarieSecondarie(box);
-                                }, [codice]);
+                                me.scaricaEImpaginaDallaRiga(fotoNomeDato, box, fotoRectangle, codice, fotoPrimaria);
                             });
                         }
                     }
@@ -1799,13 +1901,7 @@ const schedaFoto = {
                                 errorText.css({ "font-size": "14px", "color": "yellow" });
     
                                 imgSync.on('click', function () {
-                                    let result = FotoPlacer.updateFoto(fotoNomeDato, box, fotoRectangle, codice);
-                                    box = result.box;
-                                    let fotoImpaginata = result.fotoRectangle;
-                                    if (fotoPrimaria != null && fotoImpaginata != null) {
-                                        fotoImpaginata.sendToBack(fotoPrimaria.rectangle);
-                                    }
-
+                                    box = me.impaginaFotoDallaRiga(fotoNomeDato, box, fotoRectangle, codice, fotoPrimaria);
                                     me.EditFotoPrimarieSecondarie(box);
                                 });
                             }
@@ -1816,9 +1912,7 @@ const schedaFoto = {
                                 nomeFotoDelBoxDaPortare = fotoFound.imgName;
                                 errorText.css({ "font-size": "14px", "color": "yellow" });
                                 imgSync.on('click', function () {
-                                    ReperimentoFoto.avviaSyncPacchettoFoto(2, function () {
-                                        me.EditFotoPrimarieSecondarie(box);
-                                    }, [codice]);
+                                    me.scaricaEImpaginaDallaRiga(fotoNomeDato, box, fotoRectangle, codice, fotoPrimaria);
                                 });
                             }
                         }
@@ -2150,6 +2244,9 @@ const schedaFoto = {
                                 return;
                             }
                         }
+
+                        //IST-631: la PSD-01 della foto di prima non vale piu', e la foto nuova puo' averne una.
+                        box = me.aggiornaSegnalazioniFotoDelBox(box);
 
                         //Il fix foto viene dopo: una reimpaginazione rifa' il box e butterebbe via
                         //il fix appena applicato, oltre a chiedere due conferme per un lavoro solo.
@@ -2850,6 +2947,8 @@ const schedaFoto = {
                             //TASK-60aaf10d: da dove viene ora la foto, come la scriverebbe il server.
                             element.recordInTracciato["Foto.Origine"] = validaSoloPerLavorazione ? "lavorazione" : "archivio";
                         }
+                        //IST-631: le segnalazioni sul nome delle foto, con la foto appena caricata.
+                        box = me.aggiornaSegnalazioniFotoDelBox(box);
                         await me.EditFotoPrimarieSecondarie(box);
 
                     }
@@ -3009,6 +3108,8 @@ const schedaFoto = {
                             //TASK-60aaf10d: da dove viene ora la foto, come la scriverebbe il server.
                             element.recordInTracciato["Foto.Origine"] = validaSoloPerLavorazione ? "lavorazione" : "archivio";
                         }
+                        //IST-631: le segnalazioni sul nome delle foto, con la foto scelta dall'archivio.
+                        box = me.aggiornaSegnalazioniFotoDelBox(box);
                         await me.EditFotoPrimarieSecondarie(box);
 
 

@@ -131,6 +131,38 @@ const Segnalazioni = {
         return risultato != null ? risultato : box;
     },
 
+    /// IST-631: le voci del bollino dopo un cambio foto: quelle con uno dei codici delle segnalazioni sul
+    /// nome della foto (codiciFoto, per Edro21 PSD-01) si tolgono e al loro posto vanno quelle ricalcolate
+    /// sulle foto di adesso (vociFoto); le altre restano com'erano. cambiate e' false quando le voci sono
+    /// le stesse di prima, in qualunque ordine: allora il bollino non si riscrive.
+    vociConFotoAggiornate(voci, codiciFoto, vociFoto) {
+        const attuali = (Array.isArray(voci) ? voci : []).filter(v => v != null);
+        const codici = (Array.isArray(codiciFoto) ? codiciFoto : []).filter(c => typeof c === "string" && c !== "");
+        const ricalcolate = (Array.isArray(vociFoto) ? vociFoto : []).filter(v => v != null && codici.indexOf(v.c) >= 0);
+        const nuove = etichettaSegnalazioni.senzaDoppioni(attuali.filter(v => codici.indexOf(v.c) < 0).concat(ricalcolate));
+        const chiavi = elenco => etichettaSegnalazioni.senzaDoppioni(elenco).map(v => JSON.stringify([v.g, v.c || null, v.t || ""])).sort();
+        const prima = chiavi(attuali);
+        const dopo = chiavi(nuove);
+        const cambiate = prima.length !== dopo.length || prima.some((chiave, i) => chiave !== dopo[i]);
+        return { voci: nuove, cambiate: cambiate };
+    },
+
+    /// IST-631: scrive nel bollino del box le segnalazioni sul nome delle foto ricalcolate dopo un cambio
+    /// foto (vociConFotoAggiornate). Se non cambia niente il box non si tocca; se non resta nessuna voce
+    /// il bollino sparisce; altrimenti si ridisegna, e il box va preso da quello restituito.
+    /// Restituisce { box, cambiate }: tolto l'ultimo bollino il box e' lo stesso, ma le voci sono cambiate,
+    /// e chi le mostra (l'elenco della scheda ref) le deve rileggere.
+    aggiornaVociFoto(box, codiciFoto, vociFoto) {
+        const esito = Segnalazioni.vociConFotoAggiornate(Segnalazioni.leggiDalBox(box), codiciFoto, vociFoto);
+        if (!esito.cambiate) {
+            return { box: box, cambiate: false };
+        }
+        if (esito.voci.length === 0) {
+            return { box: Segnalazioni.togliDalBox(box), cambiate: true };
+        }
+        return { box: Segnalazioni.applicaAlBox(box, esito.voci), cambiate: true };
+    },
+
     /// Lotto 2, "Risolvi": toglie dal box la segnalazione in posizione indice, nell'ordine in cui
     /// leggiDalBox le restituisce. Se ne restano, il bollino si ridisegna con quelle e con il
     /// colore della gravita' che resta; se non ne resta nessuna, il bollino sparisce.

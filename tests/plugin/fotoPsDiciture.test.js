@@ -23,10 +23,12 @@ test("I20-1225: la foto in Links diversa dal server ha la dicitura nuova, con il
     assert.ok(posizione > 0, "dicitura nuova non trovata");
 
     //Nello stesso ramo: l'icona per scaricare prima, e al clic lo scaricamento dei codici della ref.
+    //IST-631: lo scaricamento passa da scaricaEImpaginaDallaRiga, che dopo impagina la foto da sola.
     const prima = sorgente.lastIndexOf("images/download.png", posizione);
     assert.ok(prima > 0 && posizione - prima < 400);
     const dopo = sorgente.slice(posizione, posizione + 600);
-    assert.match(dopo, /ReperimentoFoto\.avviaSyncPacchettoFoto\(2,/);
+    assert.match(dopo, /me\.scaricaEImpaginaDallaRiga\(fotoNomeDato, box, fotoRectangle, codice, fotoPrimaria\)/);
+    assert.match(sorgente, /scaricaEImpaginaDallaRiga\([^)]*\) \{[\s\S]*?ReperimentoFoto\.avviaSyncPacchettoFoto\(2,/);
 });
 
 test("I20-1225: la dicitura vecchia non c'e' piu'", () => {
