@@ -39,6 +39,8 @@ const MOTORE = ["confrontoBox", "confrontoBoxCompiledFieldPreAnalisi", "mappatur
     "segnalazioniFotoCollegata",
     //IST-642: la dicitura della foto con lo stesso nome e un file nuovo sul server, per la scheda.
     "NUOVA_VERSIONE_SUL_SERVER",
+    //IST-643: la stessa differenza riconosciuta, per mostrarla in blu nella scheda e nel report.
+    "eNuovaVersioneSulServer",
     //I20-1124: la mappa delle versioni precedenti dei box, per il Report Integrita'.
     "mappaturaVersioniPrecedenti",
     //I20-1140: il testo dei loghi idms dichiarati dal plugin di agenzia, confrontato col dato.

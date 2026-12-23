@@ -110,9 +110,29 @@ test("stesso nome e file diverso da quello di Istanta: nuova versione della foto
     assert.deepStrictEqual(confronti.segnalazioniFotoCollegata(FOTO, diversaNonAggiornata, false, NEI_LINKS).map(d => d.difference),
         ["è stata caricata una nuova versione di questa foto sul server: 680443_1_AD.psd"]);
 
+    //IST-643: il motore la riconosce, per mostrarla in blu.
+    assert.strictEqual(confronti.eNuovaVersioneSulServer(confronti.segnalazioniFotoCollegata(FOTO, diversa, false, NEI_LINKS)[0]), true);
+
     //Nella scheda si legge con l'iniziale maiuscola e il nome della foto sta nel titolo del riquadro.
     const riga = confronti.segnalazioniFotoCollegata(FOTO, diversa, false, NEI_LINKS)[0];
     assert.strictEqual(schedaRef.testoDifferenza(riga), "È stata caricata una nuova versione di questa foto sul server");
+});
+
+//IST-643: in blu va solo la nuova versione della foto sul server, nessun'altra differenza.
+test("la nuova versione della foto si riconosce, le altre differenze no", () => {
+    const nonAggiornata = confronti.segnalazioniFotoCollegata(FOTO, { missing: false, mismatch: true, hash: "ABC" }, false, NEI_LINKS)[0];
+    const daRicollegare = confronti.segnalazioniFotoCollegata(FOTO, ROTTO, true, NEI_LINKS)[0];
+    [
+        nonAggiornata,
+        daRicollegare,
+        { label: "x.psd", difference: "foto mancante nel box: x.psd", tipo: "mancante" },
+        { label: "x.psd", difference: "foto in più nel box: x.psd" },
+        { label: "descrizione", difference: "contenuto" },
+        { label: "x" },
+        { label: "x", difference: 3 },
+        null,
+        undefined
+    ].forEach(diff => assert.strictEqual(confronti.eNuovaVersioneSulServer(diff), false, JSON.stringify(diff)));
 });
 
 test("la pre analisi chiede la presenza nei Links solo con il collegamento rotto, e porta il percorso del link", () => {

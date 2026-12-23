@@ -103,3 +103,73 @@ test("il pulsante sta prima delle altre azioni della riga e lancia il passaggio"
     //Le decisioni sulla differenza restano quelle di prima: il passaggio non e' una di loro.
     assert.deepStrictEqual(schedaRef.azioniPerDifferenza(IN_PIU), []);
 });
+
+/* ---- IST-643: la nuova versione della foto sul server in blu ---- */
+
+//Le globali che il Plugin trova in InDesign, finte per la durata di una prova.
+function conConfronti(prova) {
+    const salvato = global.confronti;
+    global.confronti = confronti;
+    try {
+        return prova();
+    }
+    finally {
+        if (salvato === undefined) { delete global.confronti; } else { global.confronti = salvato; }
+    }
+}
+
+test("nella finestra la nuova versione della foto e' blu, le altre differenze no", () => conConfronti(() => {
+    assert.strictEqual(schedaRef.COLORE_NUOVA_VERSIONE, "#1565c0");
+    assert.strictEqual(schedaRef.differenzaNuovaVersione(NUOVA_VERSIONE), true);
+    [NON_CORRISPONDENTE, MANCANTE, IN_PIU, { label: "descrizione", difference: "contenuto" }, null]
+        .forEach(diff => assert.strictEqual(schedaRef.differenzaNuovaVersione(diff), false, JSON.stringify(diff)));
+
+    const scheda = leggiFileDelPlugin("schedaRef.js").replace(/\r/g, "");
+    const elenco = scheda.substring(scheda.indexOf("    riempiElencoSegnalazioni(contenitore"), scheda.indexOf("    testoRiepilogoFinestra("));
+    //Il bordo e' blu solo se il riquadro ha soltanto la nuova versione, e mai sulla differenza grave.
+    assert.match(elenco, /const soloNuovaVersione = !grave && gruppo\.differenze\.length > 0 && gruppo\.differenze\.every\(d => me\.differenzaNuovaVersione\(d\)\);/);
+    assert.match(elenco, /"border-left": "3px solid " \+ \(soloNuovaVersione \? me\.COLORE_NUOVA_VERSIONE : "#b21d1d"\)/);
+    //Il testo blu e' quello della riga della nuova versione, le altre restano grigie.
+    assert.match(elenco, /"color": me\.differenzaNuovaVersione\(diff\) \? me\.COLORE_NUOVA_VERSIONE : "#555555"/);
+}));
+
+test("senza il motore di confronto la finestra non colora niente e non si rompe", () => {
+    const salvato = global.confronti;
+    delete global.confronti;
+    try {
+        assert.strictEqual(schedaRef.differenzaNuovaVersione(NUOVA_VERSIONE), false);
+    }
+    finally {
+        if (salvato !== undefined) { global.confronti = salvato; }
+    }
+});
+
+//pannelli.js si prova sul sorgente: il membro si estrae e si esegue con la riga finta.
+function evidenziaNuovaVersioneDelReport() {
+    const testo = leggiFileDelPlugin("reportIntegrita/pannelli.js");
+    const inizio = testo.indexOf("    _evidenziaNuovaVersione(riga, diff) {");
+    assert.notStrictEqual(inizio, -1, "_evidenziaNuovaVersione non trovata");
+    let livello = 0;
+    let fine = -1;
+    for (let i = inizio; i < testo.length && fine < 0; i++) {
+        if (testo[i] === "{") { livello++; }
+        else if (testo[i] === "}") { livello--; if (livello === 0) { fine = i + 1; } }
+    }
+    return new Function("confronti", "return ({\n" + testo.substring(inizio, fine) + "\n});")(confronti);
+}
+
+test("nel Report la riga della nuova versione della foto e' blu col bordo blu, le altre restano come sono", () => {
+    const report = evidenziaNuovaVersioneDelReport();
+
+    const riga = { style: {} };
+    assert.strictEqual(report._evidenziaNuovaVersione(riga, NUOVA_VERSIONE), true);
+    assert.strictEqual(riga.style.color, "#1565c0");
+    assert.strictEqual(riga.style.borderLeft, "3px solid #1565c0");
+
+    [NON_CORRISPONDENTE, MANCANTE, IN_PIU, { label: "descrizione", difference: "contenuto" }].forEach(diff => {
+        const altra = { style: {} };
+        assert.strictEqual(report._evidenziaNuovaVersione(altra, diff), false, JSON.stringify(diff));
+        assert.deepStrictEqual(altra.style, {});
+    });
+    assert.strictEqual(report._evidenziaNuovaVersione(null, NUOVA_VERSIONE), false);
+});

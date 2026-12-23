@@ -241,5 +241,6 @@ test("nel Report la riga del box di un altro tipo e' rossa, col segnale e il mod
 
 test("il Report evidenzia ogni riga delle segnalazioni di integrita'", () => {
     const pannelli = sorgente("reportIntegrita/pannelli.js");
-    assert.match(pannelli, /this\._evidenziaDifferenzaGrave\(diffRow, diff\);\s*diffList\.appendChild\(diffRow\);/);
+    //IST-643: fra le due c'e' anche la nuova versione della foto in blu, prima che la riga entri nell'elenco.
+    assert.match(pannelli, /this\._evidenziaDifferenzaGrave\(diffRow, diff\);\s*\/\/[^\n]*\n\s*this\._evidenziaNuovaVersione\(diffRow, diff\);\s*diffList\.appendChild\(diffRow\);/);
 });
