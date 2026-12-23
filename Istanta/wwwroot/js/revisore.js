@@ -34,6 +34,14 @@
             revInstance.controlChangeText($(this));
         });
 
+        //Il pulsante Salva di un campo del tracciato porta il nome del campo in salvaCampoTracciato.
+        //Un solo ascolto, qui: la Content-Security-Policy di Istanta non esegue gli onclick scritti
+        //nell'HTML, e un ascolto aggiunto dalla libreria di agenzia per ogni scheda si moltiplicava,
+        //un salvataggio per scheda disegnata a ogni clic.
+        $(document).on("click", "[salvaCampoTracciato]", function () {
+            revInstance.salvaCampoTracciatoDaPulsante($(this), $(this).attr("salvaCampoTracciato"));
+        });
+
         // Da creare una sola volta, magari all'avvio della pagina
         if ($("#image-hover-preview").length === 0) {
             $("body").append(`
@@ -3795,6 +3803,19 @@
             let codGruppo = recItem.attr("codice_gruppo");
             this.salvaCampoInDatoTracciato(key, value, codGruppo);
         }
+    }
+
+    /// Salva il campo del tracciato <chiave> della scheda in cui sta il pulsante: il testo si legge dal
+    /// campo con campoTracciato="<chiave>" di quella scheda, mai per id, perche' gli script di agenzia
+    /// ripetono lo stesso id in ogni scheda e l'id darebbe il campo della prima scheda della pagina.
+    /// Lo chiama l'ascolto unico del costruttore, sui pulsanti con l'attributo salvaCampoTracciato.
+    salvaCampoTracciatoDaPulsante(pulsante, chiave) {
+        let $pulsante = $(pulsante);
+        let campo = $pulsante.closest(".record-revisione").find('[campoTracciato="' + chiave + '"]').first();
+        if (campo.length == 0) {
+            return;
+        }
+        this.salvaCampoInDatoTracciatoFromSender(chiave, campo.val(), $pulsante);
     }
 
     /// I20-984: il valore di un campo del blocco di dettaglio e' cambiato rispetto a com'era

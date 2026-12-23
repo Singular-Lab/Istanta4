@@ -197,3 +197,105 @@ test('il salvataggio del singolo campo continua a chiedere conferma', () => {
     assert.ok(metodo.includes('confirm('), 'il pulsante Salva del campo non cambia comportamento');
     assert.ok(metodo.includes('this.inviaCampoInDatoTracciato('), 'e poi passa dall\'invio comune');
 });
+
+/* ---- il Salva delle note per impaginato ---- */
+
+// Una pagina finta di schede, con quel tanto di jQuery che serve al salvataggio dal pulsante:
+// ogni scheda ha il suo campo, con lo stesso id in tutte come negli script di agenzia.
+function paginaDiSchede(schede) {
+    return schede.map(s => {
+        const scheda = {
+            attr: nome => ({ is_gruppo: s.gruppo ? 'true' : 'false', referenzaCodice: s.codice, codice_gruppo: s.codice })[nome],
+            find: selettore => ({
+                first: () => (selettore === '[campoTracciato="' + s.chiave + '"]'
+                    ? { length: 1, val: () => s.testo }
+                    : { length: 0, val: () => undefined })
+            })
+        };
+        return { closest: selettore => (selettore === '.record-revisione' ? scheda : null) };
+    });
+}
+
+function conJQueryFinto(prova) {
+    const prima = global.$;
+    global.$ = x => x;
+    try { prova(); } finally { global.$ = prima; }
+}
+
+function salvataggiDalPulsante(pulsante, chiave) {
+    const salvati = [];
+    const revisore = Object.create(Revisore.prototype);
+    revisore.salvaCampoInDatoTracciato = (key, value, codice) => salvati.push({ key, value, codice });
+    conJQueryFinto(() => revisore.salvaCampoTracciatoDaPulsante(pulsante, chiave));
+    return salvati;
+}
+
+// Il 23/12 su Edro21 un Salva mandava un salvataggio per ogni scheda disegnata e il testo
+// era sempre quello della prima scheda, letto per id.
+test('il Salva della nota salva una volta il testo della sua scheda, non della prima', () => {
+    const pulsanti = paginaDiSchede([
+        { codice: '111', chiave: 'noteImpaginato', testo: 'A' },
+        { codice: '222', chiave: 'noteImpaginato', testo: '' },
+        { codice: '333', chiave: 'noteImpaginato', testo: 'B' }
+    ]);
+
+    assert.deepStrictEqual(salvataggiDalPulsante(pulsanti[2], 'noteImpaginato'),
+        [{ key: 'noteImpaginato', value: 'B', codice: '333' }]);
+});
+
+test('sulla scheda di un gruppo la nota va al gruppo', () => {
+    const pulsanti = paginaDiSchede([{ codice: '111,222', gruppo: true, chiave: 'noteImpaginato', testo: 'nota del gruppo' }]);
+
+    assert.deepStrictEqual(salvataggiDalPulsante(pulsanti[0], 'noteImpaginato'),
+        [{ key: 'noteImpaginato', value: 'nota del gruppo', codice: '111,222' }]);
+});
+
+test('una nota svuotata si salva vuota', () => {
+    const pulsanti = paginaDiSchede([{ codice: '111', chiave: 'noteImpaginato', testo: '' }]);
+
+    assert.deepStrictEqual(salvataggiDalPulsante(pulsanti[0], 'noteImpaginato'),
+        [{ key: 'noteImpaginato', value: '', codice: '111' }]);
+});
+
+test('senza il campo nella scheda non si salva niente', () => {
+    const pulsanti = paginaDiSchede([{ codice: '111', chiave: 'altroCampo', testo: 'x' }]);
+
+    assert.deepStrictEqual(salvataggiDalPulsante(pulsanti[0], 'noteImpaginato'), []);
+});
+
+// Il gestore agganciato al documento dentro il ciclo delle schede si moltiplicava: uno in piu'
+// per ogni scheda disegnata, e uno in piu' a ogni ridisegno dell'elenco. E un onclick scritto
+// nell'HTML non parte proprio: la Content-Security-Policy di Istanta lo blocca.
+test('negli script di agenzia il Salva della nota e\' un pulsante con il nome del campo', () => {
+    for (const cliente of ['edro21', 'coopfi', 'famila', 'pac', 'trea']) {
+        const agenzia = sorgente('Istanta/ScriptAgenzia/' + cliente + '/agenzia.js');
+
+        assert.ok(!agenzia.includes("$(document).on('click', '#salvaNoteImpaginato'"),
+            'in ' + cliente + ' il clic agganciato al documento si ripete per ogni scheda');
+        assert.ok(!agenzia.includes("$('#NoteImpaginato').val()"),
+            'in ' + cliente + ' il testo letto per id e\' quello della prima scheda');
+
+        const inizio = agenzia.indexOf('id="salvaNoteImpaginato"');
+        assert.ok(inizio >= 0, 'il caso va aggiornato se ' + cliente + ' non ha piu\' quel pulsante');
+        const pulsante = agenzia.slice(inizio, agenzia.indexOf('/>', inizio));
+
+        assert.ok(pulsante.includes('salvaCampoTracciato="noteImpaginato"'),
+            'in ' + cliente + ' il pulsante deve dire quale campo salva');
+        assert.ok(!pulsante.includes('onclick='),
+            'in ' + cliente + ' un onclick nell\'HTML e\' bloccato dalla Content-Security-Policy');
+    }
+});
+
+test('il revisore ascolta il Salva dei campi del tracciato una volta sola, nel costruttore', () => {
+    const revisore = sorgente('Istanta/wwwroot/js/revisore.js');
+
+    const inizio = revisore.indexOf('constructor() {');
+    const costruttore = revisore.slice(inizio, revisore.indexOf('\n    }', inizio));
+
+    assert.ok(costruttore.includes('$(document).on("click", "[salvaCampoTracciato]"'),
+        'l\'ascolto deve stare dove si esegue una volta per pagina');
+    assert.ok(costruttore.includes('salvaCampoTracciatoDaPulsante($(this), $(this).attr("salvaCampoTracciato"))'),
+        'il campo da salvare e\' quello scritto sul pulsante');
+    assert.strictEqual((revisore.match(/\[salvaCampoTracciato\]/g) || []).length, 1,
+        'un secondo ascolto farebbe due salvataggi per clic');
+});

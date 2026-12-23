@@ -789,18 +789,11 @@ class Agenzia extends IAgenzia {
         </div>
         <div class="col d-flex align-items-end">
           <input id="salvaNoteImpaginato" type="button" class="btn btn-primary"
-            value="Salva" />
+                 value="Salva"
+                 salvaCampoTracciato="noteImpaginato" />
         </div>
       </div>
     </div>`;
-
-        $(document).on('click', '#salvaNoteImpaginato', function () {
-            revInstance.salvaCampoInDatoTracciatoFromSender(
-                'noteImpaginato',
-                $('#NoteImpaginato').val(),
-                $(this)
-            );
-        });
 
         // 2) Lo trasformo in oggetto jQuery e lo inietto nel DOM
         let $elem = $(htmlSingleElement);
