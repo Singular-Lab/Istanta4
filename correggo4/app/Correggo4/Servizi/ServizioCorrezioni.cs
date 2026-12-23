@@ -80,12 +80,15 @@ public sealed partial class ServizioCorrezioni
     private readonly Correggo4Context ctx;
     private readonly ClienteFico fico;   // Olimpo e Istanta, per foto e loghi (passo 2, j206)
     private readonly ServizioPropagazione propagazione;   // catene dei gemelli (j222)
+    private readonly string? cartellaBordi;   // IST-623: i bordi spostati del menabo' avanzato (file per piano)
 
-    public ServizioCorrezioni(Correggo4Context ctx, ClienteFico fico, ServizioPropagazione propagazione)
+    public ServizioCorrezioni(Correggo4Context ctx, ClienteFico fico, ServizioPropagazione propagazione,
+                              IConfiguration? config = null)
     {
         this.ctx = ctx;
         this.fico = fico;
         this.propagazione = propagazione;
+        cartellaBordi = config == null ? null : ServizioTimone.CartellaBordiDa(config);
     }
 
     // ------------------------------------------------------------------ utente

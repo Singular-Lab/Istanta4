@@ -93,6 +93,9 @@ public sealed partial class ServizioTimone
         if (aperta) return null;
 
         var voci = await ctx.TimoneVoci.AsNoTracking().Where(v => v.IdTimone == piano.Id).ToListAsync();
+        // IST-623: i bordi spostati, dal file del piano (c'e' solo per Coop)
+        var bordiFile = LeggiBordi(piano.Id, piano.Revisione);
+        BordiDellaVoce BordiScritti(long id) => bordiFile.TryGetValue(id, out var b) ? b : default;
         // Conta solo quello che il Marketing ha cambiato dopo l'ultimo FATTO: il resto l'Agenzia l'ha gia'
         // riportato (con il Plugin o a mano) e non si rivede. Prova del 13/11: le pagine 6 e 15, sistemate
         // con il FATTO delle 12:32, tornavano a ogni giro.
@@ -236,6 +239,12 @@ public sealed partial class ServizioTimone
             bool ridisegnata = griglia != null
                 && (!string.Equals(griglia.Nome, partenza?.Nome, StringComparison.OrdinalIgnoreCase)
                     || !PaginaDisegnataComeImpaginato(griglia, originiPagina));
+            // IST-623: i bordi spostati fra referenze affiancate, in caselle, come li disegna il menabo'
+            var bordi = Spostamenti(griglia, caselle.Select(x => new VoceConBordi(x.Id, x.Posizione!.Value,
+                Math.Max((short)1, x.Colonne), Math.Max((short)1, x.Righe), BordiScritti(x.Id).Sinistro, BordiScritti(x.Id).Destro,
+                BordiScritti(x.Id).Sopra, BordiScritti(x.Id).Sotto)).ToList());
+            SpostamentoBordi BordiDi(Models.VolantiniTimoneVoci x) =>
+                bordi.TryGetValue(x.Id, out var b) ? b : new SpostamentoBordi(0m, 0m);
 
             if (ridisegnata)
             {
@@ -255,7 +264,8 @@ public sealed partial class ServizioTimone
                     else
                     {
                         r = CasellaNellaPagina(griglia!, v.Posizione!.Value, v.Colonne, v.Righe, nativi, SpazioFraBox(originiPagina.Select(x => x.Item2).ToList()),
-                                               BordiPagina(pagina.Numero));
+                                               BordiPagina(pagina.Numero), BordiDi(v).X1, BordiDi(v).X2,
+                                               BordiDi(v).Y1, BordiDi(v).Y2);
                         if (r == null)
                             aMano = $"{v.Codice} nella casella {v.Posizione} di pagina {pagina.Numero} esce dalla griglia {griglia!.Nome}: da sistemare a mano";
                     }
@@ -295,6 +305,19 @@ public sealed partial class ServizioTimone
                 else
                 {
                     aMano = $"casella {v.Posizione} di pagina {pagina.Numero}, che nell'impaginato non aveva un box: da sistemare a mano";
+                }
+                // IST-623: il bordo spostato, della stessa misura che nel menabo': un quarto di casella e'
+                // un quarto della larghezza (o dell'altezza) di una casella della griglia sulla pagina vera
+                if (aMano == null && r != null && griglia != null && BordiDi(v) is { } bv
+                    && (bv.X1 != 0m || bv.X2 != 0m || bv.Y1 != 0m || bv.Y2 != 0m))
+                {
+                    var nativiBordi = BoxDellImpaginato(originiPagina);
+                    if (nativiBordi.Count > 0)
+                    {
+                        var q = RiquadroNellaPagina(nativiBordi, BordiPagina(pagina.Numero));
+                        decimal cw = q.Larghezza / griglia.Colonne, ch = q.Altezza / griglia.Righe;
+                        r = new Rettangolo(r.X1 + bv.X1 * cw, r.Y1 + bv.Y1 * ch, r.X2 + bv.X2 * cw, r.Y2 + bv.Y2 * ch);
+                    }
                 }
                 if (aMano == null && origine.TryGetValue((pagina.Numero, v.Posizione!.Value), out var occ))
                 {
@@ -392,10 +415,14 @@ public sealed partial class ServizioTimone
     /// box dell'impaginato; sul bordo del riquadro no. Null se le caselle escono dalla griglia.
     /// "pagina" sono i bordi della pagina vera (0, 0, larghezza, altezza): il riquadro non ne esce mai
     /// (TASK-6c41ad00, vedi RiquadroNellaPagina).
+    /// IST-623: spostaSinistro e spostaDestro (positivi verso destra), spostaSopra e spostaSotto
+    /// (positivi verso il basso) sono i bordi spostati della referenza, in caselle, come li disegna il menabo'.
     /// </summary>
     public static Rettangolo? CasellaNellaPagina(Griglia griglia, short posizione, short colonne, short righe,
                                                  IReadOnlyList<Rettangolo> boxDellaPagina, decimal spazio,
-                                                 Rettangolo? pagina = null)
+                                                 Rettangolo? pagina = null,
+                                                 decimal spostaSinistro = 0m, decimal spostaDestro = 0m,
+                                                 decimal spostaSopra = 0m, decimal spostaSotto = 0m)
     {
         if (boxDellaPagina.Count == 0) return null;
         colonne = colonne < 1 ? (short)1 : colonne;
@@ -407,8 +434,9 @@ public sealed partial class ServizioTimone
 
         var q = RiquadroNellaPagina(boxDellaPagina, pagina);
         decimal cw = q.Larghezza / griglia.Colonne, ch = q.Altezza / griglia.Righe, m = spazio / 2m;
-        decimal x1 = q.X1 + c0 * cw, y1 = q.Y1 + r0 * ch;
-        decimal x2 = x1 + colonne * cw, y2 = y1 + righe * ch;
+        // IST-623: i bordi spostati, in caselle (ServizioTimone.Bordi); lo spazio fra i box resta
+        decimal x1 = q.X1 + (c0 + spostaSinistro) * cw, y1 = q.Y1 + (r0 + spostaSopra) * ch;
+        decimal x2 = q.X1 + (c0 + colonne + spostaDestro) * cw, y2 = q.Y1 + (r0 + righe + spostaSotto) * ch;
         return new Rettangolo(
             c0 == 0 ? x1 : x1 + m,
             r0 == 0 ? y1 : y1 + m,

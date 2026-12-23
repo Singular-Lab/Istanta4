@@ -476,6 +476,19 @@ body.tim_on .modale {
 .tim_casella .maniglia button:hover { background: #fff; color: #1d5b55; }
 .tim_casella .maniglia button[disabled] { opacity: .35; cursor: default; }
 .tim_casella .maniglia button[disabled]:hover { background: #1d5b55; color: #fff; }
+/* IST-623: il bordo di una referenza allargata verso la vicina, da trascinare (solo Coop). Sta sotto i
+   pulsanti delle maniglie, che restano cliccabili nel mezzo del bordo. */
+.tim_casella .bordo_trascina { position: absolute; z-index: 3; display: none; border-radius: 3px; background: #1d5b5555; }
+.tim_casella .bordo_trascina.sinistro, .tim_casella .bordo_trascina.destro { top: 0; bottom: 0; width: 9px; cursor: col-resize; }
+.tim_casella .bordo_trascina.sopra, .tim_casella .bordo_trascina.sotto { left: 0; right: 0; height: 9px; cursor: row-resize; }
+.tim_casella .bordo_trascina.sinistro { left: -5px; }
+.tim_casella .bordo_trascina.destro { right: -5px; }
+.tim_casella .bordo_trascina.sopra { top: -5px; }
+.tim_casella .bordo_trascina.sotto { bottom: -5px; }
+.tim_casella.mobile:hover .bordo_trascina, .tim_casella .bordo_trascina.attivo { display: block; }
+.tim_casella .bordo_trascina:hover, .tim_casella .bordo_trascina.attivo { background: #1d5b55; }
+/* IST-623: annulla e rifai un passo (solo Coop) */
+#tim_barra button.passo { padding-left: 8px; padding-right: 8px; }
 
 .tim_casella.mobile { cursor: grab; user-select: none; }
 .tim_casella.mobile:active { cursor: grabbing; }
@@ -1187,6 +1200,11 @@ var STILE_REPORT = `
         '  <a id="tim_guida" href="' + C4_BASE + 'guide/guida-timone.pdf?v=i1242" target="_blank" rel="noopener" ' +
         'title="Guida del menabò avanzato: cosa fa ogni pulsante (PDF, 11 pagine)">i</a>' +
         '  <span class="sporco" id="tim_sporco" style="display:none"></span>' +
+        // IST-623: annulla e rifai un passo (solo Coop)
+        '  <button type="button" id="tim_indietro" class="chiaro passo" style="display:none" ' +
+        'title="Annulla l\'ultima modifica (Ctrl+Z, Cmd+Z su Mac)">&#8630; Annulla</button>' +
+        '  <button type="button" id="tim_avanti" class="chiaro passo" style="display:none" ' +
+        'title="Rifai la modifica annullata (Ctrl+Maiusc+Z, Cmd+Maiusc+Z su Mac)">&#8631; Rifai</button>' +
         '  <button type="button" id="tim_annulla" style="display:none">ANNULLA LE MODIFICHE</button>' +
         '  <button type="button" id="tim_salva" class="salva" style="display:none">SALVA</button>' +
         '  <button type="button" id="tim_chiudi" class="chiaro">CHIUDI</button>' +
@@ -2084,10 +2102,13 @@ var STILE_REPORT = `
             var r = riquadro(boxDellImpaginato(piano, pagina.numero), pagina);
             var conGriglia = pagina.righe > 0 && pagina.colonne > 0 && r;
             if (conGriglia) disegnaGriglia(foglio, pagina, r);
+            // IST-623: i bordi spostati fra referenze affiancate (solo Coop)
+            var bordiPagina = conGriglia ? spostamentiBordi(pagina, dentro) : {};
             dentro.forEach(function (v) {
                 disegnaCasella(foglio, v, pagina,
-                    conGriglia ? rettangoloDi(r, pagina, v.posizione, v.colonne, v.righe) : null);
+                    conGriglia ? rettangoloConBordi(rettangoloDi(r, pagina, v.posizione, v.colonne, v.righe), r, pagina, bordiPagina[v.id]) : null);
             });
+            if (conGriglia) disegnaManiglieBordo(foglio, pagina, dentro);
             // j280: sopra a tutto, le caselle bloccate. Si disegnano per ultime apposta: devono
             // vedersi, sono la cosa che dice «qui non mettere niente».
             if (conGriglia) blocchiDi(pagina.id).forEach(function (b) {
@@ -2670,6 +2691,8 @@ var STILE_REPORT = `
     var DIVIETO = { divieto: true };
 
     document.addEventListener('dragstart', function (e) {
+        // IST-623: mentre si trascina un bordo la casella resta dov'e'
+        if (bordoInCorso) { e.preventDefault(); return; }
         var dv = e.target && e.target.closest ? e.target.closest('#tim_divieto') : null;
         if (dv) {
             if (!aperto || !piano || piano.puoScrivere !== true) return;
@@ -5197,6 +5220,30 @@ var STILE_REPORT = `
         // j280: le caselle bloccate occupano posto anche loro, sia nel conto dell'area sia in
         // quello di quanta griglia serve
         var bl = blocchiDi(pagina.id);
+
+        /* IST-623: PRIMA LE CASELLE LIBERE ACCANTO. Allargando, la referenza cresceva solo a destra (e
+           in basso) dalla sua casella in alto a sinistra: nell'ultima colonna di una 3x3, con le caselle
+           a sinistra libere, la pagina passava alla 4x4 e restavano tre caselle vuote. Adesso si prova,
+           nella griglia di adesso e senza muovere nessun altro, prima a crescere da dove cresceva
+           sempre, poi dalla parte opposta (la casella della referenza torna indietro di quanto cresce).
+           Solo se nessuna delle due va, si fa come prima: si spingono le vicine o si cambia griglia. */
+        var crescendo = col >= (v.colonne || 1) && rig >= (v.righe || 1);
+        var accanto = null;
+        if (crescendo && v.posizione) {
+            var i0 = v.posizione - 1, c0 = i0 % g.colonne, r0 = Math.floor(i0 / g.colonne);
+            [[0, 0], [col - (v.colonne || 1), rig - (v.righe || 1)]].some(function (indietro) {
+                var c = c0 - indietro[0], r = r0 - indietro[1];
+                if (c < 0 || r < 0) return false;
+                var e = provaSistemare({ id: v.id, posizione: r * g.colonne + c + 1 }, col, rig, g, g, dentro, bl);
+                if (!e || e.sospesi.length) return false;
+                var fermi = dentro.concat(bl).every(function (x) {
+                    return x.id === v.id || !x.posizione || e.posizioni[x.id] === x.posizione;
+                });
+                if (fermi) accanto = e;
+                return fermi;
+            });
+        }
+
         /* j326: anche qui il conto era sbagliato nello stesso modo - sommava tutte le voci della
            pagina, compagni di gruppo compresi. Allargare una referenza su una pagina con dei
            gruppi faceva saltare la griglia molto piu' in alto del necessario, esattamente come
@@ -5237,8 +5284,8 @@ var STILE_REPORT = `
             });
         }
 
-        var scelta = null, esito = null;
-        for (var k = 0; k < candidate.length; k++) {
+        var scelta = accanto ? g : null, esito = accanto;
+        for (var k = 0; !accanto && k < candidate.length; k++) {
             var e = provaSistemare(v, col, rig, g, candidate[k], dentro, bl);
             if (!e) continue;
             if (!scelta || e.sospesi.length < esito.sospesi.length) { scelta = candidate[k]; esito = e; }
@@ -5292,7 +5339,9 @@ var STILE_REPORT = `
            servono quando si STRINGE. Le due cose non si pestano i piedi: con la referenza
            allargata non ci sono buchi da chiudere (le caselle che copre risultano occupate, j328)
            e riadattaGiu non sale mai. */
-        var scalate = chiudiIBuchi(pagina);
+        // IST-623: i buchi si chiudono solo stringendo; allargando, le caselle vuote che c'erano gia'
+        // restano dove sono, e nessuna referenza che non c'entra scala indietro
+        var scalate = crescendo ? 0 : chiudiIBuchi(pagina);
         var tornata = riadattaGiu(pagina);
 
         segnaModifica();
@@ -5318,6 +5367,161 @@ var STILE_REPORT = `
         else if (b.dataset.alto) allarga(v, 0, Number(b.dataset.alto));
     });
 
+    /* ---------- IST-623: IL BORDO DA TRASCINARE (solo Coop) ----------
+       Sulla referenza allargata, una striscia sul bordo verso la vicina. Trascinandola le due caselle
+       si spostano a vista, senza ridisegnare: ridisegnando la striscia sotto il mouse sparirebbe e il
+       trascinamento si fermerebbe (come per la barra, vedi aggiornaBarra). Al rilascio il bordo entra
+       nella bozza, come ogni altra modifica, e si ridisegna tutto. */
+    function bordiSpostabili() {
+        return !!(piano && piano.bordiSpostabili === true);
+    }
+
+    function vociInCasella(pagina) {
+        return (piano.voci || []).filter(function (v) {
+            return v.stato === 0 && v.idPagina === pagina.id && !!v.posizione;
+        });
+    }
+
+    /* i quattro bordi: x = laterali (referenza larga almeno 2), y = sopra e sotto (alta almeno 2) */
+    var LATI_BORDO = [
+        { asse: 'x', lato: -1, nome: 'sinistro', campo: 'bordoSinistro', campoVicina: 'bordoDestro' },
+        { asse: 'x', lato: 1, nome: 'destro', campo: 'bordoDestro', campoVicina: 'bordoSinistro' },
+        { asse: 'y', lato: -1, nome: 'sopra', campo: 'bordoSopra', campoVicina: 'bordoSotto' },
+        { asse: 'y', lato: 1, nome: 'sotto', campo: 'bordoSotto', campoVicina: 'bordoSopra' }
+    ];
+
+    function disegnaManiglieBordo(foglio, pagina, dentro) {
+        if (!bordiSpostabili() || piano.puoScrivere !== true) return;
+        bordiOrdinati(pagina, dentro).forEach(function (v) {
+            var c = foglio.querySelector('.tim_casella[data-voce="' + v.id + '"]');
+            if (!c) return;
+            LATI_BORDO.forEach(function (l) {
+                if (((l.asse === 'x' ? v.colonne : v.righe) || 1) < 2) return;
+                var n = vicinaDelBordo(pagina, dentro, v, l.asse, l.lato);
+                if (!n) return;
+                var m = document.createElement('div');
+                m.className = 'bordo_trascina ' + l.nome;
+                m.draggable = false;
+                m.dataset.voce = v.id;
+                m.dataset.lato = l.nome;
+                m.title = 'Trascina per spostare il bordo verso «' + codiceDi(n) + '», a scatti di un quarto di casella';
+                c.appendChild(m);
+            });
+        });
+    }
+
+    var bordoInCorso = null;
+
+    // la casella sotto e' trascinabile: premendo sulla striscia non deve partire il suo trascinamento
+    document.addEventListener('mousedown', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.tim_casella .bordo_trascina')) e.preventDefault();
+    }, true);
+    document.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.tim_casella .bordo_trascina')) e.stopPropagation();
+    }, true);
+
+    document.addEventListener('pointerdown', function (e) {
+        var h = e.target && e.target.closest ? e.target.closest('.tim_casella .bordo_trascina') : null;
+        if (!h || bordoInCorso || !piano || piano.puoScrivere !== true || !bordiSpostabili()) return;
+        var v = vocePerId(Number(h.dataset.voce));
+        var pagina = v ? (piano.pagine || []).filter(function (p) { return p.id === v.idPagina; })[0] : null;
+        var foglio = h.closest('.foglio');
+        if (!v || !pagina || !foglio) return;
+        var r = riquadro(boxDellImpaginato(piano, pagina.numero), pagina);
+        var l = LATI_BORDO.filter(function (x) { return x.nome === h.dataset.lato; })[0];
+        var dentro = vociInCasella(pagina);
+        var vicina = l ? vicinaDelBordo(pagina, dentro, v, l.asse, l.lato) : null;
+        if (!r || !vicina) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var sp = spostamentiBordi(pagina, dentro);
+        var chiave = (l.asse === 'x' ? 'x' : 'y') + (l.lato < 0 ? '1' : '2');
+        var partenza = sp[v.id] ? sp[v.id][chiave] : 0;
+        bordoInCorso = {
+            maniglia: h, voce: v, vicina: vicina, lato: l.lato, asse: l.asse, chiave: chiave,
+            pagina: pagina, dentro: dentro, r: r, foglio: foglio,
+            campo: l.campo, campoVicina: l.campoVicina,
+            cellaPx: l.asse === 'x'
+                ? r.w / Number(pagina.colonne) / Number(pagina.larghezza) * (foglio.clientWidth || 1)
+                : r.h / Number(pagina.righe) / Number(pagina.altezza) * (foglio.clientHeight || 1),
+            p0: l.asse === 'x' ? e.clientX : e.clientY, partenza: partenza, valore: partenza, grezzo: partenza,
+            opposta: { x1: 'x2', x2: 'x1', y1: 'y2', y2: 'y1' }[chiave], prove: {}
+        };
+        // fin dove puo' arrivare il bordo, nei due versi: l'ultimo quarto che la regola tiene
+        bordoInCorso.minimo = partenza;
+        while (bordoInCorso.minimo - PASSO_BORDO >= -10 && provaBordo(bordoInCorso, bordoInCorso.minimo - PASSO_BORDO))
+            bordoInCorso.minimo -= PASSO_BORDO;
+        bordoInCorso.massimo = partenza;
+        while (bordoInCorso.massimo + PASSO_BORDO <= 10 && provaBordo(bordoInCorso, bordoInCorso.massimo + PASSO_BORDO))
+            bordoInCorso.massimo += PASSO_BORDO;
+        try { h.setPointerCapture(e.pointerId); } catch (x) { }
+        h.classList.add('attivo');
+    });
+
+    /* gli spostamenti della pagina con il bordo a <valore> (un quarto esatto), se la regola lo tiene li';
+       null se no. Si prova su una copia delle voci, e il risultato si tiene per non rifare i conti. */
+    function provaBordo(b, valore) {
+        if (Object.prototype.hasOwnProperty.call(b.prove, valore)) return b.prove[valore];
+        var copia = b.dentro.map(function (x) {
+            var y = { id: x.id, posizione: x.posizione, colonne: x.colonne, righe: x.righe,
+                      bordoSinistro: x.bordoSinistro, bordoDestro: x.bordoDestro,
+                      bordoSopra: x.bordoSopra, bordoSotto: x.bordoSotto };
+            if (x.id === b.voce.id) y[b.campo] = valore;
+            if (x.id === b.vicina.id) y[b.campoVicina] = 0;
+            return y;
+        });
+        var sp = spostamentiBordi(b.pagina, copia);
+        var ottenuto = sp[b.voce.id] ? sp[b.voce.id][b.chiave] : 0;
+        return (b.prove[valore] = ottenuto === valore ? sp : null);
+    }
+
+    /* il bordo segue il mouse senza scatti, dentro i limiti della regola; si aggancia al quarto solo al
+       rilascio (fineBordo). Le due caselle si disegnano con gli spostamenti del quarto piu' vicino, e il
+       bordo che hanno in comune dove sta davvero il mouse. */
+    document.addEventListener('pointermove', function (e) {
+        var b = bordoInCorso;
+        if (!b) return;
+        var grezzo = b.partenza + ((b.asse === 'x' ? e.clientX : e.clientY) - b.p0) / (b.cellaPx || 1);
+        grezzo = Math.max(b.minimo, Math.min(b.massimo, grezzo));
+        if (grezzo === b.grezzo) return;
+        b.grezzo = grezzo;
+        var sp = provaBordo(b, arrotondaBordo(grezzo));
+        if (!sp) return;
+        var dw = Number(b.pagina.larghezza), dh = Number(b.pagina.altezza);
+        [b.voce, b.vicina].forEach(function (x) {
+            var s0 = sp[x.id] || { x1: 0, x2: 0, y1: 0, y2: 0 };
+            var s1 = { x1: s0.x1, x2: s0.x2, y1: s0.y1, y2: s0.y2 };
+            s1[x.id === b.voce.id ? b.chiave : b.opposta] = grezzo;
+            var el = b.foglio.querySelector('.tim_casella[data-voce="' + x.id + '"]');
+            var q = rettangoloConBordi(rettangoloDi(b.r, b.pagina, x.posizione, x.colonne, x.righe), b.r, b.pagina, s1);
+            if (!el || !q || !dw || !dh) return;
+            el.style.left = (q.x / dw * 100) + '%';
+            el.style.width = (q.w / dw * 100) + '%';
+            el.style.top = (q.y / dh * 100) + '%';
+            el.style.height = (q.h / dh * 100) + '%';
+        });
+    });
+
+    function fineBordo(annullato) {
+        var b = bordoInCorso;
+        if (!b) return;
+        bordoInCorso = null;
+        b.maniglia.classList.remove('attivo');
+        // l'aggancio: il quarto di casella piu' vicino a dove e' stato lasciato (dentro i limiti, quindi valido)
+        b.valore = arrotondaBordo(b.grezzo);
+        if (annullato || b.valore === b.partenza || !provaBordo(b, b.valore)) { disegna(); return; }
+        b.voce[b.campo] = b.valore;
+        b.vicina[b.campoVicina] = 0;
+        segnaModifica();
+        disegna();
+        avviso(b.valore === 0
+            ? 'Il bordo fra «' + codiceDi(b.voce) + '» e «' + codiceDi(b.vicina) + '» e\' tornato sulla casella.'
+            : 'Il bordo fra «' + codiceDi(b.voce) + '» e «' + codiceDi(b.vicina) + '» e\' stato spostato: ' +
+              'le caselle e i posti della pagina restano quelli.');
+    }
+    document.addEventListener('pointerup', function () { fineBordo(false); });
+    document.addEventListener('pointercancel', function () { fineBordo(true); });
+
     /* ---------- la bozza: SALVA e ANNULLA (j256) ----------
        Fino a j255 la griglia si scriveva subito in banca dati. Michele, provando, si e' ritrovato
        le sue prove addosso riaprendo il timone pur non avendo mai salvato: aveva ragione lui, e
@@ -5327,9 +5531,96 @@ var STILE_REPORT = `
     var bAnnulla = document.getElementById('tim_annulla');
     var etSporco = document.getElementById('tim_sporco');
 
+    /* IST-623: ANNULLA E RIFAI UN PASSO (solo Coop). La bozza sta tutta nel browser, quindi ogni passo
+       e' una fotografia della bozza: segnaModifica, che arriva dopo ogni modifica, mette da parte com'era
+       prima. Annulla rimette l'ultima fotografia, Rifai quella annullata; una modifica nuova butta via
+       le annullate. SALVA, ANNULLA LE MODIFICHE e la riapertura ricominciano da capo (rifaiBozza).
+       Niente va al server. */
+    var MAX_PASSI = 200;
+    var bIndietro = document.getElementById('tim_indietro');
+    var bAvanti = document.getElementById('tim_avanti');
+    var storia = [], futuro = [], fotoCorrente = null;
+
     function segnaModifica() {
+        // IST-623: un bordo che non vale piu' torna sulla casella, prima della fotografia
+        sistemaBordi(fotoCorrente);
+        if (fotoCorrente !== null) {
+            storia.push(fotoCorrente);
+            if (storia.length > MAX_PASSI) storia.shift();
+        }
+        futuro = [];
+        fotoCorrente = piano ? JSON.stringify(piano) : null;
         modifiche++;
         aggiornaBozza();
+    }
+
+    function rimettiFoto(foto) {
+        fotoCorrente = foto;
+        piano = JSON.parse(foto);
+        sistemaBlocchi();
+        aggiornaBozza();
+        disegna();
+    }
+
+    function annullaPasso() {
+        if (!piano || !storia.length || bordoInCorso) return;
+        futuro.push(fotoCorrente);
+        modifiche = Math.max(0, modifiche - 1);
+        rimettiFoto(storia.pop());
+    }
+
+    function rifaiPasso() {
+        if (!piano || !futuro.length || bordoInCorso) return;
+        storia.push(fotoCorrente);
+        modifiche++;
+        rimettiFoto(futuro.pop());
+    }
+
+    bIndietro.addEventListener('click', annullaPasso);
+    bAvanti.addEventListener('click', rifaiPasso);
+    document.addEventListener('keydown', function (e) {
+        if (!aperto || !piano || piano.puoScrivere !== true || !bordiSpostabili()) return;
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || String(e.key || '').toLowerCase() !== 'z') return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+        e.preventDefault();
+        if (e.shiftKey) rifaiPasso(); else annullaPasso();
+    });
+
+    /* IST-623: il bordo spostato vale finche' la referenza allargata resta dov'e', con la sua misura e la
+       griglia della pagina, e finche' la regola lo tiene (bordiValidi). Se no torna sulla casella. Il
+       confronto e' con la bozza di prima dell'ultima modifica. */
+    function sistemaBordi(primaJson) {
+        if (!piano || !piano.voci) return;
+        var prima = null;
+        if (primaJson) { try { prima = JSON.parse(primaJson); } catch (x) { prima = null; } }
+        var vecchie = {}, griglieVecchie = {}, pagPerId = {};
+        if (prima) {
+            (prima.voci || []).forEach(function (v) { vecchie[v.id] = v; });
+            (prima.pagine || []).forEach(function (p) { griglieVecchie[p.id] = p.griglia; });
+        }
+        (piano.pagine || []).forEach(function (p) { pagPerId[p.id] = p; });
+        piano.voci.forEach(function (v) {
+            if (!haBordi(v)) return;
+            var o = vecchie[v.id], pg = pagPerId[v.idPagina];
+            var via = !bordiSpostabili() || v.stato !== 0 || !v.posizione || !pg;
+            if (!via && o) {
+                var gv = griglieVecchie[v.idPagina];
+                via = o.idPagina !== v.idPagina || o.posizione !== v.posizione
+                    || (o.colonne || 1) !== (v.colonne || 1) || (o.righe || 1) !== (v.righe || 1)
+                    || (!!gv && !!pg.griglia && gv !== pg.griglia);
+            }
+            if (via) { v.bordoSinistro = 0; v.bordoDestro = 0; v.bordoSopra = 0; v.bordoSotto = 0; }
+        });
+        (piano.pagine || []).forEach(function (p) {
+            var dentro = piano.voci.filter(function (v) { return v.stato === 0 && v.idPagina === p.id && v.posizione; });
+            if (!dentro.some(haBordi)) return;
+            var b = bordiValidi(p, dentro);
+            dentro.forEach(function (v) {
+                v.bordoSinistro = b[v.id].s; v.bordoDestro = b[v.id].d;
+                v.bordoSopra = b[v.id].su; v.bordoSotto = b[v.id].giu;
+            });
+        });
     }
 
     function aggiornaBozza() {
@@ -5341,6 +5632,12 @@ var STILE_REPORT = `
         etSporco.style.display = modifiche > 0 ? '' : 'none';
         etSporco.textContent = modifiche === 1 ? '1 modifica non salvata'
                                                : modifiche + ' modifiche non salvate';
+        // IST-623: annulla e rifai un passo, solo dove i bordi si spostano (Coop)
+        var passi = puo && piano.bordiSpostabili === true;
+        bIndietro.style.display = passi ? '' : 'none';
+        bAvanti.style.display = passi ? '' : 'none';
+        bIndietro.disabled = storia.length === 0;
+        bAvanti.disabled = futuro.length === 0;
     }
 
     /* La bozza riparte dall'ultima risposta del server: e' una copia, non lo stesso oggetto,
@@ -5349,6 +5646,10 @@ var STILE_REPORT = `
         piano = salvato ? JSON.parse(salvato) : null;
         sistemaBlocchi();
         modifiche = 0;
+        // IST-623: la storia di annulla e rifai riparte da qui
+        storia = [];
+        futuro = [];
+        fotoCorrente = piano ? JSON.stringify(piano) : null;
         aggiornaBozza();
     }
 
@@ -5367,6 +5668,9 @@ var STILE_REPORT = `
                          idGruppo: v.idGruppo,
                          // j275: quante caselle occupa
                          colonne: Math.max(1, v.colonne || 1), righe: Math.max(1, v.righe || 1),
+                         // IST-623: i bordi spostati della referenza allargata, in caselle (solo Coop)
+                         bordoSinistro: Number(v.bordoSinistro) || 0, bordoDestro: Number(v.bordoDestro) || 0,
+                         bordoSopra: Number(v.bordoSopra) || 0, bordoSotto: Number(v.bordoSotto) || 0,
                          // I20-1186: la correzione del gruppo, null se non c'e'
                          modificaGruppo: v.modificaGruppo || null };
             }),
@@ -5761,6 +6065,153 @@ function rpModifichePagine(piano) {
 /* ---------------------------------------------------------------- il confronto, cuore del report
    Restituisce, per ogni voce, cosa le e' successo fra l'impaginato di partenza e adesso.
    Non inventa niente: ogni campo viene da una colonna del database. */
+/* ---------- IST-623: IL BORDO SPOSTATO FRA DUE REFERENZE AFFIANCATE (solo Coop) ----------
+   Aurora (Marketing Coop) voleva due prodotti a meta' riga ciascuno in una riga da tre caselle: a
+   caselle intere si arriva a 1+1, con un buco che i Category corrono a riempire, oppure a 2+1. Da qui,
+   su una referenza ALLARGATA ad almeno due caselle in larghezza, il bordo verso la referenza che le sta
+   accanto alle stesse righe si trascina a scatti di un quarto di casella e la vicina si allarga o si
+   stringe di altrettanto. Le caselle, la numerazione e i posti non cambiano: il bordo e' disegnato
+   sopra le caselle (bordoSinistro e bordoDestro della voce, in caselle, positivo = verso destra).
+   Nessuna delle due diventa piu' stretta di mezza casella.
+   IN VERTICALE vale la stessa regola girata: su una referenza ALTA almeno due righe il bordo sopra o
+   sotto (bordoSopra, bordoSotto, positivo = verso il basso) si sposta verso la vicina che comincia e
+   finisce alle stesse colonne. Il codice e' uno solo: il verticale e' l'orizzontale sulla griglia
+   trasposta (bordiTrasposti). E' LA STESSA REGOLA di BordiValidi in
+   Servizi/ServizioTimone.Bordi.cs: se cambia qui, va cambiata anche la', altrimenti il menabo' mostra
+   una cosa e il Report Correggo ne manda un'altra. */
+var PASSO_BORDO = 0.25, LARGHEZZA_MINIMA_BORDO = 0.5;
+
+function arrotondaBordo(x) {
+    x = Number(x) || 0;
+    if (x > 10 || x < -10) return 0;
+    var q = Math.round(Math.abs(x) / PASSO_BORDO) * PASSO_BORDO;
+    return x < 0 ? -q : q;
+}
+
+/* la referenza subito a sinistra (lato -1) o a destra (lato +1), se comincia e finisce alle stesse righe */
+function bordoVicina(col, voci, v, lato) {
+    var c0 = (v.posizione - 1) % col, r0 = Math.floor((v.posizione - 1) / col);
+    var c = lato > 0 ? c0 + (v.colonne || 1) : c0 - 1;
+    if (c < 0 || c >= col) return null;
+    for (var i = 0; i < voci.length; i++) {
+        var x = voci[i];
+        if (x.id === v.id) continue;
+        var xc = (x.posizione - 1) % col, xr = Math.floor((x.posizione - 1) / col);
+        if (xr !== r0 || (x.righe || 1) !== (v.righe || 1)) continue;
+        if (lato > 0 ? xc === c : xc + (x.colonne || 1) - 1 === c) return x;
+    }
+    return null;
+}
+
+function bordiOrdinati(pagina, voci) {
+    var col = Number(pagina && pagina.colonne) || 0, posti = col * (Number(pagina && pagina.righe) || 0);
+    return (voci || []).filter(function (v) { return v.posizione >= 1 && v.posizione <= posti; })
+        .slice().sort(function (a, b) { return (a.posizione - b.posizione) || (a.id - b.id); });
+}
+
+function bordiSpostamentiDa(col, ord, validi) {
+    var sp = {};
+    ord.forEach(function (v) { sp[v.id] = { x1: 0, x2: 0 }; });
+    ord.forEach(function (v) {
+        var b = validi[v.id] || { s: 0, d: 0 }, n;
+        if (b.s !== 0 && (n = bordoVicina(col, ord, v, -1))) { sp[v.id].x1 = b.s; sp[n.id].x2 = b.s; }
+        if (b.d !== 0 && (n = bordoVicina(col, ord, v, +1))) { sp[v.id].x2 = b.d; sp[n.id].x1 = b.d; }
+    });
+    return sp;
+}
+
+function haBordi(v) {
+    return !!(v.bordoSinistro || v.bordoDestro || v.bordoSopra || v.bordoSotto);
+}
+
+/* la pagina e le voci girate: la casella (riga r, colonna c) diventa (riga c, colonna r), larghezza e
+   altezza si scambiano, il bordo sopra fa da sinistro e quello sotto da destro */
+function bordiTrasposti(pagina, voci) {
+    var col = Number(pagina && pagina.colonne) || 0, rig = Number(pagina && pagina.righe) || 0;
+    return {
+        pagina: { colonne: rig, righe: col },
+        voci: (voci || []).map(function (v) {
+            var i = (v.posizione || 0) - 1, ok = col > 0 && i >= 0 && i < col * rig;
+            return { id: v.id, posizione: ok ? (i % col) * rig + Math.floor(i / col) + 1 : 0,
+                     colonne: v.righe || 1, righe: v.colonne || 1,
+                     bordoSinistro: v.bordoSopra, bordoDestro: v.bordoSotto };
+        })
+    };
+}
+
+/* la vicina di v dal lato -1 o +1 sull'asse x (sinistra/destra) o y (sopra/sotto) */
+function vicinaDelBordo(pagina, voci, v, asse, lato) {
+    if (asse === 'x') return bordoVicina(Number(pagina.colonne) || 1, bordiOrdinati(pagina, voci), v, lato);
+    var t = bordiTrasposti(pagina, voci), ord = bordiOrdinati(t.pagina, t.voci);
+    var tv = ord.filter(function (x) { return x.id === v.id; })[0];
+    var n = tv ? bordoVicina(Number(t.pagina.colonne) || 1, ord, tv, lato) : null;
+    return n ? (voci || []).filter(function (x) { return x.id === n.id; })[0] || null : null;
+}
+
+/* i bordi che valgono, voce per voce: { s: sinistro, d: destro, su: sopra, giu: sotto } */
+function bordiValidi(pagina, voci) {
+    var o = bordiInRiga(pagina, voci), t = bordiTrasposti(pagina, voci), g = bordiInRiga(t.pagina, t.voci), out = {};
+    (voci || []).forEach(function (v) { out[v.id] = { s: o[v.id].s, d: o[v.id].d, su: g[v.id].s, giu: g[v.id].d }; });
+    return out;
+}
+
+/* i bordi laterali che valgono, voce per voce: { s: sinistro, d: destro }. Tutto il resto torna a zero. */
+function bordiInRiga(pagina, voci) {
+    var validi = {};
+    (voci || []).forEach(function (v) { validi[v.id] = { s: 0, d: 0 }; });
+    var col = Number(pagina && pagina.colonne) || 0;
+    if (col < 2) return validi;
+    var ord = bordiOrdinati(pagina, voci);
+    ord.forEach(function (v) {
+        if ((v.colonne || 1) < 2) return;
+        var s = arrotondaBordo(v.bordoSinistro), d = arrotondaBordo(v.bordoDestro), n;
+        if (s !== 0) { n = bordoVicina(col, ord, v, -1); if (n && validi[n.id].d === 0) validi[v.id].s = s; }
+        if (d !== 0) { n = bordoVicina(col, ord, v, +1); if (n && validi[n.id].s === 0) validi[v.id].d = d; }
+    });
+    // mezza casella almeno, per tutti: chi stringe troppo torna sulla casella, e si riguarda
+    for (var giro = 0; giro < (voci || []).length + 1; giro++) {
+        var sp = bordiSpostamentiDa(col, ord, validi), stretta = null;
+        for (var i = 0; i < ord.length && !stretta; i++) {
+            var w = ord[i];
+            if ((w.colonne || 1) - sp[w.id].x1 + sp[w.id].x2 < LARGHEZZA_MINIMA_BORDO) stretta = w;
+        }
+        if (!stretta) break;
+        var sx = bordoVicina(col, ord, stretta, -1), dx = bordoVicina(col, ord, stretta, +1);
+        validi[stretta.id] = { s: 0, d: 0 };
+        if (sx) validi[sx.id].d = 0;
+        if (dx) validi[dx.id].s = 0;
+    }
+    return validi;
+}
+
+/* di quanto si spostano, in caselle, i quattro bordi di ogni referenza della pagina: { x1, x2, y1, y2 } */
+function spostamentiBordi(pagina, voci) {
+    var o = spostamentiInRiga(pagina, voci), t = bordiTrasposti(pagina, voci), g = spostamentiInRiga(t.pagina, t.voci), out = {};
+    (voci || []).forEach(function (v) {
+        var a = o[v.id], b = g[v.id];
+        if (!a && !b) return;
+        out[v.id] = { x1: a ? a.x1 : 0, x2: a ? a.x2 : 0, y1: b ? b.x1 : 0, y2: b ? b.x2 : 0 };
+    });
+    return out;
+}
+
+/* lo spostamento dei due bordi laterali: { x1, x2 } */
+function spostamentiInRiga(pagina, voci) {
+    var col = Number(pagina && pagina.colonne) || 0;
+    if (col < 2) return {};
+    return bordiSpostamentiDa(col, bordiOrdinati(pagina, voci), bordiInRiga(pagina, voci));
+}
+
+/* il rettangolo delle caselle (rettangoloDi) con i bordi spostati: un quarto di casella e' un quarto
+   della larghezza (o dell'altezza) di una casella della griglia */
+function rettangoloConBordi(q, r, pagina, sp) {
+    if (!q || !r || !sp || !Number(pagina.colonne) || !Number(pagina.righe)) return q;
+    var x1 = sp.x1 || 0, x2 = sp.x2 || 0, y1 = sp.y1 || 0, y2 = sp.y2 || 0;
+    if (!x1 && !x2 && !y1 && !y2) return q;
+    var cw = r.w / Number(pagina.colonne), ch = r.h / Number(pagina.righe);
+    return { x: q.x + x1 * cw, y: q.y + y1 * ch, w: q.w + (x2 - x1) * cw, h: q.h + (y2 - y1) * ch };
+}
+
 function rpConfronta(piano) {
     var voci = piano.voci || [];
     var pagine = piano.pagine || [];
@@ -5780,6 +6231,14 @@ function rpConfronta(piano) {
         if (!v.idGruppo) return;
         var k = String(v.idGruppo);
         (gruppoOra[k] = gruppoOra[k] || []).push(v);
+    });
+    // IST-623: i bordi spostati, pagina per pagina (anche la vicina, che non ha niente di scritto)
+    var bordiDi = {};
+    pagine.forEach(function (p) {
+        var dentro = voci.filter(function (v) { return v.stato === 0 && v.idPagina === p.id && v.posizione; });
+        if (!dentro.some(haBordi)) return;
+        var sp = spostamentiBordi(p, dentro);
+        Object.keys(sp).forEach(function (k) { bordiDi[k] = sp[k]; });
     });
     // chi tiene la casella di ogni gruppo di adesso
     var capoDelGruppo = {};
@@ -5849,6 +6308,9 @@ function rpConfronta(piano) {
         }
         var col = v.colonne || 1, rig = v.righe || 1;
         if (v.stato === 0 && (col > 1 || rig > 1)) r.tipi.push('lar');
+        // IST-623: il bordo con la referenza accanto spostato
+        var sb = bordiDi[String(tiene.id)];
+        if (v.stato === 0 && sb && (sb.x1 || sb.x2 || sb.y1 || sb.y2)) r.tipi.push('bor');
         // I20-1186: la correzione del gruppo fatta dalla «Modifica referenza», sul capogruppo
         if (v.stato === 0 && v.modificaGruppo) r.tipi.push('mod');
 
@@ -5866,6 +6328,7 @@ var RP_ETICHETTE = {
     uni: ['gru', 'UNITA A UN GRUPPO'],
     cam: ['gru', 'GRUPPO CAMBIATO'],
     lar: ['lar', 'ALLARGATA'],
+    bor: ['lar', 'BORDO SPOSTATO'],
     mod: ['mod', 'GRUPPO MODIFICATO']
 };
 
@@ -6080,6 +6543,8 @@ function rpCostruisci(piano, opzioni) {
         ['sta', 'sull\'impaginato stava in un box insieme ad altre referenze, adesso ha una casella sua'],
         ['uni', 'adesso condivide la casella con altre referenze'],
         ['lar', 'occupa pi&ugrave; di una casella della griglia'],
+        ['bor', 'il bordo con la referenza accanto &egrave; stato spostato: prende un pezzo di casella in pi&ugrave; ' +
+                'o in meno, ma le caselle e i posti restano quelli'],
         ['mod', 'il Marketing ha corretto il gruppo (prezzi, descrizione, foto o loghi): ' +
                 'le correzioni sono scritte sotto e vanno riportate a mano']
     ];
@@ -6345,7 +6810,7 @@ function rpCostruisci(piano, opzioni) {
        Senza griglia le referenze restano al loro posto originale, come le disegna il timone.
        Lo schema non e' il volantino nuovo: e' quello che l'Agenzia deve impaginare. */
     var RP_COLORE = { spo: '#b8860b', pag: '#1f5fd0', sta: '#6b3fa0', uni: '#6b3fa0', cam: '#6b3fa0',
-                      lar: '#1d7a4f', mod: '#0f6e8c' };
+                      lar: '#1d7a4f', bor: '#1d7a4f', mod: '#0f6e8c' };
 
     function rpAnteprima(p, numero) {
         var pagina = (p.pagine || []).filter(function (x) { return x.numero === numero; })[0];
@@ -6379,6 +6844,8 @@ function rpCostruisci(piano, opzioni) {
         var conGriglia = pagina.righe > 0 && pagina.colonne > 0;
         // la griglia sta nel riquadro dei box dell'impaginato della pagina, come nel timone (IST-622)
         var r = conGriglia ? riquadro(boxDellImpaginato(p, numero), pagina) : null;
+        // IST-623: con i bordi spostati, come nel menabo'
+        var bordiPagina = conGriglia ? spostamentiBordi(pagina, dentro) : {};
         var nuova = [];
         if (pw && ph) {
             if (conGriglia && r) {
@@ -6388,7 +6855,7 @@ function rpCostruisci(piano, opzioni) {
                 }
             }
             dentro.forEach(function (v) {
-                var q = conGriglia ? rettangoloDi(r, pagina, v.posizione, v.colonne, v.righe)
+                var q = conGriglia ? rettangoloConBordi(rettangoloDi(r, pagina, v.posizione, v.colonne, v.righe), r, pagina, bordiPagina[v.id])
                     : (v.paginaOrigine === numero ? { x: Number(v.x), y: Number(v.y), w: Number(v.w), h: Number(v.h) } : null);
                 if (!q || !q.w || !q.h) return;
                 var gruppo = v.idGruppo === null || v.idGruppo === undefined ? [v]
