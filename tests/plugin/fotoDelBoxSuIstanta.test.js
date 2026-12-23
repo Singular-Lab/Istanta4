@@ -27,7 +27,10 @@ const confronti = require("../../plugin/confronti.js");
 const schedaRef = require("../../plugin/schedaRef.js");
 const XMLHttpRequestClient = require("../../plugin/XMLHttpRequestClient.js");
 
-const NON_CORRISPONDENTE = confronti.segnalazioniFotoCollegata({ nomeFoto: "6771109_1_AD.psd", hash: "ABC" }, { missing: false, mismatch: false, hash: "DEF" }, false, "")[0];
+//Il file e' quello del server ma il riquadro non e' aggiornato in InDesign.
+const NON_CORRISPONDENTE = confronti.segnalazioniFotoCollegata({ nomeFoto: "6771109_1_AD.psd", hash: "ABC" }, { missing: false, mismatch: true, hash: "ABC" }, false, "")[0];
+//IST-642: stesso nome e un file diverso da quello di Istanta.
+const NUOVA_VERSIONE = confronti.segnalazioniFotoCollegata({ nomeFoto: "6771109_1_AD.psd", hash: "ABC" }, { missing: false, mismatch: false, hash: "DEF" }, false, "")[0];
 const IN_PIU = { label: "680443_2_AD.psd", difference: "foto in più nel box: 680443_2_AD.psd" };
 const MANCANTE = { label: "680443_1_AD.psd", difference: "foto mancante nel box: 680443_1_AD.psd", tipo: "mancante", tipoElemento: "foto", chiave: "680443_1_AD.psd" };
 
@@ -37,6 +40,11 @@ test("la foto non corrispondente e la foto in piu' nel box si portano su Istanta
     assert.strictEqual(NON_CORRISPONDENTE.difference, "foto non corrispondente nel box: 6771109_1_AD.psd");
     assert.strictEqual(schedaRef.portaFotoDelBoxSuIstanta(NON_CORRISPONDENTE), true);
     assert.strictEqual(schedaRef.portaFotoDelBoxSuIstanta(IN_PIU), true);
+});
+
+test("la nuova versione della foto sul server offre ancora di portare la foto del box su Istanta", () => {
+    assert.strictEqual(NUOVA_VERSIONE.difference, "è stata caricata una nuova versione di questa foto sul server: 6771109_1_AD.psd");
+    assert.strictEqual(schedaRef.portaFotoDelBoxSuIstanta(NUOVA_VERSIONE), true);
 });
 
 test("foto mancante, da ricollegare, assente dalla cartella, foto extra, testi e segnaposto non la offrono", () => {

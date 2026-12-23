@@ -6972,7 +6972,8 @@ const schedaRef = {
     /// del box: su queste la finestra offre il passaggio a Foto P/S. Le diciture sono quelle della
     /// preanalisi (confronti.js). Le foto extra cominciano con "foto extra" e hanno le loro azioni, il
     /// collegamento rotto si ricollega dalla finestra e la foto assente dalla cartella si sincronizza.
-    FOTO_PS_DA_SCEGLIERE: ["foto mancante nel box:", "foto non corrispondente nel box:", "foto in più nel box:"],
+    FOTO_PS_DA_SCEGLIERE: ["foto mancante nel box:", "foto non corrispondente nel box:", "foto in più nel box:",
+        "è stata caricata una nuova versione di questa foto sul server:"],
 
     portaAFotoPS(diff) {
         if (diff == null || diff.difference == null) {

@@ -26,7 +26,10 @@ const NEI_LINKS = "/Volumes/lavorazioni/P2622/Links/4526859_1_T5.psd";
 
 //Le differenze dello screenshot della issue, con le diciture di confronti.js.
 const MANCANTE = { label: "6149843_1_T5.psd", difference: "foto mancante nel box: 6149843_1_T5.psd", tipo: "mancante", tipoElemento: "foto", chiave: "6149843_1_T5.psd" };
-const NON_CORRISPONDENTE = confronti.segnalazioniFotoCollegata(FOTO, { missing: false, mismatch: true, hash: "DEF" }, false, NEI_LINKS)[0];
+//Il file e' quello del server ma il riquadro non e' aggiornato in InDesign.
+const NON_CORRISPONDENTE = confronti.segnalazioniFotoCollegata(FOTO, { missing: false, mismatch: true, hash: "ABC" }, false, NEI_LINKS)[0];
+//IST-642: stesso nome e un file diverso da quello di Istanta.
+const NUOVA_VERSIONE = confronti.segnalazioniFotoCollegata(FOTO, { missing: false, mismatch: true, hash: "DEF" }, false, NEI_LINKS)[0];
 const IN_PIU = { label: "fotoNoFound.png", difference: "foto in più nel box: fotoNoFound.png" };
 
 test("le foto primarie e secondarie da scegliere portano a Foto P/S", () => {
@@ -34,6 +37,11 @@ test("le foto primarie e secondarie da scegliere portano a Foto P/S", () => {
     assert.strictEqual(schedaRef.portaAFotoPS(MANCANTE), true);
     assert.strictEqual(schedaRef.portaAFotoPS(NON_CORRISPONDENTE), true);
     assert.strictEqual(schedaRef.portaAFotoPS(IN_PIU), true);
+});
+
+test("la nuova versione della foto sul server porta a Foto P/S come la non corrispondente", () => {
+    assert.strictEqual(NUOVA_VERSIONE.difference, "è stata caricata una nuova versione di questa foto sul server: 4526859_1_T5.psd");
+    assert.strictEqual(schedaRef.portaAFotoPS(NUOVA_VERSIONE), true);
 });
 
 test("foto extra, collegamenti rotti, cartella di lavorazione e campi di testo non portano a Foto P/S", () => {

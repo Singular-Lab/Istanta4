@@ -85,10 +85,6 @@ test("con il collegamento buono vale la regola di sempre", () => {
     const uguale = { missing: false, mismatch: false, hash: "abc" };
     assert.deepStrictEqual(confronti.segnalazioniFotoCollegata(FOTO, uguale, false, NEI_LINKS), []);
 
-    const diversa = { missing: false, mismatch: false, hash: "DEF" };
-    assert.deepStrictEqual(confronti.segnalazioniFotoCollegata(FOTO, diversa, false, NEI_LINKS),
-        [{ label: "680443_1_AD.psd", difference: "foto non corrispondente nel box: 680443_1_AD.psd" }]);
-
     const nonAggiornata = { missing: false, mismatch: true, hash: "ABC" };
     assert.deepStrictEqual(confronti.segnalazioniFotoCollegata(FOTO, nonAggiornata, false, NEI_LINKS).map(d => d.difference),
         ["foto non corrispondente nel box: 680443_1_AD.psd"]);
@@ -97,6 +93,26 @@ test("con il collegamento buono vale la regola di sempre", () => {
     assert.deepStrictEqual(confronti.segnalazioniFotoCollegata(FOTO, { missing: false, mismatch: false, hash: null }, false, NEI_LINKS).map(d => d.difference),
         ["foto non corrispondente nel box: 680443_1_AD.psd"]);
     assert.deepStrictEqual(confronti.segnalazioniFotoCollegata({ nomeFoto: "x.psd" }, { missing: false, hash: null }, false, NEI_LINKS), []);
+    //Istanta senza impronta per la foto, il box con la sua: non si sa chi e' piu' nuovo, non corrispondente.
+    assert.deepStrictEqual(confronti.segnalazioniFotoCollegata({ nomeFoto: "x.psd" }, { missing: false, mismatch: false, hash: "DEF" }, false, NEI_LINKS).map(d => d.difference),
+        ["foto non corrispondente nel box: x.psd"]);
+});
+
+//IST-642: stesso nome e impronta diversa da quella di Istanta vuol dire che sul server e' stata
+//caricata una nuova versione della foto: la scheda lo dice invece del generico "non corrispondente".
+test("stesso nome e file diverso da quello di Istanta: nuova versione della foto sul server", () => {
+    const diversa = { missing: false, mismatch: false, hash: "DEF" };
+    assert.deepStrictEqual(confronti.segnalazioniFotoCollegata(FOTO, diversa, false, NEI_LINKS),
+        [{ label: "680443_1_AD.psd", difference: "è stata caricata una nuova versione di questa foto sul server: 680443_1_AD.psd" }]);
+
+    //Anche col link non aggiornato in InDesign: conta che il file sia diverso da quello del server.
+    const diversaNonAggiornata = { missing: false, mismatch: true, hash: "def" };
+    assert.deepStrictEqual(confronti.segnalazioniFotoCollegata(FOTO, diversaNonAggiornata, false, NEI_LINKS).map(d => d.difference),
+        ["è stata caricata una nuova versione di questa foto sul server: 680443_1_AD.psd"]);
+
+    //Nella scheda si legge con l'iniziale maiuscola e il nome della foto sta nel titolo del riquadro.
+    const riga = confronti.segnalazioniFotoCollegata(FOTO, diversa, false, NEI_LINKS)[0];
+    assert.strictEqual(schedaRef.testoDifferenza(riga), "È stata caricata una nuova versione di questa foto sul server");
 });
 
 test("la pre analisi chiede la presenza nei Links solo con il collegamento rotto, e porta il percorso del link", () => {
