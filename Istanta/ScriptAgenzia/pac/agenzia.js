@@ -623,11 +623,7 @@ class Agenzia extends IAgenzia {
         <div class="col d-flex align-items-end">
           <input id="salvaNoteImpaginato" type="button" class="btn btn-primary"
                  value="Salva"
-                 onclick="revInstance.salvaCampoInDatoTracciatoFromSender(
-                           'noteImpaginato',
-                           $('#NoteImpaginato').val(),
-                           $(this)
-                         )" />
+                 salvaCampoTracciato="noteImpaginato" />
         </div>
       </div>
     </div>`;
