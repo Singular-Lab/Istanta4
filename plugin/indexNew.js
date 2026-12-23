@@ -7686,6 +7686,25 @@ function boxConDnaDellaPagina(page) {
     return trovati;
 }
 
+/// IST-629: dopo uno svuotamento la schermata delle segnalazioni, se aperta, e l'icona del menabo' si
+/// rileggono: le pagine svuotate (pagine) o tutto il documento (null, svuotamento del menabo').
+/// Non lancia: lo svuotamento e' fatto, al peggio l'icona si riallinea alla prossima lettura.
+function ricontrollaSegnalazioniDopoSvuotamento(pagine) {
+    try {
+        if (Array.isArray(pagine)) {
+            SchermataSegnalazioni.controllaPagine(pagine.map(p => String(p)));
+        }
+        else {
+            SchermataSegnalazioni.controllaDocumento();
+        }
+        //Il popup non e' la colonna: si rilegge se mostra box che non ci sono piu'.
+        SchermataSegnalazioni.ricontrollaBoxSpariti();
+    }
+    catch (e) {
+        console.error("Code IDX-217 Segnalazioni non rilette dopo lo svuotamento: " + e);
+    }
+}
+
 /// TASK-19c18841: svuota le pagine una dopo l'altra e dice com'e' andata davvero: "Svuotamento
 /// completato" solo se tutte sono state svuotate, altrimenti quali no. Prima il messaggio verde
 /// arrivava comunque, e nel riquadro in cima copriva l'errore della pagina. Restituisce le
@@ -7697,6 +7716,8 @@ async function svuotaPagineConEsito(pagine) {
             nonSvuotate.push(page);
         }
     }
+    //IST-629: le segnalazioni dei box svuotati non devono restare nella schermata ne' nell'icona.
+    ricontrollaSegnalazioniDopoSvuotamento(pagine);
     if (nonSvuotate.length === 0) {
         messaggioUtente("Svuotamento completato: " + (pagine.length === 1 ? "pagina " : "pagine ") + pagine.join(", "), "success", false, 3);
     }
@@ -11135,6 +11156,9 @@ async function svuotaMenabo() {
             finally {
                 indesignEvents.setBusy(false);
                 hideLoading();
+                //IST-629: i box svuotati portano via le loro segnalazioni: schermata e icona del menabo'
+                //si rileggono, anche se lo svuotamento si e' fermato a meta'.
+                ricontrollaSegnalazioniDopoSvuotamento(null);
             }
             
         }

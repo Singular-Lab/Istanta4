@@ -644,6 +644,61 @@ const SchermataSegnalazioni = {
         SchermataSegnalazioni._rileggiColonna();
     },
 
+    /// IST-629: le pagine dei box che la schermata mostra e che non ci sono piu' nel documento (svuotati,
+    /// eliminati in InDesign), senza doppioni. Un box che InDesign non sa piu' dire valido conta come
+    /// sparito, e cosi' quello il cui riferimento ora ha un altro id: il riferimento e' per posizione nella
+    /// pagina, e tolto il box passa al gruppo dopo, che e' valido. Vuoto se sono tutti al loro posto.
+    pagineDeiBoxSpariti(lette) {
+        const pagine = [];
+        (Array.isArray(lette) ? lette : []).forEach(lettura => {
+            if (lettura == null) {
+                return;
+            }
+            let valido = false;
+            try {
+                valido = lettura.box != null && lettura.box.isValid === true
+                    && (lettura.idBox == null || lettura.box.id === lettura.idBox);
+            }
+            catch (e) {
+                valido = false;
+            }
+            const pagina = lettura.pagina != null ? String(lettura.pagina) : "";
+            if (!valido && pagina !== "" && pagine.indexOf(pagina) < 0) {
+                pagine.push(pagina);
+            }
+        });
+        return pagine;
+    },
+
+    /// IST-629: con la schermata aperta, popup o colonna, se uno dei box che mostra e' uscito dal
+    /// documento si rileggono le pagine di quei box (per l'icona del menabo') e si ridisegna l'elenco,
+    /// che non deve piu' mostrare le sue segnalazioni. La chiama il ciclo degli eventi ogni secondo:
+    /// chiede a InDesign solo se i box mostrati esistono ancora, e rilegge solo se ne manca qualcuno.
+    /// Una schermata di un altro documento non si tocca (la lascia lasciaAlDocumento). True se ha riletto.
+    ricontrollaBoxSpariti() {
+        try {
+            const elenco = $("#" + SchermataSegnalazioni.ID_ELENCO);
+            if (elenco == null || !(elenco.length > 0)) {
+                return false;
+            }
+            const documento = elenco.data('documento');
+            if (documento != null && String(documento) !== "" && documento !== SchermataSegnalazioni._identitaDocumento()) {
+                return false;
+            }
+            const pagine = SchermataSegnalazioni.pagineDeiBoxSpariti(elenco.data('lette'));
+            if (pagine.length === 0) {
+                return false;
+            }
+            SchermataSegnalazioni._leggi(pagine);
+            SchermataSegnalazioni.riempi(elenco);
+            return true;
+        }
+        catch (e) {
+            console.error("Code SGN-21 Segnalazioni dei box usciti dal documento non rilette:", e);
+            return false;
+        }
+    },
+
     /// I20-1056, lotto 3: registra una lettura nell'ultimo controllo. Una lettura di tutto il
     /// documento (pagine null) sostituisce tutto; una di alcune pagine aggiorna solo quelle, anche a
     /// zero se li' non c'e' piu' niente. Un altro documento riparte da capo.
