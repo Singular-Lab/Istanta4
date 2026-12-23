@@ -1,5 +1,5 @@
 import Button from '@/components/Base/Button';
-import { FormTextarea } from '@/components/Base/Form';
+import EditorCompatto from '@/components/Base/EditorCompatto';
 import { Dialog } from '@/components/Base/Headless';
 import { RigaEspandibile } from '@/components/Base/Espandibile';
 import IconButton from '@/components/Base/IconButton';
@@ -10,6 +10,7 @@ import Pagina from '@/components/Base/Pagina';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatusBadge from '@/components/Base/StatusBadge';
+import TestoFormattato from '@/components/Base/TestoFormattato';
 import EmptyState, { TestoVuoto } from '@/components/EmptyState';
 import { PreviewImmaginePdf } from '@/components/PreviewImmaginePdf';
 import { useNotification } from '@/context/NotificationContext';
@@ -639,22 +640,15 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
             }
           >
             {isEditingProcedimento ? (
-              <FormTextarea
-                aria-label="Procedimento"
-                className="h-64 w-full"
+              <EditorCompatto
+                etichetta="Procedimento"
                 value={procedimento}
-                onChange={(e) => setProcedimento(e.target.value)}
+                onChange={setProcedimento}
                 disabled={savingProcedimento}
                 placeholder="Inserisci il procedimento della ricetta..."
               />
             ) : (
-              <div className={`${stileRicetta.procedimento} text-sm`}>
-                {ricetta.procedimento?.split('\n').map((step, idx) => (
-                  <p key={idx} className="mb-1">
-                    {step}
-                  </p>
-                ))}
-              </div>
+              <TestoFormattato testo={ricetta.procedimento} className={`${stileRicetta.procedimento} text-sm`} />
             )}
           </Sezione>
         )}

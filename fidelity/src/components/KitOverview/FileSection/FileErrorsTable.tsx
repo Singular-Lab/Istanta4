@@ -9,6 +9,7 @@ import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoFormattato from "@/components/Base/TestoFormattato";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { formatDataOra } from "@/utils/format";
@@ -210,15 +211,15 @@ const FileRow: FC<FileRowProps> = ({
 
                     return (
                       <div key={i} className="flex items-start justify-between gap-3 py-1.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex min-w-0 items-start gap-2">
                           <div aria-hidden="true" className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-control", style.bg)}>
                             <Lucide icon={style.icon as any} className={clsx("h-3 w-3", style.color)} />
                           </div>
-                          <span className={clsx("text-sm font-medium", style.color)}>
+                          <span className={clsx("shrink-0 py-0.5 text-sm font-medium", style.color)}>
                             {logEntry.azione}
                           </span>
                           {logEntry.messaggio && (
-                            <span className="text-sm text-slate-600 ml-1">- "{logEntry.messaggio}"</span>
+                            <TestoFormattato testo={logEntry.messaggio} className="ml-1 min-w-0 py-0.5 text-sm text-slate-600" />
                           )}
                         </div>
                         <div className="shrink-0 text-2xs tabular-nums text-slate-500">

@@ -1,5 +1,5 @@
 // File generato da scripts/generaIconeLucide.mjs: non modificarlo a mano.
-// Icone Lucide nominate come stringa nel codice (366): <Lucide> le risolve senza caricare la
+// Icone Lucide nominate come stringa nel codice (368): <Lucide> le risolve senza caricare la
 // mappa completa di lucide-react. Rigenera con `node scripts/generaIconeLucide.mjs`.
 export {
   Activity,
@@ -21,6 +21,7 @@ export {
   Ban,
   BarChart2,
   BarChart3,
+  Baseline,
   Bell,
   BellDot,
   BellOff,
@@ -167,6 +168,7 @@ export {
   Headphones,
   Heart,
   HelpCircle,
+  Highlighter,
   History,
   Home,
   Hourglass,
@@ -177,7 +179,6 @@ export {
   ImageUp,
   Images,
   Inbox,
-  Indent,
   Info,
   Italic,
   Key,
@@ -232,7 +233,6 @@ export {
   Newspaper,
   Notebook,
   OctagonAlert,
-  Outdent,
   Package,
   PackageCheck,
   PackageOpen,
@@ -267,13 +267,13 @@ export {
   Presentation,
   Printer,
   QrCode,
-  Quote,
   Radio,
   RectangleHorizontal,
   Redo,
   Redo2,
   RefreshCcw,
   RefreshCw,
+  RemoveFormatting,
   Repeat,
   Rocket,
   RotateCcw,
@@ -318,7 +318,9 @@ export {
   StickyNote,
   Store,
   Strikethrough,
+  Subscript,
   Sun,
+  Superscript,
   Table,
   Table2,
   Tablet,

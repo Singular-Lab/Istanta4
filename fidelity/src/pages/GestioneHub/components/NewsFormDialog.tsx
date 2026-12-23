@@ -299,8 +299,10 @@ const NewsFormDialog = ({
                   <div className="mt-1 text-xs text-slate-500">Usa l'editor rich text per il testo mostrato nelle card pubbliche del Hub.</div>
                 </div>
 
-                <div className="rounded-control border border-slate-200 bg-white p-2 sm:p-3 [&_.ck-editor__editable_inline]:min-h-[260px]">
+                <div className="[&_[contenteditable]]:min-h-[260px]">
                   <ClassicEditor
+                    id="news-contenuto"
+                    etichetta="Contenuto"
                     value={values.contenuto}
                     onChange={(nextValue) => updateField("contenuto", nextValue)}
                     placeholder="Scrivi il contenuto della news..."

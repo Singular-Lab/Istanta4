@@ -346,7 +346,8 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
         return (
           <div>
             <SettingsSection title="Editor Testo">
-              <ClassicEditor className="sempre-chiaro rounded-md bg-white"
+              <ClassicEditor
+                etichetta="Testo del blocco"
                 value={effectiveContent?.text || ""}
                 onChange={(data) => handleContentChange({ text: data })}
               />

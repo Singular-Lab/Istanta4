@@ -1,6 +1,6 @@
 // components/carousel/CarouselContainer.tsx
 
-import styleEditor from '@/assets/css/editor.module.scss';
+import { haTesto } from '@/utils/testoFormattato';
 import styleWp from "@/assets/css/webpliant/stylewp\.module\.scss";
 import EmptyState from '@/components/EmptyState';
 import Spinner from '@/components/Base/Spinner';
@@ -213,15 +213,12 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
     if (!item.content?.logo) {
       return (
         <>
-          {item.content?.title &&
-            item.content?.title.trim() !== '<p class="editor-paragraph"><br></p>' && (
+          {haTesto(item.content?.title) && (
               <div
-                className="text-center mb-1 mb-md-3 pb-xl-2 pt-5"
+                className="testo-formattato text-center mb-1 mb-md-3 pb-xl-2 pt-5"
                 style={{ fontWeight: 500 }}
               >
-              {parse(item.content?.title.trim() !== '<p class="editor-paragraph"><br></p>'
-                ? item.content?.title
-                : '')}
+              {parse(item.content?.title)}
               </div>
             )}
         </>
@@ -241,10 +238,9 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
                 decoding="async"
               />
             </div>
-            {item.content?.title &&
-              item.content?.title.trim() !== '<p class="editor-paragraph"><br></p>' && (
+            {haTesto(item.content?.title) && (
                 <div
-                  className="text-center mb-1 mb-md-3 pb-xl-2 pt-3"
+                  className="testo-formattato text-center mb-1 mb-md-3 pb-xl-2 pt-3"
                   style={{ fontWeight: 500 }}
                 >
                   {parse(item.content?.title)}
@@ -255,10 +251,9 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
       case 'bottom':
         return (
           <>
-            {item.content?.title &&
-              item.content?.title.trim() !== '<p class="editor-paragraph"><br></p>' && (
+            {haTesto(item.content?.title) && (
                 <div
-                  className="text-center mb-1 mb-md-3 pb-xl-2 pt-5"
+                  className="testo-formattato text-center mb-1 mb-md-3 pb-xl-2 pt-5"
                   style={{ fontWeight: 500 }}
                 >
                   {parse(item.content?.title)}
@@ -289,10 +284,9 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
                 decoding="async"
               />
             </div>
-            {item.content?.title &&
-              item.content?.title.trim() !== '<p class="editor-paragraph"><br></p>' && (
+            {haTesto(item.content?.title) && (
                 <div
-                  className="text-center mb-1 mb-md-3 pb-xl-2 pl-3"
+                  className="testo-formattato text-center mb-1 mb-md-3 pb-xl-2 pl-3"
                   style={{ fontWeight: 500 }}
                 >
                   {parse(item.content?.title)}
@@ -303,10 +297,9 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
       case 'right':
         return (
           <div className="flex justify-center items-center pt-5 pb-3">
-            {item.content?.title &&
-              item.content?.title.trim() !== '<p class="editor-paragraph"><br></p>' && (
+            {haTesto(item.content?.title) && (
                 <div
-                  className="text-center mb-1 mb-md-3 pb-xl-2 pr-3"
+                  className="testo-formattato text-center mb-1 mb-md-3 pb-xl-2 pr-3"
                   style={{ fontWeight: 500 }}
                 >
                   {parse(item.content?.title)}
@@ -327,10 +320,9 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
       default:
         return (
           <>
-            {item.content?.title &&
-              item.content?.title.trim() !== '<p class="editor-paragraph"><br></p>' && (
+            {haTesto(item.content?.title) && (
                 <div
-                  className="text-center mb-1 mb-md-3 pb-xl-2 pt-5"
+                  className="testo-formattato text-center mb-1 mb-md-3 pb-xl-2 pt-5"
                   style={{ fontWeight: 500 }}
                 >
                   {parse(item.content?.title)}
@@ -380,19 +372,9 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
       <section className={clsx(styleWp["wp-products-carousel"], styleWp["wp-container"])}>
         {renderLogoPositionTesto(itemMemo)}
         {(() => {
-          const className = styleEditor['editor-paragraph'];
-          if (
-            itemMemo.content?.subtitle &&
-            itemMemo.content?.subtitle.trim() !== `<p class="${  className  }"><br></p>`
-          ) {
+          if (haTesto(itemMemo.content?.subtitle)) {
             return (
-              <div
-                className={clsx(
-                  'jost text-center mb-4',
-                  styleWp["wp-text-secondary"],
-                  className
-                )}
-              >
+              <div className={clsx('testo-formattato jost text-center mb-4', styleWp["wp-text-secondary"])}>
                 {parse(itemMemo.content?.subtitle)}
               </div>
             );

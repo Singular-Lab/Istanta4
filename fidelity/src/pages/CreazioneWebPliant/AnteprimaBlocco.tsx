@@ -74,7 +74,7 @@ function AnteprimaBlocco({ elemento, config, idArea, idCanale, idWorkspace }: An
       );
     case "text":
       return content?.text ? (
-        <div className="p-4" dangerouslySetInnerHTML={{ __html: content.text }} />
+        <div className="testo-formattato p-4" dangerouslySetInnerHTML={{ __html: content.text }} />
       ) : (
         <Segnaposto tipo={type} dettaglio="Nessun testo" />
       );

@@ -3,8 +3,8 @@ import Badge from "@/components/Base/Badge";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
-import { FormSelect, FormTextarea } from "@/components/Base/Form";
-import FormLabel from "@/components/Base/Form/FormLabel";
+import EditorCompatto from "@/components/Base/EditorCompatto";
+import { FormSelect } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
@@ -13,6 +13,7 @@ import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoFormattato from "@/components/Base/TestoFormattato";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
@@ -20,6 +21,7 @@ import clsx from "clsx";
 import React, { FC, useMemo, useState } from "react";
 import { FileItemKit, OggettoTipiDiExport } from "../../../../lib/types";
 import { eExportCorreggo } from "../../../../lib/enums";
+import { testoPiano } from "../../../../lib/testo/testoFormattato";
 
 interface FileRevisionTableProps {
   filesData: FileItemKit[];
@@ -377,16 +379,15 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
                       {showRejection && !isAcc && !isRej && (
                         <Table.Tr>
                           <Table.Td colSpan={4} className="bg-slate-50 p-5">
-                            <FormLabel htmlFor={`rejection-reason-${file.id}`} className="font-medium text-slate-800">
+                            <div aria-hidden="true" className="text-sm font-medium text-slate-800">
                               Motivo del rifiuto
-                            </FormLabel>
-                            <FormTextarea
-                              id={`rejection-reason-${file.id}`}
-                              rows={3}
+                            </div>
+                            <EditorCompatto
+                              etichetta="Motivo del rifiuto"
                               value={localRejectionReasons[file.id] || ""}
-                              onChange={(e) => handleRejectionReasonChange(file.id, e.target.value)}
+                              onChange={(motivo) => handleRejectionReasonChange(file.id, motivo)}
                               placeholder="Es. L'immagine non è in alta risoluzione..."
-                              className="mt-2 w-full"
+                              className="mt-2"
                             />
                             <div className="mt-3 flex justify-end gap-2">
                               <Button type="button" variant="outline-secondary" size="sm" onClick={() => toggleRejectionInput(file.id)}>
@@ -397,7 +398,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
                                 variant="danger"
                                 size="sm"
                                 onClick={() => handleReject(file, localRejectionReasons[file.id] || "")}
-                                disabled={!localRejectionReasons[file.id]}
+                                disabled={!testoPiano(localRejectionReasons[file.id])}
                               >
                                 Conferma rifiuto
                               </Button>
@@ -411,7 +412,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
                         <Table.Tr>
                           <Table.Td colSpan={4} className="px-5 py-3">
                             <Alert variant="soft-danger" icona="MessageSquare" titolo="Motivo del rifiuto" className="text-sm">
-                              {getRejectionReason(file)}
+                              <TestoFormattato testo={getRejectionReason(file)} />
                             </Alert>
                           </Table.Td>
                         </Table.Tr>

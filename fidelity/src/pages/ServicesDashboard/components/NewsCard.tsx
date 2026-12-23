@@ -2,6 +2,7 @@ import Badge from "@/components/Base/Badge";
 import Lucide from "@/components/Base/Lucide";
 import { formatData } from "@/utils/format";
 import { sanitizeHtml } from "@/utils/sanitizeHtml";
+import { haColoriPropri } from "@/utils/testoFormattato";
 import clsx from "clsx";
 import type { HubNewsDTO } from "../../../../lib/types";
 
@@ -107,7 +108,11 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, index }) => {
 
       {/* Contenuto */}
       <div
-        className="text-slate-500 text-sm leading-relaxed min-h-[3.9rem] mb-3 grow max-h-[4.8rem] overflow-hidden [&_a]:text-primary [&_a]:underline [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+        className={clsx(
+          "testo-formattato text-slate-500 text-sm leading-relaxed min-h-[3.9rem] mb-3 grow max-h-[4.8rem] overflow-hidden",
+          // I colori scelti da chi scrive sono pensati per un fondo chiaro
+          haColoriPropri(sanitizedContent) && "sempre-chiaro rounded-control bg-white p-2"
+        )}
         dangerouslySetInnerHTML={{ __html: sanitizedContent }}
       />
 

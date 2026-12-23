@@ -196,7 +196,7 @@ const TabContenutiAggiuntivi: FC<TabContenutiAggiuntiviProps> = ({ referenza }) 
                             <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                                 <div className="sm:col-span-2">
                                     <ClassicEditor
-                                        disabled={false}
+                                        etichetta="Descrizione"
                                         value={contenuto.contenuto.descrizione || ""}
                                         className="mb-4"
                                         onChange={(newDescription) => {

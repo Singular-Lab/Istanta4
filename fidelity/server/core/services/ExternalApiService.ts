@@ -5,6 +5,7 @@ import * as crypto from "node:crypto";
 import { Op, QueryTypes } from 'sequelize';
 import { NOME_EXPORT_CORREGGO } from '../../../lib/enums';
 import { BadRequestError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { testoPiano } from '../../../lib/testo/testoFormattato';
 import { ReferenzeIstanta } from '../../../lib/types';
 import config from '../config';
 import { urlOlimpoPubblico, urlFotoOlimpo } from '../utils/urlOlimpo';
@@ -703,6 +704,8 @@ export class ExternalApiService implements IExternalApiService {
       // Build URL for each file using id_olimpo_cloud
       files = files.map(file => ({
         ...file,
+        // I plugin mostrano le direttive come testo: la formattazione non esce dall'API
+        direttive: file.direttive && testoPiano(file.direttive, { indirizzi: true }),
         url: file.id_olimpo_cloud
           ? urlOlimpoPubblico(config.CLIENT_URL, '/materiali/getThumbnailMaterialePdfs', { id: file.id_olimpo_cloud })
           : file.url,

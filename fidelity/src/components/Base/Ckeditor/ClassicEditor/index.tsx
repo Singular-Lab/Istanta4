@@ -1,416 +1,246 @@
-import styles from '@/assets/css/editor.module.scss';
-import { $generateHtmlFromNodes, $generateNodesFromDOM } from "@lexical/html";
-import { LinkNode } from "@lexical/link";
-import { ListItemNode, ListNode } from "@lexical/list";
-import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
-import { InitialEditorStateType, LexicalComposer } from "@lexical/react/LexicalComposer";
+import { $isListItemNode, $isListNode } from "@lexical/list";
+import { LexicalComposer } from "@lexical/react/LexicalComposer";
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
+import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
 import { TablePlugin } from "@lexical/react/LexicalTablePlugin";
-import { HeadingNode, QuoteNode } from "@lexical/rich-text";
-import { TableCellNode, TableNode, TableRowNode } from "@lexical/table";
+import { $findMatchingParent } from "@lexical/utils";
 import {
+  $addUpdateTag,
+  $createParagraphNode,
   $getRoot,
-  EditorThemeClasses,
-  HTMLConfig,
-  Klass,
-  LexicalEditor,
-  LexicalNode,
-  LexicalNodeReplacement,
-  ParagraphNode,
-  TextNode
+  $getSelection,
+  $isRangeSelection,
+  $setSelection,
+  CLEAR_HISTORY_COMMAND,
+  COMMAND_PRIORITY_EDITOR,
+  INDENT_CONTENT_COMMAND,
+  IS_BOLD,
+  IS_ITALIC,
+  KEY_TAB_COMMAND,
+  OUTDENT_CONTENT_COMMAND,
 } from "lexical";
-import { useEffect, useRef, useState } from "react";
-import ToolbarPlugin from "./plugins/ToolbarPlugin";
-
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { useEffect, useMemo, useRef } from "react";
+import { twMerge } from "@/utils/twMerge";
+import Alert from "../../Alert";
+import { eFormattato } from "../../../../../lib/testo/testoFormattato";
+import Barra from "./barra";
+import { configurazioneCompatta, configurazioneEditor } from "./configurazione";
 import { ExtendedTextNode } from "./ExtendedTextNode";
-interface CkeditorProps {
-  key?: number | string;
-  disabled?: boolean;
-  value?: string;
+import { $htmlDaNodi, $nodiDaHtml, $nodiDaTesto, $testoDaNodi, haElementiNonGestiti } from "./html";
+import { indirizzoCompleto } from "./indirizzo";
+
+/** Segna gli aggiornamenti che caricano un valore: non sono modifiche dell'operatore. */
+const CARICAMENTO = "caricamento";
+
+interface EditorProps {
+  value?: string | null;
+  /** Riceve l'HTML quando il testo cambia davvero: mai all'apertura o spostando il cursore. */
   onChange?: (value: string) => void;
-  className?: string;
+  disabled?: boolean;
   placeholder?: string;
+  className?: string;
+  /** Id dell'area di scrittura. */
+  id?: string;
+  /** Nome dell'area di scrittura per i lettori di schermo. */
+  etichetta?: string;
+  /**
+   * completa: tutti i comandi, con il testo su fondo chiaro come lo vedono i lettori.
+   * compatta: grassetto, corsivo, elenchi e collegamenti, per note e istruzioni. Legge anche il testo
+   * semplice e lo restituisce tale finché non c'è formattazione.
+   */
+  versione?: "completa" | "compatta";
+  /** Porta il cursore in fondo al testo all'apertura. */
+  autoFocus?: boolean;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }
 
-const removeStylesExportDOM = (editor: any, target: { exportDOM: (arg0: any) => any }) => {
-  const output = target.exportDOM(editor);
-  return output;
-};
-
-const parseAllowedFontSize = (fontSize: string | null | undefined): string => {
-  if (!fontSize) return "";
-  const match = fontSize.trim().match(/^(\d+(?:\.\d+)?)px$/);
-  if (match) {
-    const n = Number(match[1]);
-    if (n >= 8 && n <= 96) return fontSize.trim();
-  }
-  return "";
-};
-
-const parseAllowedColor = (color: string | null | undefined): string => {
-  if (!color) return "";
-  const c = color.trim();
-  if (/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/.test(c)) return c;
-  if (/^rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(\s*,\s*[\d.]+)?\s*\)$/.test(c)) return c;
-  if (/^[a-zA-Z]+$/.test(c)) return c;
-  return "";
-};
-
-const exportMap = new Map<typeof ParagraphNode | typeof ExtendedTextNode, (editor: any, target: { exportDOM: (arg0: any) => any; }) => any>();
-
-exportMap.set(ParagraphNode, removeStylesExportDOM);
-exportMap.set(ExtendedTextNode, removeStylesExportDOM);
-
-const getExtraStyles = (element: { style: { fontSize: any; backgroundColor: any; color: any; }; }) => {
-  let extraStyles = "";
-  const fontSize = parseAllowedFontSize(element.style.fontSize);
-  const backgroundColor = parseAllowedColor(element.style.backgroundColor);
-  const color = parseAllowedColor(element.style.color);
-  if (fontSize !== "" && fontSize !== "16px") {
-    extraStyles += `font-size: ${fontSize};`;
-  }
-  if (backgroundColor !== "" && backgroundColor !== "rgb(255, 255, 255)" && backgroundColor !== "#ffffff") {
-    extraStyles += `background-color: ${backgroundColor};`;
-  }
-  if (color !== "" && color !== "rgb(0, 0, 0)" && color !== "#000000") {
-    extraStyles += `color: ${color};`;
-  }
-  return extraStyles;
-};
-
-const constructImportMap = (): Record<string, (importNode: HTMLElement) => any> => {
-  const importMap: Record<string, (importNode: HTMLElement) => any> = {};
-
-  for (const [tag, fn] of Object.entries(ExtendedTextNode.importDOM() || {})) {
-    importMap[tag] = (importNode: HTMLElement) => {
-      const importer = fn(importNode);
-      if (!importer) {
-        return null;
-      }
-      return {
-        ...importer,
-        conversion: (element: HTMLElement) => {
-          const output = importer.conversion(element);
-          if (
-            output === null ||
-            output.forChild === undefined ||
-            output.after !== undefined ||
-            output.node !== null
-          ) {
-            return output;
-          }
-          const extraStyles = getExtraStyles(element);
-          if (extraStyles) {
-            const { forChild } = output;
-            return {
-              ...output,
-              forChild: (child: any, parent: any | null | undefined) => {
-                const textNode = forChild(child, parent);
-                if (textNode && "setStyle" in textNode) {
-                  (textNode as any).setStyle((textNode as any).getStyle() + extraStyles);
-                }
-                return textNode;
-              },
-            };
-          }
-          return output;
-        },
-      };
-    };
-  }
-
-  return importMap;
-};
-
-const editorConfig: Readonly<{
-  namespace: string;
-  nodes?: ReadonlyArray<Klass<LexicalNode> | LexicalNodeReplacement>;
-  onError: (error: Error, editor: LexicalEditor) => void;
-  editable?: boolean;
-  theme?: EditorThemeClasses;
-  editorState?: InitialEditorStateType;
-  html?: HTMLConfig;
-}> = {
-  html: {
-    export: exportMap,
-    import: constructImportMap(),
-  },
-  editable: true,
-  namespace: "Rich Text Editor",
-  nodes: [
-    ParagraphNode,
-    ExtendedTextNode,
-    HeadingNode,
-    QuoteNode,
-    ListNode,
-    ListItemNode,
-    LinkNode,
-    TableNode,
-    TableCellNode,
-    TableRowNode,
-    HorizontalRuleNode,
-    {
-      replace: TextNode,
-      with: (node: TextNode) => new ExtendedTextNode(node.__text),
-      withKlass: ExtendedTextNode,
-    },
-  ],
-  onError(error: any) {
-    console.error(error);
-  },
-  theme: {
-    code: styles["editor-code"],
-    codeHighlight: {
-      atrule: styles["editor-tokenAttr"],
-      attr: styles["editor-tokenAttr"],
-      boolean: styles["editor-tokenProperty"],
-      builtin: styles["editor-tokenSelector"],
-      cdata: styles["editor-tokenComment"],
-      char: styles["editor-tokenSelector"],
-      class: styles["editor-tokenFunction"],
-      'class-name': styles["editor-tokenFunction"],
-      comment: styles["editor-tokenComment"],
-      constant: styles["editor-tokenProperty"],
-      deleted: styles["editor-tokenProperty"],
-      doctype: styles["editor-tokenComment"],
-      entity: styles["editor-tokenOperator"],
-      function: styles["editor-tokenFunction"],
-      important: styles["editor-tokenVariable"],
-      inserted: styles["editor-tokenSelector"],
-      keyword: styles["editor-tokenAttr"],
-      namespace: styles["editor-tokenVariable"],
-      number: styles["editor-tokenProperty"],
-      operator: styles["editor-tokenOperator"],
-      prolog: styles["editor-tokenComment"],
-      property: styles["editor-tokenProperty"],
-      punctuation: styles["editor-tokenPunctuation"],
-      regex: styles["editor-tokenVariable"],
-      selector: styles["editor-tokenSelector"],
-      string: styles["editor-tokenSelector"],
-      symbol: styles["editor-tokenProperty"],
-      tag: styles["editor-tokenProperty"],
-      url: styles["editor-tokenOperator"],
-      variable: styles["editor-tokenVariable"],
-    },
-    heading: {
-      h1: styles["editor-heading-h1"],
-      h2: styles["editor-heading-h2"],
-      h3: styles["editor-heading-h3"],
-      h4: styles["editor-heading-h4"],
-      h5: styles["editor-heading-h5"],
-      h6: styles["editor-heading-h6"],
-    },
-    hr: styles["editor-hr"],
-    image: styles["editor-image"],
-    link: styles["editor-link"],
-    list: {
-      listitem: styles["editor-listitem"],
-      nested: {
-        listitem: styles["editor-nested-listitem"],
-      },
-      ol: styles["editor-list-ol"],
-      ul: styles["editor-list-ul"],
-    },
-    ltr: styles["ltr"],
-    paragraph: styles["editor-paragraph"],
-    placeholder: styles["editor-placeholder"],
-    quote: styles["editor-quote"],
-    rtl: styles["rtl"],
-    table: styles["editor-table"],
-    tableCell: styles["editor-tableCell"],
-    tableCellHeader: styles["editor-tableCellHeader"],
-    text: {
-      bold: styles["editor-text-bold"],
-      code: styles["editor-text-code"],
-      hashtag: styles["editor-text-hashtag"],
-      italic: styles["editor-text-italic"],
-      overflowed: styles["editor-text-overflowed"],
-      strikethrough: styles["editor-text-strikethrough"],
-      subscript: styles["editor-text-subscript"],
-      superscript: styles["editor-text-superscript"],
-      underline: styles["editor-text-underline"],
-      underlineStrikethrough: styles["editor-text-underlineStrikethrough"],
-    },
-  },
-};
-function Editor({
-  disabled = false,
-  value = "",
-  onChange = () => { },
-  className,
-  placeholder = "Inserisci il testo..."
-}: CkeditorProps) {
-
+/** Tiene allineati il testo dell'editor e il valore di chi lo usa. */
+function Sincronizzazione({ value, onChange, compatta }: { value: string; onChange?: (value: string) => void; compatta: boolean }) {
   const [editor] = useLexicalComposerContext();
-  const [contentLoaded, setContentLoaded] = useState(false);
-  const [lastLoadedValue, setLastLoadedValue] = useState("");
-
-  // Ref stabile per onChange: evita che il listener si ri-registri ad ogni render
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
   });
 
-  // Traccia l'ultimo HTML emesso dall'editor stesso, per distinguere cambiamenti
-  // interni (digitazione utente) da cambiamenti esterni (parent che passa nuovo value)
-  const lastEmittedRef = useRef<string>("");
+  /** Ultimo valore caricato o comunicato: se `value` è diverso, è cambiato da fuori. */
+  const noto = useRef<string | null>(null);
+  /** Il valore caricato e lo stesso testo come lo riscrive l'editor: tornare lì non è una modifica. */
+  const caricato = useRef({ valore: "", riscritto: "" });
 
-  // Segnala se il caricamento iniziale è avvenuto: impedisce a handleUpdate di
-  // chiamare onChange con "" durante il primo update di Lexical (editor vuoto),
-  // che altrimenti azzererebbe values.contenuto nel parent prima del caricamento reale
-  const isInitializedRef = useRef(false);
-
-  // Reset contentLoaded solo quando il value cambia dall'esterno (non dalla digitazione)
-  useEffect(() => {
-    if (value !== lastLoadedValue && value !== lastEmittedRef.current) {
-      isInitializedRef.current = false;
-      setContentLoaded(false);
-    }
-  }, [value, lastLoadedValue]);
-
-  // Carica il contenuto quando necessario
-  useEffect(() => {
-    if (!contentLoaded) {
-      editor.update(() => {
-        const parser = new DOMParser();
-        const root = $getRoot();
-        root.clear();
-
-        if (value && value.trim() !== "") {
-          const dom = parser.parseFromString(value, "text/html");
-          const nodes = $generateNodesFromDOM(editor, dom);
-          root.append(...nodes);
+  useEffect(
+    () =>
+      editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves, tags }) => {
+        const caricamento = tags.has(CARICAMENTO);
+        // Senza nodi toccati è cambiata solo la selezione
+        if (!caricamento && dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
+        const html = editorState.read(() => (compatta ? $testoDaNodi(editor) : $htmlDaNodi(editor)));
+        if (caricamento) {
+          caricato.current.riscritto = html;
+          return;
         }
+        if (noto.current === null) return;
+        const valore = html === caricato.current.riscritto ? caricato.current.valore : html;
+        if (valore === noto.current) return;
+        noto.current = valore;
+        onChangeRef.current?.(valore);
+      }),
+    [editor, compatta]
+  );
 
-        root.selectEnd();
-      }, {
-        onUpdate: () => {
-          isInitializedRef.current = true;
-          setContentLoaded(true);
-          setLastLoadedValue(value);
+  useEffect(() => {
+    if (value === noto.current) return;
+    noto.current = value;
+    caricato.current = { valore: value, riscritto: value };
+    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
+    editor.update(
+      () => {
+        $addUpdateTag(CARICAMENTO);
+        const nodi = compatta ? $nodiDaTesto(editor, value) : $nodiDaHtml(editor, value);
+        $getRoot()
+          .clear()
+          .append(...(nodi.length > 0 ? nodi : [$createParagraphNode()]));
+        // Senza selezione l'editor non prende il focus né fa scorrere la pagina
+        $setSelection(null);
+      },
+      { tag: "history-merge" }
+    );
+  }, [editor, value, compatta]);
+
+  return null;
+}
+
+function Modificabile({ disabled }: { disabled: boolean }) {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => editor.setEditable(!disabled), [editor, disabled]);
+  return null;
+}
+
+/** Toglie dal testo, anche incollato, i formati che la versione compatta non ha. */
+function SoloFormatiEssenziali() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(
+    () =>
+      editor.registerNodeTransform(ExtendedTextNode, (testo) => {
+        const formato = testo.getFormat() & (IS_BOLD | IS_ITALIC);
+        if (formato !== testo.getFormat()) testo.setFormat(formato);
+        if (testo.getStyle()) testo.setStyle("");
+      }),
+    [editor]
+  );
+  return null;
+}
+
+/**
+ * Tab cambia il rientro solo all'inizio di una voce di elenco. Altrove passa al comando seguente,
+ * così chi usa la tastiera può uscire dall'editor (nelle tabelle Tab passa di cella in cella).
+ */
+function RientroConTab() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(
+    () =>
+      editor.registerCommand(
+        KEY_TAB_COMMAND,
+        (evento) => {
+          const selezione = $getSelection();
+          if (!$isRangeSelection(selezione) || !selezione.isCollapsed() || selezione.anchor.offset !== 0) return false;
+          const nodo = selezione.anchor.getNode();
+          const voce = $findMatchingParent(nodo, $isListItemNode);
+          if (!$isListItemNode(voce) || !$isListNode(voce.getParent())) return false;
+          if (nodo !== voce && voce.getFirstDescendant() !== nodo) return false;
+          if (evento.shiftKey && voce.getIndent() === 0) return false;
+          evento.preventDefault();
+          return editor.dispatchCommand(evento.shiftKey ? OUTDENT_CONTENT_COMMAND : INDENT_CONTENT_COMMAND, undefined);
         },
-      });
-    }
-  }, [value, editor, contentLoaded]);
+        COMMAND_PRIORITY_EDITOR
+      ),
+    [editor]
+  );
+  return null;
+}
 
-  // Gestione delle modifiche: genera l'HTML dall'albero dei nodi con pulizia.
-  // Non emette durante il caricamento iniziale (isInitializedRef.current = false)
-  // per evitare che il primo update vuoto di Lexical azzeri il contenuto nel parent.
-  useEffect(() => {
-    const handleUpdate = () => {
-      if (!isInitializedRef.current) return;
-      editor.getEditorState().read(() => {
-        let html = $generateHtmlFromNodes(editor, null);
-        html = cleanEmptyHtml(html);
-        lastEmittedRef.current = html;
-        onChangeRef.current(html);
-      });
-    };
-
-    const unregisterListener = editor.registerUpdateListener(handleUpdate);
-    return () => unregisterListener();
-  }, [editor]);
-
-  const cleanEmptyHtml = (html: string) => {
-    if (!html) return '';
-
-    // Controlli diretti per casi semplici
-    if (html === '<br>' || html === '<p><br></p>' || html === '<p dir="ltr"><br></p>') {
-      return '';
-    }
-
-    // Usa DOM per analisi più approfondita
-    const tempDiv = document.createElement('div') as HTMLDivElement;
-    tempDiv.innerHTML = html;
-
-    // Controlla se c'è testo effettivo
-    if (!tempDiv.textContent || tempDiv.textContent.trim() === '') {
-      // Verifica ogni elemento per vedere se contiene qualcosa oltre a <br>
-      const paragraphs = tempDiv.querySelectorAll('p');
-      let isEmpty = true;
-
-      for (const p of paragraphs) {
-        // Se il paragrafo ha contenuto di testo o ha figli che non sono <br>
-        if (p.textContent?.trim() !== '' ||
-          (p.childNodes.length > 0 && !Array.from(p.childNodes).every(node =>
-            node.nodeType === 3 || (node.nodeType === 1 && node.nodeName === 'BR')))) {
-          isEmpty = false;
-          break;
-        }
-      }
-
-      if (isEmpty) {
-        return '';
-      }
-    }
-
-    return html;
-  };
+/** Editor di testo formattato: legge e restituisce HTML. */
+export default function ClassicEditor({
+  value,
+  onChange,
+  disabled = false,
+  placeholder = "Inserisci il testo...",
+  className,
+  id,
+  etichetta = "Testo formattato",
+  versione = "completa",
+  autoFocus = false,
+  "aria-invalid": nonValido,
+  "aria-describedby": descrizione,
+}: EditorProps) {
+  const testo = value ?? "";
+  const completa = versione === "completa";
+  const nonGestiti = useMemo(() => (completa || eFormattato(testo)) && haElementiNonGestiti(testo), [testo, completa]);
 
   return (
-    <div className={`${className || ""} w-full`}>
-      <div className={styles.editorContainer}>
-        <ToolbarPlugin />
-        <div className={styles.editorInner}>
+    <LexicalComposer initialConfig={{ ...(completa ? configurazioneEditor : configurazioneCompatta), editable: !disabled }}>
+      <div
+        className={twMerge(
+          "w-full overflow-hidden rounded-control border border-slate-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15",
+          nonValido && "border-danger",
+          className
+        )}
+      >
+        <Barra versione={versione} />
+        {nonGestiti && (
+          <Alert variant="soft-warning" icona="TriangleAlert" className="rounded-none border-0 text-xs">
+            Il testo contiene immagini o altri elementi che l&apos;editor non gestisce: modificandolo andrebbero persi.
+          </Alert>
+        )}
+        <div className={twMerge("relative bg-white", completa && "sempre-chiaro", disabled && "opacity-70")}>
           <RichTextPlugin
             contentEditable={
               <ContentEditable
-                className={styles.editorInput}
+                id={id}
+                ariaLabel={etichetta}
+                ariaInvalid={nonValido}
+                ariaDescribedBy={descrizione}
+                className={twMerge(
+                  "testo-formattato overflow-x-auto p-3 text-slate-800 outline-none",
+                  completa ? "min-h-[200px]" : "min-h-[80px] text-sm"
+                )}
                 aria-placeholder={placeholder}
-                placeholder={<div className={styles.editorPlaceholder}>{placeholder}</div>}
+                placeholder={
+                  <div
+                    aria-hidden="true"
+                    className={twMerge("pointer-events-none absolute left-3 top-3 select-none text-slate-500", !completa && "text-sm")}
+                  >
+                    {placeholder}
+                  </div>
+                }
               />
             }
-            placeholder={null}
             ErrorBoundary={LexicalErrorBoundary}
           />
-          <HistoryPlugin />
-          <AutoFocusPlugin />
-          <ListPlugin />
-          <LinkPlugin />
-          <TabIndentationPlugin />
-          <TablePlugin />
-          <HorizontalRulePlugin />
         </div>
       </div>
-    </div>
-  );
-}
-
-const Ckeditor = ({
-  disabled = false,
-  value = "",
-  onChange = () => { },
-  className,
-  key,
-  placeholder
-}: CkeditorProps) => {
-  return (
-    <LexicalComposer
-      key={key} // Assicurati che questo key rimanga stabile per evitare remount non necessari
-      initialConfig={{
-        ...editorConfig,
-        editable: !disabled,
-      }}
-    >
-      <Editor
-        key={key}
-        disabled={disabled}
-        value={value}
-        onChange={onChange}
-        className={className}
-        placeholder={placeholder}
-      />
+      <HistoryPlugin />
+      <ListPlugin />
+      <LinkPlugin validateUrl={indirizzoCompleto} attributes={{ target: "_blank", rel: "noopener noreferrer" }} />
+      {completa ? (
+        <>
+          <TablePlugin />
+          <HorizontalRulePlugin />
+        </>
+      ) : (
+        <SoloFormatiEssenziali />
+      )}
+      <RientroConTab />
+      <Modificabile disabled={disabled} />
+      <Sincronizzazione value={testo} onChange={onChange} compatta={!completa} />
+      {autoFocus && <AutoFocusPlugin />}
     </LexicalComposer>
   );
-};
-
-export default Ckeditor;
+}

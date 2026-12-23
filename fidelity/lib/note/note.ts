@@ -1,8 +1,10 @@
+import { testoPiano } from '../testo/testoFormattato';
 import { isGiornoIso, problemaPeriodoCalendario } from '../consultazione/calendarioPromo';
 
 /*
  * Contratto delle note sulla linea del tempo (spec note-linea-del-tempo): note su un giorno o su una
- * promozione, scritte in Calendario promo e in Pianificazione promo, condivise dalla GDO.
+ * promozione, scritte in Calendario promo e in Pianificazione promo, condivise dalla GDO. Il testo è
+ * semplice oppure HTML con grassetto, corsivo, elenchi e collegamenti (lib/testo/testoFormattato).
  *
  * API, relative all'indirizzo delle API:
  * - GET    /note-linea-del-tempo?dal=AAAA-MM-GG&al=AAAA-MM-GG  le note sui giorni del periodo (al massimo un anno)
@@ -15,7 +17,11 @@ import { isGiornoIso, problemaPeriodoCalendario } from '../consultazione/calenda
 
 export const PERCORSO_API_NOTE = '/note-linea-del-tempo';
 
+/** Caratteri che si leggono: la formattazione non conta. */
 export const LUNGHEZZA_MASSIMA_NOTA = 2000;
+
+/** Limite del testo salvato, formattazione compresa: basta anche a una nota lunga piena di elenchi. */
+const LUNGHEZZA_MASSIMA_SALVATA = LUNGHEZZA_MASSIMA_NOTA * 10;
 
 export interface NotaLineaDelTempo {
   id: string;
@@ -63,8 +69,10 @@ export const testoNota = (testo: string): string => testo.trim();
 
 /** Perché il testo di una nota non va bene, o null. */
 export function problemaTestoNota(testo: unknown): string | null {
-  if (typeof testo !== 'string' || testoNota(testo) === '') return 'Scrivi il testo della nota.';
-  if (testoNota(testo).length > LUNGHEZZA_MASSIMA_NOTA) return `La nota può avere al massimo ${LUNGHEZZA_MASSIMA_NOTA} caratteri.`;
+  const visibile = typeof testo === 'string' ? testoPiano(testo) : '';
+  if (typeof testo !== 'string' || visibile === '') return 'Scrivi il testo della nota.';
+  if (visibile.length > LUNGHEZZA_MASSIMA_NOTA) return `La nota può avere al massimo ${LUNGHEZZA_MASSIMA_NOTA} caratteri.`;
+  if (testo.length > LUNGHEZZA_MASSIMA_SALVATA) return 'La nota ha troppa formattazione: semplificala.';
   return null;
 }
 

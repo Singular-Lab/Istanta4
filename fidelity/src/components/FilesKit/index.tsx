@@ -4,7 +4,7 @@ import Alert from '@/components/Base/Alert';
 import Button from '@/components/Base/Button';
 import EmptyState from '@/components/EmptyState';
 import FormInput from '@/components/Base/Form/FormInput';
-import FormTextarea from '@/components/Base/Form/FormTextarea';
+import EditorCompatto from '@/components/Base/EditorCompatto';
 import { FileItemKit } from '../../../lib/types';
 import IconButton from '@/components/Base/IconButton';
 import Lucide from '../Base/Lucide';
@@ -98,7 +98,7 @@ const FileManagement: React.FC<FileManagementProps> = ({ files, setFiles, setNam
                             </Table.Tr>
                         ) : (
                             files.map((file, index) => (
-                                <Table.Tr key={index}>
+                                <Table.Tr key={file.id || index}>
                                     <Table.Td>
                                         <FormInput
                                             aria-label={`Nome del file ${index + 1}`}
@@ -108,12 +108,11 @@ const FileManagement: React.FC<FileManagementProps> = ({ files, setFiles, setNam
                                         />
                                     </Table.Td>
                                     <Table.Td>
-                                        <FormTextarea
-                                            aria-label={`Direttive del file ${index + 1}`}
-                                            className="w-full p-2"
+                                        <EditorCompatto
+                                            etichetta={`Direttive del file ${index + 1}`}
                                             placeholder="Inserisci direttive per questo file"
                                             value={file.direttive}
-                                            onChange={(e) => handleDirectiveChange(index, e.target.value)}
+                                            onChange={(direttive) => handleDirectiveChange(index, direttive)}
                                         />
                                     </Table.Td>
                                     <Table.Td className="text-right">

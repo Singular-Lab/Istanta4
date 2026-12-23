@@ -1,127 +1,77 @@
-import {
-    $applyNodeReplacement,
-    $isTextNode,
-    DOMConversion,
-    DOMConversionMap,
-    DOMConversionOutput,
-    NodeKey,
-    TextNode,
-    SerializedTextNode,
-    LexicalNode
-  } from 'lexical';
-  
-  export class ExtendedTextNode extends TextNode {
-    constructor(text: string, key?: NodeKey) {
-      super(text, key);
-    }
-  
-    static getType(): string {
-      return 'extended-text';
-    }
-  
-    static clone(node: ExtendedTextNode): ExtendedTextNode {
-      return new ExtendedTextNode(node.__text, node.__key);
-    }
-  
-    static importDOM(): DOMConversionMap | null {
-      const importers = TextNode.importDOM();
-      return {
-        ...importers,
-        code: () => ({
-          conversion: patchStyleConversion(importers?.code),
-          priority: 1
-        }),
-        em: () => ({
-          conversion: patchStyleConversion(importers?.em),
-          priority: 1
-        }),
-        span: () => ({
-          conversion: patchStyleConversion(importers?.span),
-          priority: 1
-        }),
-        strong: () => ({
-          conversion: patchStyleConversion(importers?.strong),
-          priority: 1
-        }),
-        sub: () => ({
-          conversion: patchStyleConversion(importers?.sub),
-          priority: 1
-        }),
-        sup: () => ({
-          conversion: patchStyleConversion(importers?.sup),
-          priority: 1
-        }),
-      };
-    }
-  
-    static importJSON(serializedNode: SerializedTextNode): TextNode {
-      return TextNode.importJSON(serializedNode);
-    }
-  
-    isSimpleText() {
-      return this.__type === 'extended-text' && this.__mode === 0;
-    }
-  
-    exportJSON(): SerializedTextNode {
-      return {
-        ...super.exportJSON(),
-        type: 'extended-text',
-        version: 1,
-      }
+import { $isTextNode, TextNode, type DOMConversionMap, type NodeKey, type SerializedTextNode } from "lexical";
+
+/** Stili del testo che l'editor conserva. */
+const STILI_DEL_TESTO = ["background-color", "color", "font-family", "font-size", "font-weight"] as const;
+
+/** Pesi già tradotti da Lexical nel formato grassetto o nel testo normale. */
+const PESI_GIA_TRADOTTI = new Set(["bold", "700", "normal", "400"]);
+
+/** Solo lo sfondo di questi elementi è un evidenziatore: quello di una cella o di un paragrafo no. */
+const ELEMENTI_IN_LINEA = new Set([
+  "A", "B", "CODE", "EM", "FONT", "I", "MARK", "S", "SPAN", "STRONG", "SUB", "SUP", "U",
+]);
+
+/** Stile di un testo dai suoi elementi contenitori: vale il valore più vicino al testo. */
+function stileDelTesto(testo: Node): string {
+  const stile = new Map<string, string>();
+  for (let elemento = testo.parentElement; elemento; elemento = elemento.parentElement) {
+    for (const nome of STILI_DEL_TESTO) {
+      const valore = elemento.style.getPropertyValue(nome);
+      if (!valore || stile.has(nome)) continue;
+      if (nome === "background-color" && !ELEMENTI_IN_LINEA.has(elemento.tagName)) continue;
+      if (nome === "font-weight" && PESI_GIA_TRADOTTI.has(valore)) continue;
+      stile.set(nome, valore);
     }
   }
-  
-  export function $createExtendedTextNode(text: string): ExtendedTextNode {
-    return $applyNodeReplacement(new ExtendedTextNode(text));
+  return Array.from(stile, ([nome, valore]) => `${nome}: ${valore};`).join(" ");
+}
+
+/** Testo che, letto dall'HTML, conserva colore, evidenziatore, carattere e dimensione. */
+export class ExtendedTextNode extends TextNode {
+  constructor(text: string, key?: NodeKey) {
+    super(text, key);
   }
-  
-  export function $isExtendedTextNode(node: LexicalNode | null | undefined): node is ExtendedTextNode {
-      return node instanceof ExtendedTextNode;
+
+  static getType(): string {
+    return "extended-text";
   }
-  
-  function patchStyleConversion(
-    originalDOMConverter?: (node: HTMLElement) => DOMConversion | null
-  ): (node: HTMLElement) => DOMConversionOutput | null {
-    return (node) => {
-      const original = originalDOMConverter?.(node);
-      if (!original) {
-        return null;
-      }
-      const originalOutput = original.conversion(node);
-  
-      if (!originalOutput) {
-        return originalOutput;
-      }
-  
-      const backgroundColor = node.style.backgroundColor;
-      const color = node.style.color;
-      const fontFamily = node.style.fontFamily;
-      const fontWeight = node.style.fontWeight;
-      const fontSize = node.style.fontSize;
-      const textDecoration = node.style.textDecoration;
-  
-      return {
-        ...originalOutput,
-        forChild: (lexicalNode, parent) => {
-          const originalForChild = originalOutput?.forChild ?? ((x) => x);
-          const result = originalForChild(lexicalNode, parent);
-          if ($isTextNode(result)) {
-            const style = [
-              backgroundColor ? `background-color: ${backgroundColor}` : null,
-              color ? `color: ${color}` : null,
-              fontFamily ? `font-family: ${fontFamily}` : null,
-              fontWeight ? `font-weight: ${fontWeight}` : null,
-              fontSize ? `font-size: ${fontSize}` : null,
-              textDecoration ? `text-decoration: ${textDecoration}` : null,
-            ]
-              .filter((value) => value != null)
-              .join('; ');
-            if (style.length) {
-              return result.setStyle(style);
+
+  static clone(node: ExtendedTextNode): ExtendedTextNode {
+    return new ExtendedTextNode(node.__text, node.__key);
+  }
+
+  static importDOM(): DOMConversionMap | null {
+    const originale = TextNode.importDOM()?.["#text"];
+    if (!originale) return null;
+    return {
+      "#text": (nodo) => {
+        const conversione = originale(nodo);
+        if (!conversione) return null;
+        return {
+          priority: 1,
+          conversion: (testo) => {
+            const risultato = conversione.conversion(testo);
+            const stile = stileDelTesto(testo);
+            if (stile && risultato?.node) {
+              const nodi = Array.isArray(risultato.node) ? risultato.node : [risultato.node];
+              nodi.filter($isTextNode).forEach((nodoTesto) => nodoTesto.setStyle(stile));
             }
-          }
-          return result;
-        }
-      };
+            return risultato;
+          },
+        };
+      },
     };
   }
+
+  static importJSON(serializedNode: SerializedTextNode): TextNode {
+    return TextNode.importJSON(serializedNode);
+  }
+
+  isSimpleText() {
+    return this.__type === "extended-text" && this.__mode === 0;
+  }
+
+  exportJSON(): SerializedTextNode {
+    return { ...super.exportJSON(), type: "extended-text", version: 1 };
+  }
+}

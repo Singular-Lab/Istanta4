@@ -285,7 +285,8 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             label="Titolo del Carosello"
             helperText="Titolo principale visualizzato sopra il carosello"
           >
-            <ClassicEditor className="sempre-chiaro rounded-md bg-white"
+            <ClassicEditor
+              etichetta="Titolo"
               key={`title-${localContent?.id}`}
               value={localContent?.title || ""}
               onChange={(value) => handleChange("title", value)}
@@ -296,7 +297,8 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             label="Sottotitolo"
             helperText="Testo descrittivo opzionale sotto il titolo"
           >
-            <ClassicEditor className="sempre-chiaro rounded-md bg-white"
+            <ClassicEditor
+              etichetta="Sottotitolo"
               key={`subtitle-${localContent?.id}`}
               value={localContent?.subtitle || ""}
               onChange={(value) => handleChange("subtitle", value)}

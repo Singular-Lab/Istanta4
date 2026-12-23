@@ -88,5 +88,14 @@ describe("Modifica ricetta", () => {
     await userEvent.click(within(sezione).getByRole("button", { name: "Modifica" }));
     const pulsanti = within(sezione).getAllByRole("button").map((pulsante) => pulsante.textContent);
     expect(pulsanti.indexOf("Annulla")).toBeLessThan(pulsanti.indexOf("Salva"));
+    expect(await within(sezione).findByRole("textbox", { name: "Procedimento" })).toHaveTextContent("Tostare il riso");
+  });
+
+  it("mostra il procedimento con la sua formattazione", async () => {
+    caricatore.mockResolvedValue({ ricetta: { ...ricetta, procedimento: "<ol><li>Tostare</li><li>Sfumare</li></ol>" }, referenze: [] });
+    apri();
+
+    const sezione = await screen.findByRole("region", { name: "Procedimento" });
+    expect(within(sezione).getAllByRole("listitem").map((voce) => voce.textContent)).toEqual(["Tostare", "Sfumare"]);
   });
 });

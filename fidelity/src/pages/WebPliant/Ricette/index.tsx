@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ServerCall } from '../../../../lib/server_call';
 import { ScrollRestoration, useLoaderData } from 'react-router-dom';
+import TestoFormattato from '@/components/Base/TestoFormattato';
 import BoxRef from '../BoxRef';
 import { Swiper } from 'swiper/react';
 import { SwiperSlide } from 'swiper/react';
@@ -112,9 +113,7 @@ const Ricette: React.FC = () => {
                                     ))}
                                 </ul>
                                 <p />
-                                <div className={clsx(stileRicetta.procedimento, "text-sm mb-4")}>
-                                    {ricetta.procedimento}
-                                </div>
+                                <TestoFormattato testo={ricetta.procedimento} className={clsx(stileRicetta.procedimento, "text-sm mb-4")} />
                             </div>
                             <div className={clsx(styleWp["wp-product-single__swatches"])}>
                                 <label>

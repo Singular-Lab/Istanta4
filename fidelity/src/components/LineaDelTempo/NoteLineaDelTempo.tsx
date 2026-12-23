@@ -1,12 +1,14 @@
 import Button from "@/components/Base/Button";
 import { useConferma } from "@/components/Base/ConfirmDialog";
-import { FormErrore, FormTextarea } from "@/components/Base/Form";
+import EditorCompatto from "@/components/Base/EditorCompatto";
+import { FormErrore } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import Skeleton from "@/components/Base/Skeleton";
+import TestoFormattato from "@/components/Base/TestoFormattato";
 import { useScritturaNote } from "@/query/noteLineaDelTempo";
 import { formatDataOra } from "@/utils/format";
 import { useId, useState, type FormEvent } from "react";
-import { LUNGHEZZA_MASSIMA_NOTA, problemaTestoNota, testoNota, type NotaLineaDelTempo, type NuovaNota } from "../../../lib/note/note";
+import { problemaTestoNota, testoNota, type NotaLineaDelTempo, type NuovaNota } from "../../../lib/note/note";
 
 const messaggio = (errore: unknown, ripiego: string) => (errore instanceof Error && errore.message ? errore.message : ripiego);
 
@@ -18,7 +20,6 @@ interface VoceProps {
 function VoceNota({ nota }: VoceProps) {
   const { modifica, elimina } = useScritturaNote();
   const { conferma, dialogoConferma } = useConferma();
-  const idTesto = useId();
   const idErrore = useId();
   const [bozza, setBozza] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -40,7 +41,7 @@ function VoceNota({ nota }: VoceProps) {
   const chiediEliminazione = () =>
     conferma({
       title: "Eliminare la nota?",
-      description: <span className="whitespace-pre-wrap">{nota.testo}</span>,
+      description: <TestoFormattato testo={nota.testo} />,
       confirmLabel: "Elimina",
       confirmVariant: "danger",
       icona: "Trash2",
@@ -56,20 +57,16 @@ function VoceNota({ nota }: VoceProps) {
   return (
     <li data-nota={nota.id} className="rounded-control border border-slate-200 bg-white px-3 py-2">
       {bozza === null ? (
-        <p className="whitespace-pre-wrap break-words text-sm text-slate-800">{nota.testo}</p>
+        <TestoFormattato testo={nota.testo} className="text-sm text-slate-800" />
       ) : (
         <form onSubmit={salva} className="space-y-2">
-          <label htmlFor={idTesto} className="sr-only">
-            Testo della nota
-          </label>
-          <FormTextarea
-            id={idTesto}
-            rows={3}
-            maxLength={LUNGHEZZA_MASSIMA_NOTA}
+          <EditorCompatto
+            etichetta="Testo della nota"
+            autoFocus
             value={bozza}
             aria-invalid={errore ? true : undefined}
             aria-describedby={errore ? idErrore : undefined}
-            onChange={evento => setBozza(evento.target.value)}
+            onChange={setBozza}
           />
           <div className="flex gap-2">
             <Button type="submit" variant="primary" size="sm" disabled={modifica.isPending}>
@@ -119,7 +116,6 @@ interface NoteProps {
 /** Le note di un giorno o di una promozione, dalla più vecchia, e il modulo per aggiungerne una. */
 export function NoteLineaDelTempo({ titolo, note, caricamento, errore, bersaglio, etichettaNuova, nonScrivibile }: NoteProps) {
   const { crea } = useScritturaNote();
-  const idTesto = useId();
   const idErrore = useId();
   const [testo, setTesto] = useState("");
   const [problema, setProblema] = useState<string | null>(null);
@@ -159,18 +155,16 @@ export function NoteLineaDelTempo({ titolo, note, caricamento, errore, bersaglio
         <p className="text-xs text-slate-500">{nonScrivibile}</p>
       ) : (
         <form onSubmit={aggiungi} className="space-y-2">
-          <label htmlFor={idTesto} className="text-xs font-medium text-slate-600">
+          <span aria-hidden="true" className="block text-xs font-medium text-slate-600">
             {etichettaNuova}
-          </label>
-          <FormTextarea
-            id={idTesto}
-            rows={2}
-            maxLength={LUNGHEZZA_MASSIMA_NOTA}
+          </span>
+          <EditorCompatto
+            etichetta={etichettaNuova}
             placeholder="Scrivi una nota per il team"
             value={testo}
             aria-invalid={problema ? true : undefined}
             aria-describedby={problema ? idErrore : undefined}
-            onChange={evento => setTesto(evento.target.value)}
+            onChange={setTesto}
           />
           <FormErrore id={idErrore} role="alert">
             {problema}

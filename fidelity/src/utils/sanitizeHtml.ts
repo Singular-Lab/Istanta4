@@ -4,6 +4,8 @@ const ALLOWED_TAGS = new Set([
   "blockquote",
   "br",
   "code",
+  "col",
+  "colgroup",
   "em",
   "h1",
   "h2",
@@ -18,7 +20,10 @@ const ALLOWED_TAGS = new Set([
   "p",
   "pre",
   "span",
+  "s",
   "strong",
+  "sub",
+  "sup",
   "table",
   "tbody",
   "td",
@@ -31,7 +36,35 @@ const ALLOWED_TAGS = new Set([
 
 const ALLOWED_ATTRS: Record<string, Set<string>> = {
   a: new Set(["href", "title"]),
+  td: new Set(["colspan", "rowspan"]),
+  th: new Set(["colspan", "rowspan"]),
 };
+
+const COLORE = /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i;
+const MISURA = /^\d{1,3}(\.\d+)?px$/;
+
+/** Stili che l'editor di testo applica, ognuno con la forma dei suoi valori: gli altri si tolgono. */
+const STILI_AMMESSI = new Map<string, RegExp>(Object.entries({
+  "background-color": COLORE,
+  color: COLORE,
+  "font-size": /^\d{1,2}(\.\d+)?px$/,
+  "padding-inline-start": MISURA,
+  "text-align": /^(left|center|right|justify|start|end)$/,
+  "white-space": /^pre-wrap$/,
+  width: MISURA,
+}));
+
+function stileAmmesso(stile: string): string {
+  return stile
+    .split(";")
+    .map((dichiarazione) => {
+      const [nome, ...resto] = dichiarazione.split(":");
+      return { nome: nome.trim().toLowerCase(), valore: resto.join(":").trim() };
+    })
+    .filter(({ nome, valore }) => STILI_AMMESSI.get(nome)?.test(valore))
+    .map(({ nome, valore }) => `${nome}: ${valore};`)
+    .join(" ");
+}
 
 const SAFE_URL_PATTERN = /^(https?:|mailto:|tel:|\/|#)/i;
 
@@ -45,6 +78,13 @@ function sanitizeElementAttributes(element: Element) {
 
     if (attributeName.startsWith("on")) {
       element.removeAttribute(attribute.name);
+      return;
+    }
+
+    if (attributeName === "style") {
+      const stile = stileAmmesso(attributeValue);
+      if (stile) element.setAttribute("style", stile);
+      else element.removeAttribute("style");
       return;
     }
 
