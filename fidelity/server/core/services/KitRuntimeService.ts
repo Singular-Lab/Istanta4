@@ -3,7 +3,7 @@ import 'express-session';
 import { Op, Transaction } from 'sequelize';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { Colorize } from '../../../lib/Colorize';
-import { EVENTI_WEBHOOK, EXPORT_DI_SISTEMA, STATO_COMBINAZIONI, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../lib/enums';
+import { EVENTI_WEBHOOK, EXPORT_DI_SISTEMA, NOME_EXPORT_CORREGGO, STATO_COMBINAZIONI, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../lib/enums';
 import { BusinessError, DatabaseError, ExternalApiError, ForbiddenError, isAppError, NotFoundError, ServiceUnavailableError, wrapDatabaseError, wrapNotFoundError } from '../../../lib/errors';
 import { DESIGN_KIT, FileItemKit, FileItemKitLog, ImportStorico, OggettoTipiDiExport, PaylodKitPubblicato, RUNTIME_KIT, TipiDiExportAttributes } from '../../../lib/types';
 import config from '../config';
@@ -428,7 +428,8 @@ export class KitRuntimeService implements IKitRuntimeService {
             tipiExport: tipiDiExportInKit,
             tipiDiExportInKit: kitRuntime.tipiDiExportInKit.map((tipoExport) => ({
               ...tipoExport,
-              codice: tipiExportById.get(tipoExport.tipoDiExportGuidID)?.codice_tipiexport || ""
+              codice: tipiExportById.get(tipoExport.tipoDiExportGuidID)?.codice_tipiexport || "",
+              nome: tipiExportById.get(tipoExport.tipoDiExportGuidID)?.nome_tipiexport || ""
             })),
             updatedAt: kitRuntime.updatedAt,
             tipo_lavorazione: tipoLavorazione,
@@ -448,7 +449,8 @@ export class KitRuntimeService implements IKitRuntimeService {
           numero_referenze: 0,
           tipiDiExportInKit: (item.tipiDiExportInKit || []).map((tipoExport) => ({
             ...tipoExport,
-            codice: tipiExportById.get(tipoExport.tipoDiExportGuidID)?.codice_tipiexport || ""
+            codice: tipiExportById.get(tipoExport.tipoDiExportGuidID)?.codice_tipiexport || "",
+            nome: tipiExportById.get(tipoExport.tipoDiExportGuidID)?.nome_tipiexport || ""
           })),
           tipo_lavorazione: tipoLavorazione,
         };
@@ -605,7 +607,8 @@ export class KitRuntimeService implements IKitRuntimeService {
           tipiExport: tipiDiExportInKit,
           tipiDiExportInKit: kitRuntime.tipiDiExportInKit.map((tipoExport) => ({
             ...tipoExport,
-            codice: getTipiExport.find((tipoExportInternal) => tipoExportInternal.id_tipiexport == tipoExport.tipoDiExportGuidID)?.codice_tipiexport || ""
+            codice: getTipiExport.find((tipoExportInternal) => tipoExportInternal.id_tipiexport == tipoExport.tipoDiExportGuidID)?.codice_tipiexport || "",
+            nome: getTipiExport.find((tipoExportInternal) => tipoExportInternal.id_tipiexport == tipoExport.tipoDiExportGuidID)?.nome_tipiexport || ""
           })),
           promo: promoData
         };
@@ -642,7 +645,8 @@ export class KitRuntimeService implements IKitRuntimeService {
           tipiExport: tipiDiExportInKit,
           tipiDiExportInKit: kitDesign.tipiDiExportInKit.map((tipoExport: any) => ({
             ...tipoExport,
-            codice: getTipiExport.find((tipoExportInternal) => tipoExportInternal.id_tipiexport == tipoExport.tipoDiExportGuidID)?.codice_tipiexport || ""
+            codice: getTipiExport.find((tipoExportInternal) => tipoExportInternal.id_tipiexport == tipoExport.tipoDiExportGuidID)?.codice_tipiexport || "",
+            nome: getTipiExport.find((tipoExportInternal) => tipoExportInternal.id_tipiexport == tipoExport.tipoDiExportGuidID)?.nome_tipiexport || ""
           })),
           promo: promoData,
         };
@@ -1607,10 +1611,12 @@ export class KitRuntimeService implements IKitRuntimeService {
           throw new NotFoundError({ message: 'Nessun file in lavorazione trovato', entityType: 'files_runtime', details: { idLavorazione } });
         }
 
+        // TASK-7761b5e1: il tipo Correggo si riconosce dal nome, senza spazi ai lati e in minuscolo, non dal codice
         const EXPORT_CORREGGO = await TipiDiExport.findOne({
-          where: {
-            codice_tipiexport: EXPORT_DI_SISTEMA.CORREGGO
-          },
+          where: sequelize.where(
+            sequelize.fn('LOWER', sequelize.fn('TRIM', sequelize.col('nome_tipiexport'))),
+            NOME_EXPORT_CORREGGO
+          ),
           transaction: t
         });
         if (!EXPORT_CORREGGO) {

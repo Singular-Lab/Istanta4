@@ -9,7 +9,7 @@ import stream, { Readable, type Writable } from 'stream';
 import unzipper from 'unzipper';
 import { log } from '../logger';
 import { v4 as uuidv4 } from 'uuid';
-import { CATEGORIA_ATTIVITA, EVENTI_WEBHOOK, EXPORT_DI_SISTEMA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, STATO_PROMO, TIPO_ATTIVITA, TIPO_KIT_DESIGN } from '../../../lib/enums';
+import { CATEGORIA_ATTIVITA, eExportCorreggo, EVENTI_WEBHOOK, EXPORT_DI_SISTEMA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, STATO_PROMO, TIPO_ATTIVITA, TIPO_KIT_DESIGN } from '../../../lib/enums';
 import { AppError, ApplicationError, BadRequestError, DatabaseError, ExternalApiError, NotFoundError, wrapApiError, wrapAppError, wrapDatabaseError, wrapExternalError, wrapNotFoundError } from '../../../lib/errors';
 import {
   FileItemKit,
@@ -379,7 +379,7 @@ export class FileManagementService implements IFileManagementService {
         idCombinazione: filters.idCombinazione,
         nome: filters.nome
       });
-      const correggoTipoExport = (await this.tipoExportService.getAllTipiExport()).find((t) => t.codice === EXPORT_DI_SISTEMA.CORREGGO);
+      const correggoTipoExport = (await this.tipoExportService.getAllTipiExport()).find((t) => eExportCorreggo(t.nome));
       allKit = allKit.filter((kit) => kit.tipo === TIPO_KIT_DESIGN.AUTOMATICO);
 
       const configApp = await trovaConfigInstallazione({ raw: true });
@@ -518,7 +518,7 @@ export class FileManagementService implements IFileManagementService {
         idLavorazione: filters.idLavorazione,
         idCombinazione: filters.idCombinazione,
       });
-      const correggoTipoExport = (await this.tipoExportService.getAllTipiExport()).find((t) => t.codice === EXPORT_DI_SISTEMA.CORREGGO);
+      const correggoTipoExport = (await this.tipoExportService.getAllTipiExport()).find((t) => eExportCorreggo(t.nome));
       allKit = allKit.filter((kit) => kit.tipo === TIPO_KIT_DESIGN.MANUALE);
 
       const configApp = await trovaConfigInstallazione({ raw: true });
@@ -1601,8 +1601,10 @@ export class FileManagementService implements IFileManagementService {
         });
       }
       const codiceExport = tipoDiExportModel.codice;
+      // TASK-7761b5e1: Correggo si riconosce dal nome del tipo di export, non dal codice (nome della joboption)
+      const nomeExport = tipoDiExportModel.nome;
 
-      if (this.isPdfForStandardExport(fileExtension, codiceExport)) {
+      if (this.isPdfForStandardExport(fileExtension, codiceExport, nomeExport)) {
         return await this.handlePdfUpload(file, nomeFile, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req);
       }
       else if (this.isVolFile(fileExtension, codiceExport)) {
@@ -1611,7 +1613,7 @@ export class FileManagementService implements IFileManagementService {
       else if (this.isWebpliantFile(fileExtension, codiceExport)) {
         return await this.handleWebpliantUpload(file, nomeFile, guidKitRuntime);
       }
-      else if (this.isCorreggoPackFile(fileExtension, codiceExport)) {
+      else if (this.isCorreggoPackFile(nomeExport)) {
         return await this.handleCorreggoPackUpload(file, nomeFile, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req);
       }
       else {
@@ -1647,8 +1649,8 @@ export class FileManagementService implements IFileManagementService {
 
   // ── Private helpers ─────────────────────────────────────────────────
 
-  private isPdfForStandardExport(fileExtension: string, codiceExport: string): boolean {
-    return fileExtension === ".pdf" && codiceExport !== "WEB" && codiceExport !== EXPORT_DI_SISTEMA.CORREGGO && codiceExport !== EXPORT_DI_SISTEMA.VOL;
+  private isPdfForStandardExport(fileExtension: string, codiceExport: string, nomeExport: string): boolean {
+    return fileExtension === ".pdf" && codiceExport !== "WEB" && !eExportCorreggo(nomeExport) && codiceExport !== EXPORT_DI_SISTEMA.VOL;
   }
 
   private isVolFile(fileExtension: string, codiceExport: string): boolean {
@@ -1659,8 +1661,8 @@ export class FileManagementService implements IFileManagementService {
     return (fileExtension === ".json" || fileExtension === ".webpliant") && codiceExport === "WEB";
   }
 
-  private isCorreggoPackFile(fileExtension: string, codiceExport: string): boolean {
-    return codiceExport === EXPORT_DI_SISTEMA.CORREGGO;
+  private isCorreggoPackFile(nomeExport: string): boolean {
+    return eExportCorreggo(nomeExport);
   }
 
   private isValidReferenzeIstantaMeta(meta: any): boolean {
@@ -1782,7 +1784,7 @@ export class FileManagementService implements IFileManagementService {
       questa è un correzione temporanea e va risolta correttamente la disposizione
       di queste funzioni che sono confusionarie.
     */
-    if (tipoDiExportModel.codice != EXPORT_DI_SISTEMA.CORREGGO) {
+    if (!eExportCorreggo(tipoDiExportModel.nome)) {
       if (findIfIsLog != undefined && findIfIsLog != null) {
         const updatedLogs = [
           // Normalizza data_notifica: dal DB arriva come stringa ISO (JSONB), il validator richiede Date

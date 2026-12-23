@@ -453,6 +453,18 @@ export enum TIPO_MENU_ITEM {
 }
 
 export enum EXPORT_DI_SISTEMA {
+  /** Solo il codice storico: il tipo di export Correggo si riconosce dal nome, con eExportCorreggo. */
   CORREGGO = "CORREGGO",
   VOL = "VOL"
+}
+
+/**
+ * TASK-7761b5e1: il nome (titolo in Istanta e nel Plugin) del tipo di export Correggo, senza spazi ai lati e in
+ * minuscolo. Il codice no: e' il nome della joboption di InDesign e si puo' cambiare.
+ */
+export const NOME_EXPORT_CORREGGO = "correggo";
+
+/** Vero se il nome del tipo di export e' quello di Correggo: uguale, non "contiene". Vuoto o mancante: no. */
+export function eExportCorreggo(nome?: string | null): boolean {
+  return (nome ?? "").trim().toLowerCase() === NOME_EXPORT_CORREGGO;
 }

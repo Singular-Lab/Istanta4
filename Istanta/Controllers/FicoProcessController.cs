@@ -2582,6 +2582,16 @@ namespace Istanta.Controllers
         }
 
         /// <summary>
+        /// TASK-7761b5e1: l'export Correggo si riconosce dal titolo del tipo di export, senza spazi ai lati e
+        /// in minuscolo uguale a "correggo", non dal codice: il codice e' il nome della joboption di InDesign
+        /// e si puo' cambiare. Titolo mancante o vuoto: non e' Correggo.
+        /// </summary>
+        public static bool EExportCorreggo(TipoDiExport? tipoExport)
+        {
+            return (tipoExport?.titolo ?? "").Trim().ToLowerInvariant() == "correggo";
+        }
+
+        /// <summary>
         /// TASK-d0adc1d8: la risposta del servizio Correggo dentro la risposta di Fidelity a invioMaterialeAdFP:
         /// in "rispostaServizio" quando l'invio e' riuscito, in "details.rispostaServizio" dell'errore quando
         /// e' fallito. Restituita cosi' com'e', qualunque forma abbia; null se Fidelity non la manda
@@ -2671,9 +2681,9 @@ namespace Istanta.Controllers
 
                                 //Se si tratta di un export CORREGGO devo intervenire da CORE per mettere i dettagli della promo
                                 TipoDiExport? tipoExportObj = SingletonConfiguration.DBTipiDiExport!.source.FirstOrDefault(te => te.guidID == request.tipoExport);
-                                Console.WriteLine($"[EXPMAT] 2 tipoExportObj={(tipoExportObj == null ? "NULL" : tipoExportObj.codice)} (ramo {(tipoExportObj != null && tipoExportObj.codice == "CORREGGO" ? "CORREGGO" : "STANDARD")})");
+                                Console.WriteLine($"[EXPMAT] 2 tipoExportObj={(tipoExportObj == null ? "NULL" : tipoExportObj.codice + " titolo=[" + tipoExportObj.titolo + "]")} (ramo {(EExportCorreggo(tipoExportObj) ? "CORREGGO" : "STANDARD")})");
                                 //Console.WriteLine($"META: {request.meta} Tipo di EXP: {tipoExportObj!.codice}");
-                                if (tipoExportObj!.codice == "CORREGGO")
+                                if (EExportCorreggo(tipoExportObj))
                                 {
                                     try
                                     {

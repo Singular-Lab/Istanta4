@@ -143,10 +143,11 @@ export async function creaWorkspace(opzioni: { idGdo: string; idArea?: string; i
   return id;
 }
 
-export async function creaTipoExport(codice: string): Promise<string> {
+/** Tipo di export; senza nome il nome e' il codice. Il tipo Correggo si riconosce dal nome (TASK-7761b5e1). */
+export async function creaTipoExport(codice: string, nome: string = codice): Promise<string> {
   const id = randomUUID();
   await inserisci('tipi_export', {
-    id_tipiexport: id, nome_tipiexport: codice, codice_tipiexport: codice, modalita_tipiexport: 'ESPORTA_TUTTO_INSIEME',
+    id_tipiexport: id, nome_tipiexport: nome, codice_tipiexport: codice, modalita_tipiexport: 'ESPORTA_TUTTO_INSIEME',
     createdat: adesso(), updatedat: adesso(),
   });
   return id;

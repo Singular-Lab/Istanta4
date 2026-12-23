@@ -53,6 +53,8 @@ describeConDatabase('MaterialiService: volantini per promozione', () => {
     const vol = await creaTipoExport('VOL');
     await creaFile({ nome: 'pagina-1.pdf', idRuntime: natale.idRuntime, tipoExport: vol, idOlimpoCloud: 'olimpo-1', mime: 'application/pdf' });
     await creaFile({ nome: 'pagina-2.pdf', idRuntime: natale.idRuntime, tipoExport: vol, idOlimpoCloud: 'olimpo-2', mime: 'application/pdf' });
+    // TASK-7761b5e1: il file salvato col solo codice e' di Correggo se il tipo con quel codice ha nome Correggo
+    await creaTipoExport('CORREGGO');
     await creaFile({ nome: 'correggo.pdf', idRuntime: natale.idRuntime, tipoExportCodice: 'CORREGGO', idOlimpoCloud: 'olimpo-c' });
     // La lista dei punti vendita stampata nel volantino di Natale: due righe
     for (const [posizione, riga] of ['Firenze, via Roma 1', 'Prato, viale Italia 2'].entries()) {

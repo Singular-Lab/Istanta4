@@ -1,6 +1,6 @@
 import { QueryTypes } from 'sequelize';
 import type { MotivoVetrina } from '../../../lib/consultazione/tipi';
-import { EXPORT_DI_SISTEMA, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../lib/enums';
+import { EXPORT_DI_SISTEMA, NOME_EXPORT_CORREGGO, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../lib/enums';
 import type { AmbitoGdo } from '../accessi/contestoAccesso';
 import { sequelize } from '../db';
 import type { RigaPuntoVenditaPromozione } from '../utils/promozioneVolantini';
@@ -275,11 +275,21 @@ const fileDellExport = (sostituzione: string) => `(
   )
 )`;
 
-/** I file dell'export CORREGGO non compaiono nelle viste, come nelle vecchie pagine Materiali. */
-export const FILE_NON_CORREGGO = `NOT ${fileDellExport('codiceCorreggo')}`;
+/**
+ * TASK-7761b5e1: il file e' dell'export Correggo, riconosciuto dal nome del tipo di export (senza spazi ai lati e
+ * in minuscolo) e non dal codice, per tipo di export o per codice salvato. Mai NULL: si puo' negare.
+ */
+const fileDiCorreggo = `EXISTS (
+  SELECT 1 FROM tipi_export te
+  WHERE LOWER(TRIM(COALESCE(te.nome_tipiexport, ''))) = :nomeCorreggo
+    AND (te.id_tipiexport::text = f.tipo_export OR te.codice_tipiexport = COALESCE(f.tipo_export_codice, ''))
+)`;
+
+/** I file dell'export Correggo non compaiono nelle viste, come nelle vecchie pagine Materiali. */
+export const FILE_NON_CORREGGO = `NOT ${fileDiCorreggo}`;
 
 export const SOSTITUZIONI_FISSE: Sostituzioni = {
-  codiceCorreggo: EXPORT_DI_SISTEMA.CORREGGO,
+  nomeCorreggo: NOME_EXPORT_CORREGGO,
   codiceVolantino: EXPORT_DI_SISTEMA.VOL,
   tipoManuale: TIPO_KIT_DESIGN.MANUALE,
 };

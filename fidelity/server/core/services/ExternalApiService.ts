@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 import * as crypto from "node:crypto";
 import { Op, QueryTypes } from 'sequelize';
-import { EXPORT_DI_SISTEMA } from '../../../lib/enums';
+import { NOME_EXPORT_CORREGGO } from '../../../lib/enums';
 import { BadRequestError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { ReferenzeIstanta } from '../../../lib/types';
 import config from '../config';
@@ -608,12 +608,16 @@ export class ExternalApiService implements IExternalApiService {
       // sui metadati (spec api-esterne-plugin, file filtrati per tipo di export)
       let idTipiExport: string[] | undefined;
       if (params.tipo_export && params.tipo_export.length > 0) {
+        // TASK-7761b5e1: il tipo Correggo, riconosciuto dal nome e non dal codice, non si chiede mai
         const findTipiExport = await TipiDiExport.findAll({
           where: {
-            codice_tipiexport: {
-              [Op.in]: params.tipo_export,
-              [Op.not]: EXPORT_DI_SISTEMA.CORREGGO
-            }
+            [Op.and]: [
+              { codice_tipiexport: { [Op.in]: params.tipo_export } },
+              sequelize.where(
+                sequelize.fn('LOWER', sequelize.fn('TRIM', sequelize.fn('COALESCE', sequelize.col('nome_tipiexport'), ''))),
+                { [Op.ne]: NOME_EXPORT_CORREGGO }
+              )
+            ]
           },
           attributes: ['id_tipiexport', 'codice_tipiexport']
         });

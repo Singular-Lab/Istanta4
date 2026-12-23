@@ -1280,8 +1280,9 @@ const FicoProcess=
         //rimuoviamo eventuale banner di avviso export
         $("#exportProfileMissingBanner").empty();
 
-        //TASK-0dd7fb81: i campi dell'export Correggo, solo per CORREGGO e solo con la voce accesa nelle Impostazioni.
-        this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.codice : null);
+        //TASK-0dd7fb81: i campi dell'export Correggo, solo per Correggo e solo con la voce accesa nelle Impostazioni.
+        //TASK-7761b5e1: Correggo si riconosce dal titolo del tipo di export, non dal codice.
+        this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.titolo : null);
 
         if (res.valido == false) {
             this.disattivaPulsanteExport();
@@ -1301,15 +1302,21 @@ const FicoProcess=
         this.attivaPulsanteExport(objTipoExport);
     },
 
+    /// TASK-7761b5e1: vero se il tipo di export e' quello di Correggo, riconosciuto dal titolo (EsportazioneCorreggo.eCorreggo)
+    /// e non dal codice, che e' il nome della joboption. Lo usa indexNew per scegliere fra export Correggo ed export normale.
+    eExportCorreggo: function (tipoExport) {
+        return tipoExport != null && EsportazioneCorreggo.eCorreggo(tipoExport.titolo);
+    },
+
     /// TASK-0dd7fb81: mostra i campi Pagine e Alias della promo della scheda Esporta per il tipo di export dato
     /// (EsportazioneCorreggo.opzioniVisibili). Un campo nascosto si svuota: non deve contare al prossimo export.
-    mostraOpzioniCorreggo: function (codiceExport) {
-        const visibili = EsportazioneCorreggo.opzioniVisibili(codiceExport,
+    mostraOpzioniCorreggo: function (titoloExport) {
+        const visibili = EsportazioneCorreggo.opzioniVisibili(titoloExport,
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         $("#rigaPagineCorreggo").css("display", visibili.intervalloPagine ? "flex" : "none");
         $("#rigaAliasCorreggo").css("display", visibili.promoAlias ? "flex" : "none");
         //I20-1316: il campo Pagine nascoste, primo, solo con la voce accesa e la sigla del simbolo nelle Impostazioni.
-        const pagineNascoste = EsportazioneCorreggo.simboloDiCensura(codiceExport,
+        const pagineNascoste = EsportazioneCorreggo.simboloDiCensura(titoloExport,
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce)) != null;
         $("#rigaPagineNascosteCorreggo").css("display", pagineNascoste ? "flex" : "none");
         $("#opzioniExportCorreggo").css("display", visibili.intervalloPagine || visibili.promoAlias || pagineNascoste ? "flex" : "none");
@@ -2307,7 +2314,7 @@ const FicoProcess=
 
         //TASK-0dd7fb81: le opzioni dell'export Correggo accese nelle Impostazioni. Il campo Pagine si legge qui,
         //prima di svuotare: un intervallo sbagliato ferma tutto e il volantino gia' esportato resta com'era.
-        const opzioniCorreggo = EsportazioneCorreggo.opzioniVisibili(tipoExportObj.codice,
+        const opzioniCorreggo = EsportazioneCorreggo.opzioniVisibili(tipoExportObj.titolo,
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         let pagineScelte = null;
         if (opzioniCorreggo.intervalloPagine) {
@@ -2329,7 +2336,7 @@ const FicoProcess=
 
         //I20-1316: le pagine nascoste, coperte dal simbolo di censura delle Impostazioni. Il campo si legge qui,
         //come il campo Pagine: un intervallo sbagliato ferma tutto prima di svuotare.
-        const siglaCensura = EsportazioneCorreggo.simboloDiCensura(tipoExportObj.codice,
+        const siglaCensura = EsportazioneCorreggo.simboloDiCensura(tipoExportObj.titolo,
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         let pagineNascoste = [];
         if (siglaCensura != null) {
@@ -2352,7 +2359,7 @@ const FicoProcess=
 
         //IST-462: il livello dei bollini dalle Impostazioni e, dopo il controllo qui sotto, il testo del bollino
         //di ogni box (per id del gruppo). Un box senza bollino ha l'alias vuoto.
-        const livelloBollini = EsportazioneCorreggo.livelloDeiBollini(tipoExportObj.codice,
+        const livelloBollini = EsportazioneCorreggo.livelloDeiBollini(tipoExportObj.titolo,
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         let aliasDeiBox = {};
 

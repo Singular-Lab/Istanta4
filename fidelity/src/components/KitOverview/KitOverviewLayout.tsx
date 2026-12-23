@@ -1,7 +1,7 @@
 import Skeleton from "@/components/Base/Skeleton";
 import { useProductionTimer } from "@/hooks/useProductionTimer";
 import { FC, useMemo, useState } from "react";
-import { EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_LAVORAZIONE } from "../../../lib/enums";
+import { eExportCorreggo, EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_LAVORAZIONE } from "../../../lib/enums";
 import { FileItemKit } from "../../../lib/types";
 import ActionPanel from "./ActionPanel";
 import FileSection from "./FileSection";
@@ -80,7 +80,8 @@ const KitOverviewLayout: FC<KitOverviewLayoutProps> = ({
   // Il report dello storico è un'anomalia operativa della lavorazione, non un insight Marketing.
   const isVolantino = tipoLavorazione === TIPO_LAVORAZIONE.VOLANTINO;
   const hasVolExport = exportCodes.includes(EXPORT_DI_SISTEMA.VOL);
-  const hasCorreggoExport = exportCodes.includes(EXPORT_DI_SISTEMA.CORREGGO);
+  // TASK-7761b5e1: il tipo Correggo si riconosce dal nome, non dal codice
+  const hasCorreggoExport = exportTypes.some((nome) => eExportCorreggo(nome));
   const origineStoricoReport = isVolantino && hasVolExport ? lavorazione.origineStorico : undefined;
 
   // Calculate production duration with live timer

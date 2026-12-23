@@ -1295,6 +1295,8 @@ export type OggettoTipiDiExport = {
   tipoDiExportGuidID: string;
   filtro?: Filtro[] | null;
   codice?: string;
+  /** Nome del tipo di export: dice se e' quello di Correggo (eExportCorreggo). */
+  nome?: string;
   useWebhook?: boolean;
   webhookEvents?: string;
 };
