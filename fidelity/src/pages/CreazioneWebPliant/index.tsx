@@ -18,6 +18,7 @@ import { NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
 import { copiaNegliAppunti } from "@/components/Base/PulsanteCopia";
 import { PermissionGate } from "@/components/PermissionGate";
 import withSessionCheck from "@/components/SessionChecker";
+import { soloDaComputer } from "@/components/Base/SoloDaComputer";
 import { PERMISSIONS } from "@/constants/permissions";
 import { useNotification } from "@/context/NotificationContext";
 import { useHistory } from "@/hooks/useHistory";
@@ -1388,4 +1389,12 @@ const CreazioneWebPliant: React.FC = () => {
   );
 };
 
-export default withSessionCheck(CreazioneWebPliant);
+// Sotto i 1024 px un avviso al posto dell'editor, che si usa trascinando i blocchi col mouse.
+// Si apre in una nuova scheda: senza una pagina prima, "Torna indietro" porta ai workspace
+export default withSessionCheck(
+  soloDaComputer(CreazioneWebPliant, {
+    descrizione: "Il WebPliant si costruisce trascinando blocchi e pagine: servono uno schermo largo e il mouse.",
+    aSchermoIntero: true,
+    ritorno: "/webliant/workspace",
+  })
+);

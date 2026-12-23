@@ -53,56 +53,59 @@ function SezioneDati() {
       descrizione="I dati di Istanta Web Platform che la GDO può chiamare con la sua chiave. Chi chiama sceglie parametri, campi e calcoli nella richiesta: qui la costruisci e la provi."
       senzaPadding
     >
-      <Table className="text-sm" hover>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Dato</Table.Th>
-            <Table.Th>Indirizzo</Table.Th>
-            <Table.Th className="text-right">Parametri</Table.Th>
-            <Table.Th className="text-right">Campi</Table.Th>
-            <Table.Th />
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {dati.length === 0 ? (
+      {/* Su telefono la tabella scorre nel suo riquadro, non allarga la pagina */}
+      <div className="overflow-x-auto">
+        <Table className="text-sm" hover>
+          <Table.Thead>
             <Table.Tr>
-              <Table.Td colSpan={5} className="p-0">
-                {isLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Spinner mostraEtichetta etichetta="Caricamento dei dati..." />
-                  </div>
-                ) : (
-                  <EmptyState compatta icon="Braces" title="Nessun dato" description="Il catalogo non ha dati da mostrare." />
-                )}
-              </Table.Td>
+              <Table.Th>Dato</Table.Th>
+              <Table.Th>Indirizzo</Table.Th>
+              <Table.Th className="text-right">Parametri</Table.Th>
+              <Table.Th className="text-right">Campi</Table.Th>
+              <Table.Th />
             </Table.Tr>
-          ) : (
-            dati.map((d) => (
-              <Table.Tr key={d.codice}>
-                <Table.Td>
-                  <Link to={`/gestione-api/query/${d.codice}`} className="font-medium text-slate-800 hover:text-theme-1">
-                    {d.titolo}
-                  </Link>
-                  <p className="max-w-md text-xs text-slate-500">{d.descrizione}</p>
-                </Table.Td>
-                <Table.Td>
-                  <span className="inline-flex items-center gap-1">
-                    <code className="font-mono text-xs text-slate-600">{indirizzoDato(d.codice)}</code>
-                    <PulsanteCopia testo={() => `${window.location.origin}${indirizzoDato(d.codice)}`} etichetta="Copia l'indirizzo" />
-                  </span>
-                </Table.Td>
-                <Table.Td className="text-right tabular-nums">{d.parametri.length}</Table.Td>
-                <Table.Td className="text-right tabular-nums">{d.campi.length}{d.campiLiberi ? "+" : ""}</Table.Td>
-                <Table.Td className="text-right">
-                  <Link to={`/gestione-api/query/${d.codice}`}>
-                    <Button variant="outline-secondary" size="sm">Costruisci chiamata</Button>
-                  </Link>
+          </Table.Thead>
+          <Table.Tbody>
+            {dati.length === 0 ? (
+              <Table.Tr>
+                <Table.Td colSpan={5} className="p-0">
+                  {isLoading ? (
+                    <div className="flex justify-center py-8">
+                      <Spinner mostraEtichetta etichetta="Caricamento dei dati..." />
+                    </div>
+                  ) : (
+                    <EmptyState compatta icon="Braces" title="Nessun dato" description="Il catalogo non ha dati da mostrare." />
+                  )}
                 </Table.Td>
               </Table.Tr>
-            ))
-          )}
-        </Table.Tbody>
-      </Table>
+            ) : (
+              dati.map((d) => (
+                <Table.Tr key={d.codice}>
+                  <Table.Td>
+                    <Link to={`/gestione-api/query/${d.codice}`} className="font-medium text-slate-800 hover:text-theme-1">
+                      {d.titolo}
+                    </Link>
+                    <p className="max-w-md text-xs text-slate-500">{d.descrizione}</p>
+                  </Table.Td>
+                  <Table.Td>
+                    <span className="inline-flex items-center gap-1">
+                      <code className="font-mono text-xs text-slate-600">{indirizzoDato(d.codice)}</code>
+                      <PulsanteCopia testo={() => `${window.location.origin}${indirizzoDato(d.codice)}`} etichetta="Copia l'indirizzo" />
+                    </span>
+                  </Table.Td>
+                  <Table.Td className="text-right tabular-nums">{d.parametri.length}</Table.Td>
+                  <Table.Td className="text-right tabular-nums">{d.campi.length}{d.campiLiberi ? "+" : ""}</Table.Td>
+                  <Table.Td className="text-right">
+                    <Link to={`/gestione-api/query/${d.codice}`}>
+                      <Button variant="outline-secondary" size="sm">Costruisci chiamata</Button>
+                    </Link>
+                  </Table.Td>
+                </Table.Tr>
+              ))
+            )}
+          </Table.Tbody>
+        </Table>
+      </div>
     </Sezione>
   );
 }
@@ -267,70 +270,73 @@ function SezioneChiavi() {
           setDaRevocare(null);
         }}
       />
-      <Table className="text-sm">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Nome</Table.Th>
-            <Table.Th>Inizia con</Table.Th>
-            <Table.Th>Scade</Table.Th>
-            <Table.Th>Limiti</Table.Th>
-            <Table.Th>Ultimo uso</Table.Th>
-            <Table.Th>Stato</Table.Th>
-            <Table.Th />
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {chiavi.length === 0 ? (
+      {/* Su telefono la tabella scorre nel suo riquadro, non allarga la pagina */}
+      <div className="overflow-x-auto">
+        <Table className="text-sm">
+          <Table.Thead>
             <Table.Tr>
-              <Table.Td colSpan={7} className="p-0">
-                <EmptyState compatta icon="Key" title="Nessuna chiave" description="Genera una chiave per far partire le chiamate." />
-              </Table.Td>
+              <Table.Th>Nome</Table.Th>
+              <Table.Th>Inizia con</Table.Th>
+              <Table.Th>Scade</Table.Th>
+              <Table.Th>Limiti</Table.Th>
+              <Table.Th>Ultimo uso</Table.Th>
+              <Table.Th>Stato</Table.Th>
+              <Table.Th />
             </Table.Tr>
-          ) : (
-            chiavi.map((chiave) => {
-              const stato = chiave.revocata_il
-                ? { tono: "neutral" as const, etichetta: "Revocata" }
-                : chiave.scaduta
-                  ? { tono: "warning" as const, etichetta: "Scaduta" }
-                  : chiave.in_scadenza
-                    ? { tono: "warning" as const, etichetta: "In scadenza" }
-                    : { tono: "success" as const, etichetta: "Attiva" };
-              const limiti = [
-                chiave.dati_ammessi.length > 0 ? `${chiave.dati_ammessi.length} dati` : "Tutti i dati",
-                chiave.ip_ammessi.length > 0 ? `${chiave.ip_ammessi.length} IP` : null,
-                `${chiave.limite_minuto ?? 120}/min`,
-              ].filter(Boolean).join(", ");
-              return (
-                <Table.Tr key={chiave.id_chiave}>
-                  <Table.Td className="font-medium">
-                    {chiave.etichetta}
-                    {chiave.prova && <span className="ml-2"><StatusBadge tono="info" etichetta="Prova" /></span>}
-                  </Table.Td>
-                  <Table.Td>
-                    <code className="font-mono text-xs text-slate-600">{chiave.prefisso}...</code>
-                  </Table.Td>
-                  <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatDataOraEstesa(chiave.scade_il)}</Table.Td>
-                  <Table.Td className="text-slate-600">{limiti}</Table.Td>
-                  <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{chiave.ultimo_uso ? formatDataOraEstesa(chiave.ultimo_uso) : "Mai usata"}</Table.Td>
-                  <Table.Td>
-                    <StatusBadge {...stato} />
-                  </Table.Td>
-                  <Table.Td className="whitespace-nowrap text-right">
-                    <Button variant="outline-secondary" size="sm" onClick={() => setInUso(chiave)}>
-                      Uso
-                    </Button>
-                    {!chiave.revocata_il && (
-                      <Button variant="outline-danger" size="sm" className="ml-2" onClick={() => setDaRevocare(chiave.id_chiave)}>
-                        Revoca
+          </Table.Thead>
+          <Table.Tbody>
+            {chiavi.length === 0 ? (
+              <Table.Tr>
+                <Table.Td colSpan={7} className="p-0">
+                  <EmptyState compatta icon="Key" title="Nessuna chiave" description="Genera una chiave per far partire le chiamate." />
+                </Table.Td>
+              </Table.Tr>
+            ) : (
+              chiavi.map((chiave) => {
+                const stato = chiave.revocata_il
+                  ? { tono: "neutral" as const, etichetta: "Revocata" }
+                  : chiave.scaduta
+                    ? { tono: "warning" as const, etichetta: "Scaduta" }
+                    : chiave.in_scadenza
+                      ? { tono: "warning" as const, etichetta: "In scadenza" }
+                      : { tono: "success" as const, etichetta: "Attiva" };
+                const limiti = [
+                  chiave.dati_ammessi.length > 0 ? `${chiave.dati_ammessi.length} dati` : "Tutti i dati",
+                  chiave.ip_ammessi.length > 0 ? `${chiave.ip_ammessi.length} IP` : null,
+                  `${chiave.limite_minuto ?? 120}/min`,
+                ].filter(Boolean).join(", ");
+                return (
+                  <Table.Tr key={chiave.id_chiave}>
+                    <Table.Td className="font-medium">
+                      {chiave.etichetta}
+                      {chiave.prova && <span className="ml-2"><StatusBadge tono="info" etichetta="Prova" /></span>}
+                    </Table.Td>
+                    <Table.Td>
+                      <code className="font-mono text-xs text-slate-600">{chiave.prefisso}...</code>
+                    </Table.Td>
+                    <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatDataOraEstesa(chiave.scade_il)}</Table.Td>
+                    <Table.Td className="text-slate-600">{limiti}</Table.Td>
+                    <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{chiave.ultimo_uso ? formatDataOraEstesa(chiave.ultimo_uso) : "Mai usata"}</Table.Td>
+                    <Table.Td>
+                      <StatusBadge {...stato} />
+                    </Table.Td>
+                    <Table.Td className="whitespace-nowrap text-right">
+                      <Button variant="outline-secondary" size="sm" onClick={() => setInUso(chiave)}>
+                        Uso
                       </Button>
-                    )}
-                  </Table.Td>
-                </Table.Tr>
-              );
-            })
-          )}
-        </Table.Tbody>
-      </Table>
+                      {!chiave.revocata_il && (
+                        <Button variant="outline-danger" size="sm" className="ml-2" onClick={() => setDaRevocare(chiave.id_chiave)}>
+                          Revoca
+                        </Button>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })
+            )}
+          </Table.Tbody>
+        </Table>
+      </div>
     </Sezione>
   );
 }

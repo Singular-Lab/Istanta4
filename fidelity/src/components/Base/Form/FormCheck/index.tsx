@@ -65,6 +65,8 @@ FormCheck.Input = forwardRef<HTMLInputElement, FormCheckInputProps>(function For
       aria-checked={misto ? "mixed" : props["aria-checked"]}
       className={twMerge([
         "h-4 w-4 flex-none cursor-pointer border-slate-400 bg-white text-primary shadow-sm",
+        // Schermo a tocco: più grande per il dito; l'etichetta accanto completa l'area da toccare
+        "touch:h-5 touch:w-5",
         "transition-colors duration-150",
         props.type == "checkbox" && "rounded",
         // Il focus da tastiera si vede; il click del mouse non lascia l'alone

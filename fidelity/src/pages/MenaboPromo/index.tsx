@@ -9,6 +9,7 @@ import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
 import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
+import { soloDaComputer } from "@/components/Base/SoloDaComputer";
 import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
 import { SocketProvider } from "@/hooks/useSocket";
@@ -1121,4 +1122,10 @@ function MenaboPromoPageWithSocket() {
     );
 }
 
-export default withSessionCheck(MenaboPromoPageWithSocket);
+// Sotto i 1024 px un avviso al posto del menabò: si compone trascinando col mouse su uno schermo largo
+export default withSessionCheck(
+  soloDaComputer(MenaboPromoPageWithSocket, {
+    descrizione: "Il menabò si compone trascinando gruppi e referenze sulle pagine: servono uno schermo largo e il mouse.",
+    aSchermoIntero: true,
+  })
+);

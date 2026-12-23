@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerCall } from "../../../lib/server_call";
 import type { MenuItemDTO } from "./menu/modelloMenu";
@@ -83,6 +84,32 @@ describe("Gestione accessi: menu", () => {
     rispondi(MENU);
     vi.mocked(ServerCall.post).mockReset().mockResolvedValue({});
     vi.mocked(ServerCall.put).mockReset().mockResolvedValue({});
+  });
+
+  it("su un telefono o un tablet stretto mostra l'avviso da computer al posto dell'editor", () => {
+    // Uno schermo di 390 px: corrisponde a ogni max-width da 390 px in su
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: Number(/max-width:\s*([\d.]+)px/.exec(query)?.[1] ?? 0) >= 390,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    try {
+      render(
+        <MemoryRouter>
+          <QueryClientProvider client={new QueryClient()}>
+            <MenuTab />
+          </QueryClientProvider>
+        </MemoryRouter>
+      );
+
+      expect(screen.getByRole("heading", { name: "Da usare su un computer" })).toBeInTheDocument();
+      expect(screen.queryByRole("radiogroup", { name: "Tipo di utente" })).not.toBeInTheDocument();
+      // L'editor non è montato: niente richieste del menu
+      expect(ServerCall.get).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("il tipo di utente si sceglie da un gruppo a scelta singola", async () => {

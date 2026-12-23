@@ -249,7 +249,7 @@ const ServiceFormDialog = ({
   return (
     <Dialog open={open} onClose={onClose} size="2xl">
       <Dialog.Panel className="overflow-hidden">
-        <form onSubmit={handleSubmit} className="flex max-h-[calc(100vh-8rem)] flex-col">
+        <form onSubmit={handleSubmit} className="flex max-h-[calc(100dvh-8rem)] flex-col">
           <Dialog.Title>
             <Lucide icon={mode === "edit-group" ? "PencilLine" : "Blocks"} aria-hidden="true" className="h-5 w-5 text-primary" />
             {DIALOG_TITLES[mode]}
