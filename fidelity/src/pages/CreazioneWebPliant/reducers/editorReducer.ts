@@ -1,435 +1,273 @@
-import { PageLayoutItem, SitemapType } from "../../../../lib/types";
+import type { PageLayoutItem, PaginaWebPliant, SitemapType } from "../../../../lib/types";
 
-// Tipi per lo stato dell'editor
-export interface EditorState {
-  // Stato delle pagine e contenuto
-  pages: PageLayoutItem[][];
+/** Ciò che si salva: le pagine con i loro blocchi e la sitemap. */
+export interface Contenuto {
+  pagine: PaginaWebPliant[];
   sitemaps: SitemapType[];
-
-  // Stato dell'interfaccia utente
-  selectedPageIndex: number;
-  selectedElementId: string | null;
-
-  // Stato dei pannelli
-  isPagesPanelOpen: boolean;
-  isSitemapPanelOpen: boolean;
-  isComponentsPanelOpen: boolean;
-  isTimelineOpen: boolean;
-
-  // Stato degli strumenti
-  activeTool: string;
-  canvasScale: number;
-
-  // Stato dei dialog
-  openDialogAggiuntaPagina: boolean;
-  tipoDialogAggiuntaPagina?: string;
-  nomeDialogAggiuntaPagina: string;
-  dialogIsEditing: boolean;
-
-  // Stato del workspace
-  nomeWorkspaceCorrente: string;
-  idWorkspace: string;
-  logoHeader: string;
-
-  // Stato delle dimensioni dei pannelli
-  leftWidth: number;
-  rightWidth: number;
-  timelineHeight: number;
-
-  // Stato di animazione
-  isAnimating: boolean;
 }
 
-// Azioni del reducer
-export type EditorAction =
-  | { type: 'RESET_STATE'; payload: { pages: PageLayoutItem[][]; sitemaps: SitemapType[] } }
-  | { type: 'SET_PAGES'; payload: PageLayoutItem[][] }
-  | { type: 'SET_SITEMAPS'; payload: SitemapType[] | ((s: SitemapType[]) => SitemapType[]) }
-  | { type: 'UPDATE_PAGE'; payload: { pageIndex: number; elements: PageLayoutItem[] } }
-  | { type: 'SELECT_PAGE'; payload: number }
-  | { type: 'SELECT_ELEMENT'; payload: string | null }
-  | { type: 'TOGGLE_PANEL'; payload: { panel: keyof Pick<EditorState, 'isPagesPanelOpen' | 'isSitemapPanelOpen' | 'isComponentsPanelOpen' | 'isTimelineOpen'>; open?: boolean } }
-  | { type: 'SET_ACTIVE_TOOL'; payload: string }
-  | { type: 'SET_CANVAS_SCALE'; payload: number }
-  | { type: 'OPEN_DIALOG_PAGINA'; payload: { isEditing: boolean; tipo?: string; nome?: string } }
-  | { type: 'CLOSE_DIALOG_PAGINA' }
-  | { type: 'SET_DIALOG_NOME'; payload: string }
-  | { type: 'SET_DIALOG_TIPO'; payload: string }
-  | { type: 'SET_WORKSPACE_INFO'; payload: { nome: string; id: string } }
-  | { type: 'SET_LOGO_HEADER'; payload: string }
-  | { type: 'SET_PANEL_DIMENSIONS'; payload: { leftWidth?: number; rightWidth?: number; timelineHeight?: number } }
-  | { type: 'SET_ANIMATING'; payload: boolean }
-  | { type: 'ADD_COMPONENT'; payload: { component: PageLayoutItem; insertIndex: number; pageIndex: number } }
-  | { type: 'REMOVE_ELEMENT'; payload: { elementId: string; pageIndex: number } }
-  | { type: 'UPDATE_ELEMENT_CONTENT'; payload: { elementId: string; content: any; pageIndex: number } }
-  | { type: 'UPDATE_ELEMENT'; payload: { elementId: string; element: PageLayoutItem; pageIndex: number } }
-  | { type: 'MOVE_ELEMENT'; payload: { dragId: string; hoverId: string; pageIndex: number } }
-  | { type: 'ADD_PAGE'; payload: { pageData: any } };
+export interface EditorState extends Contenuto {
+  indicePagina: number;
+  idBlocco: string | null;
+  passato: Contenuto[];
+  futuro: Contenuto[];
+  /** Il contenuto che c'è sul server: se è un altro, ci sono modifiche non salvate. */
+  salvato: Contenuto;
+  /** Cresce a ogni Annulla e Ripeti: i form con uno stato proprio ripartono dal contenuto ripristinato. */
+  versione: number;
+  ultimaModifica: { chiave: string; quando: number } | null;
+}
 
-// Stato iniziale
-export const createInitialState = (): EditorState => ({
-  pages: [],
-  sitemaps: [],
-  selectedPageIndex: 0,
-  selectedElementId: null,
-  isPagesPanelOpen: false,
-  isSitemapPanelOpen: false,
-  isComponentsPanelOpen: false,
-  isTimelineOpen: false,
-  activeTool: "select",
-  canvasScale: 1,
-  openDialogAggiuntaPagina: false,
-  tipoDialogAggiuntaPagina: undefined,
-  nomeDialogAggiuntaPagina: "",
-  dialogIsEditing: false,
-  nomeWorkspaceCorrente: "",
-  idWorkspace: "",
-  logoHeader: "",
-  leftWidth: typeof window !== 'undefined' ? parseInt(localStorage.getItem("leftSidebarWidth") || "250", 10) : 250,
-  rightWidth: typeof window !== 'undefined' ? parseInt(localStorage.getItem("rightSidebarWidth") || "320", 10) : 320,
-  timelineHeight: typeof window !== 'undefined' ? parseInt(localStorage.getItem("timelineHeight") || "460", 10) : 460,
-  isAnimating: false,
+export type AzioneEditor =
+  | { type: "CARICA"; contenuto: Contenuto }
+  | { type: "SEGNA_SALVATO"; contenuto: Contenuto }
+  | { type: "ANNULLA" }
+  | { type: "RIPETI" }
+  | { type: "SELEZIONA_PAGINA"; indice: number }
+  | { type: "SELEZIONA_BLOCCO"; id: string | null }
+  | { type: "AGGIUNGI_PAGINA"; pagina: PaginaWebPliant }
+  | { type: "AGGIORNA_PAGINA"; id: string; modifiche: Partial<Pick<PaginaWebPliant, "nome" | "settings">> }
+  | { type: "INSERISCI_BLOCCO"; blocco: PageLayoutItem; idContenitore: string; indice?: number }
+  | { type: "ELIMINA_BLOCCO"; id: string }
+  | { type: "AGGIORNA_BLOCCO"; id: string; blocco: PageLayoutItem }
+  | { type: "AGGIORNA_CONTENUTO"; id: string; contenuto: PageLayoutItem["content"] }
+  | { type: "SPOSTA_BLOCCO"; id: string; idVicino: string }
+  | { type: "SPOSTA_NEL_CONTENITORE"; id: string; idContenitore: string; indice: number }
+  | { type: "AGGIORNA_SITEMAP"; sitemaps: SitemapType[] | ((attuali: SitemapType[]) => SitemapType[]) };
+
+/** Modifiche dello stesso tipo sullo stesso elemento entro questo tempo sono un solo passo di Annulla. */
+const FINESTRA_STESSO_PASSO = 800;
+const PASSI_MASSIMI = 100;
+
+export const statoIniziale = (contenuto: Contenuto = { pagine: [], sitemaps: [] }): EditorState => ({
+  ...contenuto,
+  indicePagina: 0,
+  idBlocco: null,
+  passato: [],
+  futuro: [],
+  salvato: contenuto,
+  versione: 0,
+  ultimaModifica: null,
 });
 
-// Funzioni helper per manipolazione elementi (ottimizzate)
-const findElementById = (elements: PageLayoutItem[], id: string): PageLayoutItem | null => {
-  for (const el of elements) {
-    if (el.id === id) return el;
-    if (el.children) {
-      const found = findElementById(el.children, id);
-      if (found) return found;
-    }
+export const haModificheNonSalvate = (stato: EditorState) =>
+  stato.pagine !== stato.salvato.pagine || stato.sitemaps !== stato.salvato.sitemaps;
+
+export const trovaBlocco = (blocchi: PageLayoutItem[], id: string): PageLayoutItem | null => {
+  for (const blocco of blocchi) {
+    if (blocco.id === id) return blocco;
+    const trovato = blocco.children ? trovaBlocco(blocco.children, id) : null;
+    if (trovato) return trovato;
   }
   return null;
 };
 
-const removeElementById = (elements: PageLayoutItem[], id: string): PageLayoutItem[] => {
-  const result: PageLayoutItem[] = [];
-  let hasChanged = false;
-
-  for (const el of elements) {
-    if (el.id === id) {
-      hasChanged = true;
-      continue;
+/** Cambia un blocco ovunque si trovi; se non cambia nulla torna lo stesso elenco. */
+const cambiaBlocco = (
+  blocchi: PageLayoutItem[],
+  id: string,
+  cambia: (blocco: PageLayoutItem) => PageLayoutItem
+): PageLayoutItem[] => {
+  let cambiato = false;
+  const nuovi = blocchi.map((blocco) => {
+    if (blocco.id === id) {
+      const nuovo = cambia(blocco);
+      if (nuovo !== blocco) cambiato = true;
+      return nuovo;
     }
+    if (!blocco.children) return blocco;
+    const figli = cambiaBlocco(blocco.children, id, cambia);
+    if (figli === blocco.children) return blocco;
+    cambiato = true;
+    return { ...blocco, children: figli };
+  });
+  return cambiato ? nuovi : blocchi;
+};
 
-    if (el.children) {
-      const newChildren = removeElementById(el.children, id);
-      if (newChildren !== el.children) {
-        hasChanged = true;
-        result.push({ ...el, children: newChildren });
-      } else {
-        result.push(el);
-      }
-    } else {
-      result.push(el);
-    }
+const togliBlocco = (blocchi: PageLayoutItem[], id: string): PageLayoutItem[] => {
+  if (blocchi.some((blocco) => blocco.id === id)) return blocchi.filter((blocco) => blocco.id !== id);
+  let cambiato = false;
+  const nuovi = blocchi.map((blocco) => {
+    if (!blocco.children) return blocco;
+    const figli = togliBlocco(blocco.children, id);
+    if (figli === blocco.children) return blocco;
+    cambiato = true;
+    return { ...blocco, children: figli };
+  });
+  return cambiato ? nuovi : blocchi;
+};
+
+const inserito = <T>(elenco: T[], voce: T, indice = elenco.length) => [
+  ...elenco.slice(0, indice),
+  voce,
+  ...elenco.slice(indice),
+];
+
+const inserisciBlocco = (blocchi: PageLayoutItem[], blocco: PageLayoutItem, idContenitore: string, indice?: number) =>
+  idContenitore === ""
+    ? inserito(blocchi, blocco, indice)
+    : cambiaBlocco(blocchi, idContenitore, (contenitore) => ({
+        ...contenitore,
+        children: inserito(contenitore.children ?? [], blocco, indice),
+      }) as PageLayoutItem);
+
+/** L'elenco di fratelli in cui sta un blocco, con l'id del contenitore ("" per la pagina). */
+const fratelliDi = (
+  blocchi: PageLayoutItem[],
+  id: string,
+  idContenitore = ""
+): { fratelli: PageLayoutItem[]; idContenitore: string } | null => {
+  if (blocchi.some((blocco) => blocco.id === id)) return { fratelli: blocchi, idContenitore };
+  for (const blocco of blocchi) {
+    const trovati = blocco.children ? fratelliDi(blocco.children, id, blocco.id) : null;
+    if (trovati) return trovati;
   }
-
-  return hasChanged ? result : elements;
+  return null;
 };
 
-const updateElementContentInChildren = (
-  elements: PageLayoutItem[],
-  id: string,
-  newContent: any
-): PageLayoutItem[] => {
-  let hasChanged = false;
-  const newElements = elements.map((el) => {
-    if (el.id === id) {
-      hasChanged = true;
-      return { ...el, content: newContent };
-    }
-    if (el.children) {
-      const newChildren = updateElementContentInChildren(el.children, id, newContent);
-      if (newChildren !== el.children) {
-        hasChanged = true;
-        return { ...el, children: newChildren };
-      }
-    }
-    return el;
-  });
-  return hasChanged ? newElements : elements;
+const posizione = (blocchi: PageLayoutItem[], id: string) => blocchi.findIndex((blocco) => blocco.id === id);
+
+/** Mette il blocco al posto del vicino: dopo, se fra i fratelli gli stava prima; altrimenti prima. */
+const spostaVicino = (blocchi: PageLayoutItem[], id: string, idVicino: string): PageLayoutItem[] => {
+  const blocco = trovaBlocco(blocchi, id);
+  // Un contenitore non entra in se stesso
+  if (!blocco || id === idVicino || trovaBlocco(blocco.children ?? [], idVicino)) return blocchi;
+  const destinazione = fratelliDi(blocchi, idVicino);
+  if (!destinazione) return blocchi;
+  const partenza = posizione(destinazione.fratelli, id);
+  const versoIlBasso = partenza !== -1 && partenza < posizione(destinazione.fratelli, idVicino);
+  const senza = togliBlocco(blocchi, id);
+  const arrivo = fratelliDi(senza, idVicino);
+  if (!arrivo) return blocchi;
+  const indice = posizione(arrivo.fratelli, idVicino) + (versoIlBasso ? 1 : 0);
+  return inserisciBlocco(senza, { ...blocco, parentId: arrivo.idContenitore } as PageLayoutItem, arrivo.idContenitore, indice);
 };
 
-const updateElementInChildren = (
-  elements: PageLayoutItem[],
-  id: string,
-  newElement: PageLayoutItem
-): PageLayoutItem[] => {
-  let hasChanged = false;
-  const newElements = elements.map((el) => {
-    if (el.id === id) {
-      hasChanged = true;
-      return newElement;
-    }
-    if (el.children) {
-      const newChildren = updateElementInChildren(el.children, id, newElement);
-      if (newChildren !== el.children) {
-        hasChanged = true;
-        return { ...el, children: newChildren };
-      }
-    }
-    return el;
-  });
-  return hasChanged ? newElements : elements;
+const spostaNelContenitore = (blocchi: PageLayoutItem[], id: string, idContenitore: string, indice: number) => {
+  const blocco = trovaBlocco(blocchi, id);
+  if (!blocco || id === idContenitore || trovaBlocco(blocco.children ?? [], idContenitore)) return blocchi;
+  // Già lì: l'ordine lo ha dato il passaggio sugli altri blocchi
+  if (fratelliDi(blocchi, id)?.idContenitore === idContenitore) return blocchi;
+  return inserisciBlocco(togliBlocco(blocchi, id), { ...blocco, parentId: idContenitore } as PageLayoutItem, idContenitore, indice);
 };
 
-const findAndMoveElement = (
-  elements: PageLayoutItem[],
-  dragId: string,
-  hoverId: string,
-): PageLayoutItem[] | null => {
-  let dragItem: PageLayoutItem | null = null;
+/** I form dei blocchi rimandano il contenuto anche appena aperti: se è uguale non è una modifica. */
+const uguali = (a: unknown, b: unknown) => a === b || JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 
-  const findAndRemove = (els: PageLayoutItem[], id: string): PageLayoutItem[] | null => {
-    for (let i = 0; i < els.length; i++) {
-      if (els[i].id === id) {
-        dragItem = els[i];
-        const newEls = [...els];
-        newEls.splice(i, 1);
-        return newEls;
-      }
-      if (els[i].children) {
-        const newChildren = findAndRemove(els[i].children!, id);
-        if (newChildren) {
-          const newEls = [...els];
-          newEls[i] = { ...newEls[i], children: newChildren };
-          return newEls;
-        }
-      }
-    }
-    return null;
-  };
-
-  const initialPass = findAndRemove(elements, dragId);
-  if (!dragItem || !initialPass) return null;
-
-  const findAndInsert = (els: PageLayoutItem[], hId: string): PageLayoutItem[] | null => {
-    for (let i = 0; i < els.length; i++) {
-      if (els[i].id === hId) {
-        const newEls = [...els];
-        newEls.splice(i, 0, dragItem!);
-        return newEls;
-      }
-      if (els[i].children) {
-        const newChildren = findAndInsert(els[i].children!, hId);
-        if (newChildren) {
-          const newEls = [...els];
-          newEls[i] = { ...newEls[i], children: newChildren };
-          return newEls;
-        }
-      }
-    }
-    return null;
-  };
-
-  return findAndInsert(initialPass, hoverId);
+const conBlocchi = (stato: EditorState, cambia: (blocchi: PageLayoutItem[]) => PageLayoutItem[]): EditorState => {
+  const pagina = stato.pagine[stato.indicePagina];
+  if (!pagina) return stato;
+  const struttura = cambia(pagina.struttura);
+  if (struttura === pagina.struttura) return stato;
+  return { ...stato, pagine: stato.pagine.map((p) => (p === pagina ? { ...p, struttura } : p)) };
 };
 
-// Reducer principale
-export const editorReducer = (state: EditorState, action: EditorAction): EditorState => {
-  switch (action.type) {
-    case 'RESET_STATE':
+const modifica = (stato: EditorState, azione: AzioneEditor): EditorState => {
+  switch (azione.type) {
+    case "SELEZIONA_PAGINA":
+      return { ...stato, indicePagina: azione.indice, idBlocco: null };
+    case "SELEZIONA_BLOCCO":
+      return stato.idBlocco === azione.id ? stato : { ...stato, idBlocco: azione.id };
+    case "AGGIUNGI_PAGINA":
+      return { ...stato, pagine: [...stato.pagine, azione.pagina], indicePagina: stato.pagine.length, idBlocco: null };
+    case "AGGIORNA_PAGINA": {
+      const { nome } = azione.modifiche;
       return {
-        ...state,
-        pages: action.payload.pages,
-        sitemaps: action.payload.sitemaps,
+        ...stato,
+        pagine: stato.pagine.map((p) => (p.id === azione.id ? { ...p, ...azione.modifiche } : p)),
+        // La sitemap ripete il nome della pagina collegata
+        sitemaps:
+          nome === undefined
+            ? stato.sitemaps
+            : stato.sitemaps.map((sitemap) =>
+                sitemap.pagine_collegate.some((p) => p.id === azione.id)
+                  ? {
+                      ...sitemap,
+                      pagine_collegate: sitemap.pagine_collegate.map((p) => (p.id === azione.id ? { ...p, titolo: nome } : p)),
+                    }
+                  : sitemap
+              ),
       };
-
-    case 'SET_PAGES':
+    }
+    case "INSERISCI_BLOCCO": {
+      const nuovo = conBlocchi(stato, (blocchi) =>
+        inserisciBlocco(blocchi, azione.blocco, azione.idContenitore, azione.indice)
+      );
+      return nuovo === stato ? stato : { ...nuovo, idBlocco: azione.blocco.id };
+    }
+    case "ELIMINA_BLOCCO": {
+      const nuovo = conBlocchi(stato, (blocchi) => togliBlocco(blocchi, azione.id));
+      const selezionato = stato.idBlocco && trovaBlocco(nuovo.pagine[nuovo.indicePagina]?.struttura ?? [], stato.idBlocco);
+      return selezionato ? nuovo : { ...nuovo, idBlocco: null };
+    }
+    case "AGGIORNA_BLOCCO":
+      return conBlocchi(stato, (blocchi) =>
+        cambiaBlocco(blocchi, azione.id, (blocco) => (uguali(blocco, azione.blocco) ? blocco : azione.blocco))
+      );
+    case "AGGIORNA_CONTENUTO":
+      return conBlocchi(stato, (blocchi) =>
+        cambiaBlocco(blocchi, azione.id, (blocco) =>
+          uguali(blocco.content, azione.contenuto) ? blocco : ({ ...blocco, content: azione.contenuto } as PageLayoutItem)
+        )
+      );
+    case "SPOSTA_BLOCCO":
+      return conBlocchi(stato, (blocchi) => spostaVicino(blocchi, azione.id, azione.idVicino));
+    case "SPOSTA_NEL_CONTENITORE":
+      return conBlocchi(stato, (blocchi) => spostaNelContenitore(blocchi, azione.id, azione.idContenitore, azione.indice));
+    case "AGGIORNA_SITEMAP":
       return {
-        ...state,
-        pages: action.payload,
+        ...stato,
+        sitemaps: typeof azione.sitemaps === "function" ? azione.sitemaps(stato.sitemaps) : azione.sitemaps,
       };
-
-    case 'SET_SITEMAPS':
-      return {
-        ...state,
-        sitemaps: typeof action.payload === 'function'
-          ? action.payload(state.sitemaps)
-          : action.payload,
-      };
-
-    case 'UPDATE_PAGE':
-      return {
-        ...state,
-        pages: state.pages.map((page, index) =>
-          index === action.payload.pageIndex ? action.payload.elements : page
-        ),
-      };
-
-    case 'SELECT_PAGE':
-      return {
-        ...state,
-        selectedPageIndex: action.payload,
-        selectedElementId: null, // Reset selezione elemento quando cambia pagina
-      };
-
-    case 'SELECT_ELEMENT':
-      return {
-        ...state,
-        selectedElementId: action.payload,
-      };
-
-    case 'TOGGLE_PANEL':
-      return {
-        ...state,
-        [action.payload.panel]: action.payload.open !== undefined
-          ? action.payload.open
-          : !state[action.payload.panel],
-      };
-
-    case 'SET_ACTIVE_TOOL':
-      return {
-        ...state,
-        activeTool: action.payload,
-      };
-
-    case 'SET_CANVAS_SCALE':
-      return {
-        ...state,
-        canvasScale: Math.max(0.25, Math.min(2, action.payload)),
-      };
-
-    case 'OPEN_DIALOG_PAGINA':
-      return {
-        ...state,
-        openDialogAggiuntaPagina: true,
-        dialogIsEditing: action.payload.isEditing,
-        tipoDialogAggiuntaPagina: action.payload.tipo,
-        nomeDialogAggiuntaPagina: action.payload.nome || "",
-      };
-
-    case 'CLOSE_DIALOG_PAGINA':
-      return {
-        ...state,
-        openDialogAggiuntaPagina: false,
-        dialogIsEditing: false,
-        tipoDialogAggiuntaPagina: undefined,
-        nomeDialogAggiuntaPagina: "",
-      };
-
-    case 'SET_DIALOG_NOME':
-      return {
-        ...state,
-        nomeDialogAggiuntaPagina: action.payload,
-      };
-
-    case 'SET_DIALOG_TIPO':
-      return {
-        ...state,
-        tipoDialogAggiuntaPagina: action.payload,
-      };
-
-    case 'SET_WORKSPACE_INFO':
-      return {
-        ...state,
-        nomeWorkspaceCorrente: action.payload.nome,
-        idWorkspace: action.payload.id,
-      };
-
-    case 'SET_LOGO_HEADER':
-      return {
-        ...state,
-        logoHeader: action.payload,
-      };
-
-    case 'SET_PANEL_DIMENSIONS':
-      const newState = { ...state };
-      if (action.payload.leftWidth !== undefined) {
-        newState.leftWidth = action.payload.leftWidth;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem("leftSidebarWidth", String(action.payload.leftWidth));
-        }
-      }
-      if (action.payload.rightWidth !== undefined) {
-        newState.rightWidth = action.payload.rightWidth;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem("rightSidebarWidth", String(action.payload.rightWidth));
-        }
-      }
-      if (action.payload.timelineHeight !== undefined) {
-        newState.timelineHeight = action.payload.timelineHeight;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem("timelineHeight", String(action.payload.timelineHeight));
-        }
-      }
-      return newState;
-
-    case 'SET_ANIMATING':
-      return {
-        ...state,
-        isAnimating: action.payload,
-      };
-
-    case 'ADD_COMPONENT':
-      const { component, insertIndex, pageIndex } = action.payload;
-      return {
-        ...state,
-        pages: state.pages.map((page, index) => {
-          if (index === pageIndex) {
-            const newPage = [...page];
-            newPage.splice(insertIndex + 1, 0, component);
-            return newPage;
-          }
-          return page;
-        }),
-      };
-
-    case 'REMOVE_ELEMENT':
-      return {
-        ...state,
-        pages: state.pages.map((page, index) =>
-          index === action.payload.pageIndex
-            ? removeElementById(page, action.payload.elementId)
-            : page
-        ),
-        selectedElementId: state.selectedElementId === action.payload.elementId
-          ? null
-          : state.selectedElementId,
-      };
-
-    case 'UPDATE_ELEMENT_CONTENT':
-      return {
-        ...state,
-        pages: state.pages.map((page, index) =>
-          index === action.payload.pageIndex
-            ? updateElementContentInChildren(page, action.payload.elementId, action.payload.content)
-            : page
-        ),
-      };
-
-    case 'UPDATE_ELEMENT':
-      return {
-        ...state,
-        pages: state.pages.map((page, index) =>
-          index === action.payload.pageIndex
-            ? updateElementInChildren(page, action.payload.elementId, action.payload.element)
-            : page
-        ),
-      };
-
-    case 'MOVE_ELEMENT':
-      return {
-        ...state,
-        pages: state.pages.map((page, index) => {
-          if (index === action.payload.pageIndex) {
-            const newPage = findAndMoveElement(page, action.payload.dragId, action.payload.hoverId);
-            return newPage || page;
-          }
-          return page;
-        }),
-      };
-
-    case 'ADD_PAGE':
-      return {
-        ...state,
-        pages: [...state.pages, []],
-        selectedPageIndex: state.pages.length,
-      };
-
     default:
-      return state;
+      return stato;
   }
+};
+
+const contenutoDi = ({ pagine, sitemaps }: Contenuto): Contenuto => ({ pagine, sitemaps });
+
+const ripristina = (stato: EditorState, contenuto: Contenuto): EditorState => ({
+  ...stato,
+  ...contenuto,
+  indicePagina: Math.min(stato.indicePagina, Math.max(contenuto.pagine.length - 1, 0)),
+  versione: stato.versione + 1,
+  ultimaModifica: null,
+});
+
+/** Lo stato dell'editor con la cronologia: ogni modifica di pagine o sitemap diventa un passo di Annulla. */
+export const editorReducer = (stato: EditorState, azione: AzioneEditor & { quando?: number }): EditorState => {
+  switch (azione.type) {
+    case "CARICA":
+      return statoIniziale(azione.contenuto);
+    case "SEGNA_SALVATO":
+      return { ...stato, salvato: azione.contenuto, ultimaModifica: null };
+    case "ANNULLA": {
+      const precedente = stato.passato.at(-1);
+      if (!precedente) return stato;
+      return {
+        ...ripristina(stato, precedente),
+        passato: stato.passato.slice(0, -1),
+        futuro: [contenutoDi(stato), ...stato.futuro],
+      };
+    }
+    case "RIPETI": {
+      const [successivo, ...futuro] = stato.futuro;
+      if (!successivo) return stato;
+      return { ...ripristina(stato, successivo), passato: [...stato.passato, contenutoDi(stato)], futuro };
+    }
+  }
+
+  const nuovo = modifica(stato, azione);
+  if (nuovo.pagine === stato.pagine && nuovo.sitemaps === stato.sitemaps) return nuovo;
+
+  const quando = azione.quando ?? 0;
+  const chiave = `${azione.type}:${"id" in azione ? azione.id : ""}`;
+  const stessoPasso =
+    stato.ultimaModifica?.chiave === chiave && quando - stato.ultimaModifica.quando < FINESTRA_STESSO_PASSO;
+  return {
+    ...nuovo,
+    passato: stessoPasso ? stato.passato : [...stato.passato, contenutoDi(stato)].slice(-PASSI_MASSIMI),
+    futuro: [],
+    ultimaModifica: { chiave, quando },
+  };
 };

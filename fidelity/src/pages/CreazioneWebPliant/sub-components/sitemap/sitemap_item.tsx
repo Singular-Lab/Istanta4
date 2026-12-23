@@ -1,14 +1,13 @@
 import PageItem from "../pageitem";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDrag, useDrop, XYCoord } from "react-dnd";
-import { motion } from "framer-motion";
 import { FormCheck, FormInput } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import EmptyState from "@/components/EmptyState";
+import { TestoVuoto } from "@/components/EmptyState";
 import clsx from "clsx";
 import { Menu } from "@/components/Base/Headless";
-import { SitemapType } from "../../../../../lib/types";
+import type { PaginaWebPliant, SitemapType } from "../../../../../lib/types";
 
 const ItemTypes = {
     SITEMAP: "sitemap",
@@ -19,18 +18,16 @@ const SitemapItem: React.FC<{
     sitemap: SitemapType;
     index: number;
     moveSitemap: (dragIndex: number, hoverIndex: number) => void;
-    sitemaps: SitemapType[];
     setSitemaps: React.Dispatch<React.SetStateAction<SitemapType[]>>;
-    dataWorkspace: any;
+    pagine: PaginaWebPliant[];
     objectForEditSiteMap: { active: boolean; index: number };
     setObjectForEditSiteMap: React.Dispatch<React.SetStateAction<{ active: boolean; index: number }>>;
 }> = React.memo(({
     sitemap,
     index,
     moveSitemap,
-    sitemaps,
     setSitemaps,
-    dataWorkspace,
+    pagine,
     objectForEditSiteMap,
     setObjectForEditSiteMap,
 }) => {
@@ -167,54 +164,47 @@ const SitemapItem: React.FC<{
     const hasExternalLink = sitemap.link_esterno !== undefined;
 
     return (
-        <motion.div
+        <div
             ref={dropRef}
-            className={clsx(
-                "bg-white border rounded-card shadow-sm transition-shadow mb-3",
-                { "ring-2 ring-primary/50": isOver },
-                { "opacity-50": isDragging }
-            )}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: isDragging ? 0.5 : 1, y: 0 }}
+            className={clsx("py-3 transition-opacity", isOver && "bg-primary/5", isDragging && "opacity-50")}
         >
             {/* Header */}
-            <div className="flex items-center justify-between p-3 bg-slate-50 border-b">
-                <div className="flex items-center gap-3">
-                    <div ref={dragRef} className="cursor-move text-slate-400 hover:text-primary">
-                        <Lucide icon="Move" className="w-5 h-5" />
+            <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                    <div ref={dragRef} className="cursor-grab text-slate-400 hover:text-slate-600">
+                        <Lucide icon="GripVertical" aria-hidden="true" className="h-4 w-4" />
                     </div>
                     {isEditing ? (
                         <FormInput
-                            className="w-auto"
+                            aria-label="Nome della sitemap"
                             value={sitemap.titolo}
                             onChange={(e) => updateSitemapTitle(e.target.value)}
                             onBlur={toggleEdit}
                             autoFocus
                         />
                     ) : (
-                        <span className="font-semibold text-base text-slate-800">{sitemap.titolo}</span>
+                        <h3 className="title-card truncate">{sitemap.titolo}</h3>
                     )}
                 </div>
                 <Menu>
                     <Menu.Button
                         as={IconButton}
                         icona="Ellipsis"
-                        etichetta="Azioni sitemap"
-                        variante="outline"
+                        etichetta={`Azioni di ${sitemap.titolo}`}
                         suggerimento={false}
                     />
                     <Menu.Items className="w-56 z-50">
                         <Menu.Item onClick={toggleEdit}>
                             <Lucide icon="Pen" aria-hidden="true" className="w-4 h-4 mr-2" />
-                            {isEditing ? "Salva" : "Rinomina"}
+                            Rinomina
                         </Menu.Item>
                         <Menu.Item onClick={() => !hasExternalLink && addPage()} disabled={hasExternalLink}>
                             <Lucide icon="Plus" aria-hidden="true" className="w-4 h-4 mr-2" />
-                            Aggiungi Pagina
+                            Aggiungi pagina
                         </Menu.Item>
                         <Menu.Item onClick={toggleExternalLink}>
                             <Lucide icon="Link" aria-hidden="true" className="w-4 h-4 mr-2" />
-                            {hasExternalLink ? "Rimuovi Link Esterno" : "Aggiungi Link Esterno"}
+                            {hasExternalLink ? "Rimuovi link esterno" : "Usa un link esterno"}
                         </Menu.Item>
                         <Menu.Item onClick={toggleAdvancedSettings}>
                             <Lucide icon="Settings" aria-hidden="true" className="w-4 h-4 mr-2" />
@@ -230,53 +220,44 @@ const SitemapItem: React.FC<{
             </div>
 
             {/* Content Area */}
-            <div className="p-4 space-y-3">
+            <div className="mt-1 pl-6">
                 {hasExternalLink ? (
                     <div className="flex items-center gap-2">
                         <Lucide icon="Link" className="w-4 h-4 text-slate-500"/>
                         <FormInput
                             type="text"
                             value={sitemap.link_esterno}
-                            placeholder="Inserisci URL esterno..."
+                            aria-label="Indirizzo del link esterno"
+                            placeholder="https://"
                             onChange={(e) => updateExternalLink(e.target.value)}
                             className="flex-1"
                         />
                     </div>
                 ) : (
                     sitemap.pagine_collegate.length > 0 ? (
-                        <ul className="space-y-2">
+                        <ul>
                             {sitemap.pagine_collegate.map((page, i2) => (
                                 <PageItem
                                     key={page.id}
                                     page={page}
                                     pageIndex={i2}
                                     moveChildPage={moveChildPage}
-                                    dataWorkspace={dataWorkspace}
-                                    sitemaps={sitemaps}
+                                    pagine={pagine}
+                                    collegate={sitemap.pagine_collegate}
                                     setSitemaps={setSitemaps}
                                     parentIndex={index}
                                 />
                             ))}
                         </ul>
                     ) : (
-                        <EmptyState
-                            compatta
-                            icon="FileX"
-                            title="Nessuna pagina collegata"
-                            description="Aggiungi pagine dal menu opzioni."
-                        />
+                        <TestoVuoto>Nessuna pagina collegata</TestoVuoto>
                     )
                 )}
             </div>
             
             {/* Advanced Settings */}
             {sitemap.impostazioni_avanzate?.show && (
-                <motion.div 
-                    className="p-4 border-t border-slate-200/60 bg-slate-50/50"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                >
+                <div className="mt-3 pl-6">
                     <FormCheck>
                         <FormCheck.Input 
                             id={`mostra_menu_laterale_${sitemap.id}`} 
@@ -288,16 +269,16 @@ const SitemapItem: React.FC<{
                             Mostra nel menu di navigazione
                         </FormCheck.Label>
                     </FormCheck>
-                </motion.div>
+                </div>
             )}
-        </motion.div>
+        </div>
     );
 }, (prevProps, nextProps) => {
     return (
         prevProps.sitemap === nextProps.sitemap &&
         prevProps.index === nextProps.index &&
         prevProps.objectForEditSiteMap === nextProps.objectForEditSiteMap &&
-        prevProps.dataWorkspace === nextProps.dataWorkspace
+        prevProps.pagine === nextProps.pagine
     );
 });
 

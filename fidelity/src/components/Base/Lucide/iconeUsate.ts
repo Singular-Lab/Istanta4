@@ -1,5 +1,5 @@
 // File generato da scripts/generaIconeLucide.mjs: non modificarlo a mano.
-// Icone Lucide nominate come stringa nel codice (367): <Lucide> le risolve senza caricare la
+// Icone Lucide nominate come stringa nel codice (366): <Lucide> le risolve senza caricare la
 // mappa completa di lucide-react. Rigenera con `node scripts/generaIconeLucide.mjs`.
 export {
   Activity,
@@ -225,7 +225,6 @@ export {
   MonitorSmartphone,
   MonitorX,
   Moon,
-  MousePointer,
   MousePointer2,
   MousePointerClick,
   Move,
@@ -306,12 +305,13 @@ export {
   SlidersVertical,
   Smartphone,
   Sparkles,
+  Square,
   SquareArrowRightExit,
   SquareCheck,
   SquareDashed,
   SquareFunction,
   SquareMousePointer,
-  SquareSplitVertical,
+  SquarePlus,
   Stamp,
   Star,
   Stethoscope,
@@ -326,7 +326,6 @@ export {
   Tags,
   Target,
   Terminal,
-  TestTube,
   TextAlignCenter,
   TextAlignEnd,
   TextAlignJustify,

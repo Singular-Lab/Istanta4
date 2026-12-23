@@ -1,0 +1,56 @@
+/* Un blocco del canvas: contorno e barra dei comandi compaiono solo sul blocco più interno
+   sotto il puntatore o con il focus, non anche sulla riga che lo contiene. */
+.blocco {
+  position: relative;
+}
+
+/* Il contorno sta sopra il contenuto: video e immagini posizionati lo coprirebbero */
+.blocco::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 1px solid transparent;
+  pointer-events: none;
+  transition: border-color 120ms ease-out;
+}
+
+.barra {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.blocco:hover:not(:has(.blocco:hover))::after,
+.blocco:focus-within:not(:has(.blocco:focus-within))::after {
+  border-color: rgb(var(--color-primary) / 0.5);
+}
+
+.blocco.selezionato::after {
+  border: 2px solid rgb(var(--color-primary)) !important;
+}
+
+.blocco:hover:not(:has(.blocco:hover)) > .barra,
+.blocco:focus-within:not(:has(.blocco:focus-within)) > .barra,
+.selezionato > .barra {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Sotto il puntatore vince la barra del blocco che si sta guardando */
+.blocco:hover:not(:has(.blocco:hover)) > .barra {
+  z-index: 30;
+}
+
+.inserimento {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  height: 4px;
+  background: rgb(var(--color-primary));
+  pointer-events: none;
+}

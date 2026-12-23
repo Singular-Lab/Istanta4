@@ -1,26 +1,21 @@
 import { ClassicEditor } from "@/components/Base/Ckeditor";
-import Dropzone from "@/components/Base/Dropzone";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import { RigaEspandibile } from "@/components/Base/Espandibile";
 import TomSelect from "@/components/Base/TomSelect";
 import EmptyState from "@/components/EmptyState";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
 import { Editor } from "@monaco-editor/react";
 import dayjs from "dayjs";
-import { AnimatePresence, motion } from "framer-motion";
-import { icons } from "lucide-react";
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InteractionType } from "../../../../lib/enums";
 import { AttributiCaroselloWebpliant, DESIGN_KIT, IPromo, PageLayoutItem, PaginaWebPliant, PolicyDiVisualizzazioneType, Ricette } from "../../../../lib/types";
 import { PromoResponseDTO, TipiDiExportResponseDTO } from "../../../../server/core/dto";
 import CarouselContent from "./Carousel";
 import GrigliaReferenze from "./GrigliaReferenze";
 import PolicyDiVisualizzazione from "./PolicyDiVisualizzazione";
-
-type IconName = keyof typeof icons;
+import { FileUploadArea, FormField, SettingsSection } from "./sezioniImpostazioni";
 
 // --- Custom Hooks ---
 
@@ -63,8 +58,9 @@ const useDebouncedInput = (
 
   const handleBlur = useCallback(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    onValueChange(localValue);
-  }, [localValue, onValueChange]);
+    // Uscire dal campo senza averlo cambiato non è una modifica
+    if (localValue !== initialValue) onValueChange(localValue);
+  }, [localValue, initialValue, onValueChange]);
 
   useEffect(() => {
     return () => {
@@ -77,192 +73,28 @@ const useDebouncedInput = (
 
 // --- Enhanced Helper Components ---
 
-/**
- * Sezione di impostazioni con animazioni e design migliorato
- */
-const SettingsSection: React.FC<{
-  title: string;
-  icon: IconName;
-  children: React.ReactNode;
-  collapsible?: boolean;
-  defaultExpanded?: boolean;
-  promos?: PromoResponseDTO[];
-}> = ({ title, icon, children, collapsible = false, defaultExpanded = true }) => {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const idContenuto = useId();
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.2 }}
-      className="bg-white rounded-card border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200"
-    >
-      {collapsible ? (
-        // Sezione comprimibile: il titolo resta un heading e contiene il pulsante
-        <h4>
-          <RigaEspandibile
-            aperto={isExpanded}
-            onCambia={setIsExpanded}
-            controlla={idContenuto}
-            freccia="fine"
-            className="justify-between p-4 rounded-t-xl"
-          >
-            <span className="flex items-center space-x-3">
-              <span className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
-                <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
-              </span>
-              <span className="font-semibold text-slate-800">{title}</span>
-            </span>
-          </RigaEspandibile>
-        </h4>
-      ) : (
-        <div className="flex items-center justify-between p-4 rounded-t-xl">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
-              <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
-            </div>
-            <h4 className="font-semibold text-slate-800">{title}</h4>
-          </div>
-        </div>
-      )}
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            id={idContenuto}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <div className="p-4 pt-0 space-y-4">{children}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-};
-
-/**
- * Area di upload migliorata con Dropzone
- */
-const FileUploadArea: React.FC<{
-  onFileSelect: (file: File) => void;
-  title: string;
-  allowedTypes?: string;
-  description?: string;
-  maxSize?: string;
-}> = ({ onFileSelect, title, allowedTypes = "image/*", description, maxSize = "10MB" }) => {
-  const dropzoneRef = useRef<any>(null);
-
-  const getMaxFileSizeInMB = (sizeStr: string) => {
-    const num = parseInt(sizeStr);
-    return num;
-  };
-
-  const getAcceptedFiles = (types: string) => {
-    if (types === "image/*") return "image/*";
-    if (types === "video/*") return "video/*";
-    return types;
-  };
-
-  const dropzoneOptions = {
-    url: "#",
-    maxFiles: 1,
-    maxFilesize: getMaxFileSizeInMB(maxSize || "10MB"),
-    acceptedFiles: getAcceptedFiles(allowedTypes || "image/*"),
-    addRemoveLinks: false,
-    dictDefaultMessage: "",
-    autoProcessQueue: false,
-    init(this: any) {
-      this.on("addedfile", (file: File) => {
-        onFileSelect(file);
-        this.removeAllFiles();
-      });
-    },
-  };
-
-  return (
-    <Dropzone
-      options={dropzoneOptions}
-      getRef={(el) => { dropzoneRef.current = el; }}
-      className="rounded-card p-8 text-center transition-colors duration-300 hover:border-primary/60 hover:bg-primary/5 dark:hover:bg-primary/10"
-    >
-      <div className="relative z-10">
-        <div className="w-16 h-16 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-full flex items-center justify-center mx-auto mb-4">
-          <Lucide icon="Upload" className="w-8 h-8 text-primary" />
-        </div>
-        <h4 className="text-lg font-semibold text-slate-700 mb-2">{title}</h4>
-        <p className="text-sm text-slate-500 mb-1">
-          {description || "Trascina qui il file o clicca per selezionare"}
-        </p>
-        <p className="text-xs text-slate-400">Max: {maxSize}</p>
-      </div>
-    </Dropzone>
-  );
-};
-
-/**
- * Preview migliorato con azioni e info
- */
+/** Immagine o video già caricato, con il comando per toglierlo. */
 const MediaPreview: React.FC<{
   src: string;
   alt: string;
   onRemove: () => void;
   type?: 'image' | 'video';
-  fileSize?: string;
-}> = ({ src, alt, onRemove, type = 'image', fileSize }) => (
-  <motion.div
-    initial={{ opacity: 0, scale: 0.9 }}
-    animate={{ opacity: 1, scale: 1 }}
-    className="relative group bg-white border border-slate-200 rounded-card p-3 shadow-sm hover:shadow-md transition-shadow duration-200"
-  >
-    <div className="relative overflow-hidden rounded-card">
-      {type === 'image' ? (
-        <img src={src} alt={alt} className="w-full h-auto rounded-card" />
-      ) : (
-        <video controls className="w-full h-auto rounded-card">
-          <source src={src} type="video/mp4" />
-        </video>
-      )}
-      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 rounded-card flex items-center justify-center">
-        <IconButton
-          icona="Trash2"
-          etichetta="Rimuovi file"
-          variante="danger"
-          misura="lg"
-          onClick={onRemove}
-          className="bg-white"
-        />
-      </div>
-    </div>
-    {fileSize && (
-      <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-        <span>{alt}</span>
-        <span>{fileSize}</span>
-      </div>
+}> = ({ src, alt, onRemove, type = 'image' }) => (
+  <div className="group relative">
+    {type === 'image' ? (
+      <img src={src} alt={alt} className="h-auto w-full rounded-control border border-slate-200" />
+    ) : (
+      <video controls className="h-auto w-full rounded-control border border-slate-200">
+        <source src={src} type="video/mp4" />
+      </video>
     )}
-  </motion.div>
-);
-
-/**
- * Form field con label e helper text migliorato
- */
-const FormField: React.FC<{
-  label: string;
-  children: React.ReactNode;
-  helperText?: string;
-  required?: boolean;
-}> = ({ label, children, helperText, required = false }) => (
-  <div className="space-y-2">
-    <FormLabel className="text-sm font-semibold text-slate-700 flex items-center">
-      {label}
-      {required && <span className="text-red-500 ml-1">*</span>}
-    </FormLabel>
-    {children}
-    {helperText && (
-      <p className="text-xs text-slate-500">{helperText}</p>
-    )}
+    <IconButton
+      icona="Trash2"
+      etichetta={`Rimuovi ${alt}`}
+      variante="su-immagine"
+      onClick={onRemove}
+      className="absolute right-2 top-2"
+    />
   </div>
 );
 
@@ -338,16 +170,12 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
   // Contenuto effettivo = base + tutte le modifiche del keyframe attivo (deep merge)
   const effectiveContent = useMemo(() => {
-    if (!id) return content || {};
+    // Copia: i form qui sotto modificano gli elenchi sul posto, e il contenuto dell'editor non deve cambiare con loro
+    const base = structuredClone(content || {}) as any;
+    if (!id) return base;
 
-    const base = content || {};
-    const hasKeyframe = hasActiveKeyframeFor(id);
-
-    console.log(`ElementSettings effectiveContent per ${id}:`, {
-      hasKeyframe,
-      selectedDate: selectedDate?.format('DD/MM/YYYY'),
-      baseKeys: Object.keys(base),
-    });
+    // Le funzioni del contesto non cambiano con la data: la dipendenza è la data stessa
+    const hasKeyframe = selectedDate !== null && hasActiveKeyframeFor(id);
 
     // Se c'è un keyframe attivo, fai merge con le sue modifiche
     if (hasKeyframe) {
@@ -356,32 +184,21 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
         .filter(m => m.modificationType === 'content' && m.content)
         .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
-      console.log(`Keyframe attivo per ${id}:`, {
-        activeModsCount: activeMods.length,
-        contentModsCount: contentMods.length,
-        overrides: contentMods.map(m => Object.keys(m.content || {}))
-      });
-
       // Deep merge: base + tutte le modifiche del keyframe attivo
       const overrides = contentMods.map(m => m.content || {});
       const result = deepMerge(base, ...overrides);
-
-      console.log(`Risultato merge per ${id}:`, {
-        resultKeys: Object.keys(result),
-        hasOverrides: overrides.length > 0
-      });
 
       return result;
     }
 
     // Altrimenti usa solo il contenuto base
-    console.log(`Nessun keyframe per ${id}, usando base:`, Object.keys(base));
     return base;
   }, [id, content, getComponentModifications, hasActiveKeyframeFor, selectedDate]);
 
   // Scrittura: se in range → keyframe (patch), altrimenti → base (patch)
-  const handleContentChange = useCallback((patch: any) => {
+  const handleContentChange = useCallback((modifiche: any) => {
     if (!id) return;
+    const patch = structuredClone(modifiche);
 
     if (hasActiveKeyframeFor(id)) {
       // Se siamo in keyframe, prendi il payload corrente del keyframe attivo
@@ -402,15 +219,15 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
       // Fuori dai keyframe, aggiorna il base mergiando la patch
       updateElementContent(id, deepMerge(content || {}, patch));
     }
-  }, [id, hasActiveKeyframeFor, recordModification, getComponentModifications, content, updateElementContent, selectedDate]);
+  }, [id, hasActiveKeyframeFor, recordModification, getComponentModifications, content, updateElementContent]);
 
-  const handleFileRead = (file: File, fieldName: string) => {
+  const handleFileRead = useCallback((file: File, fieldName: string) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       handleContentChange({ [fieldName]: e.target?.result });
     };
     reader.readAsDataURL(file);
-  };
+  }, [handleContentChange]);
 
   const handlePolicyDiVisualizzazione = () => {
     if (updateElement && element?.policy) {
@@ -435,29 +252,12 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
     }
   };
 
-  const getElementConfig = (type: string) => {
-    const configs: Record<string, { title: string; icon: IconName; gradient: string }> = {
-      image: { title: "Immagine", icon: "Image" as IconName, gradient: "from-blue-500 to-blue-600" },
-      text: { title: "Testo", icon: "Type" as IconName, gradient: "from-purple-500 to-purple-600" },
-      video: { title: "Video", icon: "Video" as IconName, gradient: "from-red-500 to-red-600" },
-      carousel: { title: "Carosello", icon: "GalleryHorizontal" as IconName, gradient: "from-green-500 to-green-600" },
-      space: { title: "Spazio", icon: "SquareSplitVertical" as IconName, gradient: "from-indigo-500 to-indigo-600" },
-      html: { title: "HTML", icon: "Code" as IconName, gradient: "from-orange-500 to-orange-600" },
-      griglia_referenze: { title: "Griglia Referenze", icon: "LayoutGrid" as IconName, gradient: "from-teal-500 to-teal-600" },
-      banner: { title: "Banner", icon: "PictureInPicture" as IconName, gradient: "from-pink-500 to-pink-600" },
-      ricetta_ai: { title: "Ricetta AI", icon: "BrainCircuit" as IconName, gradient: "from-violet-500 to-violet-600" },
-    };
-    return configs[type as keyof typeof configs] || { title: "Elemento", icon: "Settings" as IconName, gradient: "from-slate-500 to-slate-600" };
-  };
-
-  const elementConfig = getElementConfig(type || "");
-
   const renderSettings = useMemo(() => {
     switch (type) {
       case "image":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Immagine Desktop" icon="Monitor">
+          <div>
+            <SettingsSection title="Immagine Desktop">
               {!effectiveContent?.src ? (
                 <FileUploadArea
                   onFileSelect={(file) => handleFileRead(file, 'src')}
@@ -475,7 +275,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               )}
             </SettingsSection>
 
-            <SettingsSection title="Immagine Mobile" icon="Smartphone">
+            <SettingsSection title="Immagine Mobile">
               {!effectiveContent?.srcMobile ? (
                 <FileUploadArea
                   onFileSelect={(file) => handleFileRead(file, 'srcMobile')}
@@ -493,7 +293,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               )}
             </SettingsSection>
 
-            <SettingsSection title="Link e Navigazione" icon="Link">
+            <SettingsSection title="Link e Navigazione">
               <div className="grid grid-cols-1 gap-4">
                 <FormField label="URL Esterno" helperText="Collegamento a sito web esterno">
                   <DebouncedFormInput
@@ -525,7 +325,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               </div>
             </SettingsSection>
 
-            <SettingsSection title="Accessibilità e SEO" icon="Eye">
+            <SettingsSection title="Accessibilità e SEO">
               <FormField
                 label="Testo Alternativo"
                 helperText="Descrizione dell'immagine per screen reader e SEO"
@@ -544,9 +344,9 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "text":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Editor Testo" icon="FileText">
-              <ClassicEditor
+          <div>
+            <SettingsSection title="Editor Testo">
+              <ClassicEditor className="sempre-chiaro rounded-md bg-white"
                 value={effectiveContent?.text || ""}
                 onChange={(data) => handleContentChange({ text: data })}
               />
@@ -556,8 +356,8 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "video":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Configurazione Video" icon="Settings">
+          <div>
+            <SettingsSection title="Configurazione Video">
               <FormField label="Breakpoint Video" helperText="Larghezza in pixel per il cambio video desktop/mobile">
                 <DebouncedFormInput
                   type="number"
@@ -569,7 +369,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               </FormField>
             </SettingsSection>
 
-            <SettingsSection title="Video Desktop" icon="Monitor">
+            <SettingsSection title="Video Desktop">
               {!effectiveContent?.srcDesktop ? (
                 <FileUploadArea
                   onFileSelect={(file) => handleFileRead(file, 'srcDesktop')}
@@ -612,7 +412,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               )}
             </SettingsSection>
 
-            <SettingsSection title="Video Mobile" icon="Smartphone">
+            <SettingsSection title="Video Mobile">
               {!effectiveContent?.srcMobile ? (
                 <FileUploadArea
                   onFileSelect={(file) => handleFileRead(file, 'srcMobile')}
@@ -659,9 +459,9 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "space":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Impostazioni Margini" icon="Move">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <SettingsSection title="Impostazioni Margini">
+              <div className="grid grid-cols-1 gap-4">
                 <FormField label="Margine Superiore">
                   <div className="flex gap-2">
                     <DebouncedFormInput
@@ -710,7 +510,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               </div>
             </SettingsSection>
 
-            <SettingsSection title="Divisore Visuale" icon="Minus">
+            <SettingsSection title="Divisore Visuale">
               <FormCheck className="flex items-start space-x-3">
                 <FormCheck.Input
                   type="checkbox"
@@ -733,17 +533,9 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "html":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Editor HTML" icon="Code">
-              <div className="bg-ardesia-900 rounded-card overflow-hidden border border-ardesia-300">
-                <div className="flex items-center justify-between p-3 bg-ardesia-800 border-b border-ardesia-700">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                    <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                    <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                  </div>
-                  <span className="text-sm text-slate-400">index.html</span>
-                </div>
+          <div>
+            <SettingsSection title="Editor HTML">
+              <div className="overflow-hidden rounded-control border border-slate-300">
                 <Editor
                   height="400px"
                   language="html"
@@ -751,7 +543,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                   value={effectiveContent?.html || ""}
                   onChange={(value) => handleContentChange({ html: value || '' })}
                   options={{
-                    minimap: { enabled: true },
+                    minimap: { enabled: false },
                     fontSize: 14,
                     lineHeight: 1.5,
                     wordWrap: "on",
@@ -765,15 +557,15 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "carousel":
         return (
-          <div className="space-y-6">
+          <div>
             <CarouselContent pagine={pages} content={effectiveContent as AttributiCaroselloWebpliant} updateContent={handleContentChange} />
           </div>
         );
 
       case "griglia_referenze":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Configurazione Griglia" icon="LayoutGrid">
+          <div>
+            <SettingsSection title="Configurazione Griglia">
               <GrigliaReferenze
                 id={id ?? ""}
                 // Pass wrapper keyframe-aware e contenuto effettivo
@@ -787,8 +579,8 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "banner":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Immagine di Sfondo" icon="Image">
+          <div>
+            <SettingsSection title="Immagine di Sfondo">
               {!effectiveContent?.banner ? (
                 <FileUploadArea
                   onFileSelect={(file) => handleFileRead(file, 'banner')}
@@ -806,7 +598,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               )}
             </SettingsSection>
 
-            <SettingsSection title="Contenuto Banner" icon="Type">
+            <SettingsSection title="Contenuto Banner">
               <div className="space-y-4">
                 <FormField label="Titolo Banner" helperText="Testo principale del banner">
                   <DebouncedFormInput
@@ -832,8 +624,8 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "ricetta_ai":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="Selezione Ricette" icon="Search">
+          <div>
+            <SettingsSection title="Selezione Ricette">
               <div className="space-y-4">
                 <FormField label="Aggiungi Ricetta" helperText="Seleziona dalle ricette disponibili">
                   <div className="flex gap-2">
@@ -882,15 +674,13 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
               </div>
             </SettingsSection>
 
-            <SettingsSection title="Ricette Selezionate" icon="List">
+            <SettingsSection title="Ricette Selezionate">
               {effectiveContent?.ricettaAI?.length > 0 ? (
-                <div className="space-y-3">
+                <div>
                   {effectiveContent.ricettaAI.map((ricetta: Ricette, index: number) => (
-                    <motion.div
+                    <div
                       key={index}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center justify-between p-3 bg-slate-50 rounded-card border border-slate-200"
+                      className="flex items-center justify-between gap-2 border-b border-slate-200 py-2 last:border-b-0"
                     >
                       <span className="font-medium text-slate-700">{ricetta.titolo}</span>
                       <div className="flex items-center space-x-1">
@@ -932,7 +722,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                           }}
                         />
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -944,8 +734,8 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       case "pdf_volantino":
         return (
-          <div className="space-y-6">
-            <SettingsSection title="PDF Volantino" icon="FileText" collapsible defaultExpanded={false}>
+          <div>
+            <SettingsSection title="PDF Volantino" defaultExpanded={false}>
               <div className="space-y-4">
                 <div>
                   <FormLabel htmlFor="kit-design-select">
@@ -1020,20 +810,15 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
       default:
         return (
-          <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-16 h-16 bg-gradient-to-r from-slate-200 to-slate-300 rounded-full flex items-center justify-center mb-4">
-              <Lucide icon="Settings" className="w-8 h-8 text-slate-500" />
-            </div>
-            <h3 className="title-section mb-2">
-              Elemento in sviluppo
-            </h3>
-            <p className="text-sm text-slate-500">
-              Le impostazioni per questo tipo di elemento saranno disponibili presto.
-            </p>
-          </div>
+          <EmptyState
+            compatta
+            icon="Settings"
+            title="Nessuna impostazione"
+            description="Questo blocco non ha ancora impostazioni proprie."
+          />
         );
     }
-  }, [effectiveContent, type, id, dataPerSelezioneRicette, selectedRicettaId, pages, element]);
+  }, [effectiveContent, type, id, dataPerSelezioneRicette, dataPerKitDesign, dataPerTipiExport, selectedRicettaId, pages, element, handleContentChange, handleFileRead]);
 
   if (!element) {
     return (
@@ -1048,26 +833,20 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="h-full flex flex-col"
-    >
-      {/* Contenuto scrollabile */}
-      <div className="flex-1 overflow-y-auto space-y-6 mb-14">
-        {/* Stile Settings - comune a molti elementi */}
+    <div>
+      <div className="pb-5">
         <FormField label="Alias">
           <FormInput
             type="text"
             value={element.alias || ""}
             onChange={(e) => updateElement(id || "", { ...element, alias: e.target.value })}
-            placeholder="Alias"
+            placeholder="Nome del blocco nell'editor"
           />
         </FormField>
+      </div>
 
         {['carousel', 'video', 'ricetta_ai', 'griglia_referenze', 'banner'].includes(type ?? '') && (
-          <SettingsSection title="Stile e Aspetto" icon="Palette" collapsible defaultExpanded={false}>
+          <SettingsSection title="Stile e Aspetto" defaultExpanded={false}>
             {/* Passo contenuto effettivo e wrapper keyframe-aware */}
             <StyleSettings
               element={{ ...element, content: effectiveContent }}
@@ -1080,7 +859,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
         {renderSettings}
 
         {/* Policy di visualizzazione - sempre presente */}
-        <SettingsSection title="Policy di Visualizzazione" icon="Shield">
+        <SettingsSection title="Policy di visualizzazione">
           <PolicyDiVisualizzazione
             tipo_interazione={InteractionType.SECTION}
             locked={element.policy?.locked || false}
@@ -1093,8 +872,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
             }}
           />
         </SettingsSection>
-      </div>
-    </motion.div>
+    </div>
   );
 };
 
@@ -1126,7 +904,7 @@ const StyleSettings: React.FC<StyleSettingsProps> = ({ element, updateElementCon
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <FormField label="Padding" helperText="Spazio interno (es. 16px, 1rem 2rem)">
           <DebouncedFormInput
             type="text"
@@ -1167,13 +945,10 @@ const StyleSettings: React.FC<StyleSettingsProps> = ({ element, updateElementCon
         </FormField>
       </div>
 
-      <div className="mt-6 p-4 bg-gradient-to-r from-slate-50 to-slate-100 rounded-card border border-slate-200">
-        <h5 className="text-sm font-semibold text-slate-700 mb-3 flex items-center">
-          <Lucide icon="Eye" className="w-4 h-4 mr-2" />
-          Anteprima Stile
-        </h5>
+      <div>
+        <p className="mb-2 text-xs text-slate-500">Anteprima</p>
         <div
-          className="w-full h-20 rounded-card border-2 border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-500"
+          className="w-full h-20 rounded-control border border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-500"
           style={{
             padding: getStyleValue('spacing', 'padding') || '8px',
             margin: getStyleValue('spacing', 'margin') || '0',

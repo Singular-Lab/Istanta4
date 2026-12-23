@@ -1037,7 +1037,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
     <AnimatePresence>
       {isVisible && (
         <div
-          className="fixed bottom-0 left-0 right-0 z-50 bg-white border border-slate-300 overflow-hidden transform-gpu"
+          className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 overflow-hidden transform-gpu"
           style={{ height: `${timelineHeight}px` }}
         >
           {/* Resize handle */}
@@ -1054,16 +1054,16 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
           )}
 
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-3 border-b border-slate-300">
-            <div>
-              <h3 className="title-section">Timeline componenti</h3>
+          <div className="flex h-14 items-center justify-between gap-4 border-b border-slate-200 px-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <h2 className="title-card">Timeline</h2>
               {mode === "keyframes" && (
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="truncate text-xs text-slate-500">
                   Clicca su un keyframe per selezionarlo - Doppio click per creare un nuovo keyframe
                 </p>
               )}
               {selectedDate && (
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex flex-none items-center gap-2">
                   <Lucide icon="Calendar" aria-hidden="true" className="w-3 h-3 text-primary" />
                   <span className="text-xs text-primary font-medium">
                     Data selezionata: {formatData(selectedDate.toDate())}
@@ -1092,29 +1092,12 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                   notify("Calendar", `Data impostata a oggi: ${formatData(today.toDate())}`, "text-blue-600");
                 }}
               />
-              <IconButton
-                icona="TestTube"
-                etichetta="Test modifica keyframe"
-                variante="outline"
-                onClick={() => {
-                  // Test: simula una modifica per il primo componente con keyframe
-                  const componentWithKeyframe = availableComponents.find(comp =>
-                    comp.keyframes && comp.keyframes.length > 0
-                  );
-                  if (componentWithKeyframe && selectedDate) {
-                    console.log("Test: Simulando modifica per componente con keyframe:", componentWithKeyframe.id);
-                    notify("Check", `Componente ${componentWithKeyframe.id} ha keyframe attivo`);
-                  } else {
-                    notify("CircleAlert", "Nessun componente con keyframe trovato o data non selezionata");
-                  }
-                }}
-              />
               <IconButton icona="X" etichetta="Chiudi timeline" variante="outline" onClick={onToggle} />
             </div>
           </div>
 
           {/* Body */}
-          <div className="relative flex" style={{ height: `calc(${timelineHeight}px - 77px)` }}>
+          <div className="relative flex" style={{ height: `calc(${timelineHeight}px - 57px)` }}>
             {/* Timeline Area */}
             <div className="flex-1" style={{ width: selectedKeyframe && inspectorOpen ? '60%' : '100%' }}>
               <div ref={scrollContainerRef} className="h-full overflow-x-auto" style={{ scrollbarWidth: "thin" }}>
@@ -1360,7 +1343,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                 height: LANE_HEIGHT,
                                 borderColor: i < promoCount ? "rgba(251,146,60,0.3)" : "rgba(59,130,246,0.3)",
                                 background: i % 2 === 0
-                                  ? (i < promoCount ? "rgba(255,237,213,0.2)" : "rgba(219,234,254,0.2)")
+                                  ? (i < promoCount ? "rgba(251,146,60,0.06)" : "rgba(59,130,246,0.06)")
                                   : "transparent"
                               }}
                             />
@@ -1681,7 +1664,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
 
             {/* Editor Keyframe - Integrato nella Timeline */}
             {selectedKeyframe && inspectorOpen && (
-              <div className="w-96 bg-white border-l border-slate-300 shadow-lg flex flex-col">
+              <div className="w-96 bg-white border-l border-slate-200 flex flex-col">
                 {/* Header Editor */}
                 <div className="flex items-center justify-between p-3 border-b border-slate-200 bg-slate-50">
                   <div>

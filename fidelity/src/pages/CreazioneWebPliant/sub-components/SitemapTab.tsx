@@ -1,128 +1,72 @@
-import React, { memo, useCallback, useMemo, useRef, useState } from "react";
-import { useDrag, useDrop, XYCoord } from "react-dnd";
-import { motion } from "framer-motion";
-import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
-import IconButton from "@/components/Base/IconButton";
+import Button from "@/components/Base/Button";
+import Lucide from "@/components/Base/Lucide";
 import EmptyState from "@/components/EmptyState";
-import clsx from "clsx";
+import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
 import { v4 as uuidv4 } from "uuid";
-import { Menu } from "@/components/Base/Headless";
-import { PaginaWebPliant, SitemapType } from "../../../../lib/types";
+import type { PaginaWebPliant, SitemapType } from "../../../../lib/types";
 import SitemapItem from "./sitemap/sitemap_item";
 
-// Tipi della tua sitemap:
-
-
-const ItemTypes = {
-  SITEMAP: "sitemap",
-  SITEMAP_PAGE: "sitemap_page",
-};
-
-interface EditState {
-  active: boolean;
-  index: number; // quale sitemap sto editando
+interface SitemapListProps {
+  sitemaps: SitemapType[];
+  setSitemaps: Dispatch<SetStateAction<SitemapType[]>>;
+  /** Le pagine del workspace che si possono collegare. */
+  pagine: PaginaWebPliant[];
 }
 
-const MemoizedSitemapItem = memo(SitemapItem);
+/** Le voci di navigazione del sito, ciascuna con le sue pagine o con un link esterno. */
+function SitemapList({ sitemaps, setSitemaps, pagine }: SitemapListProps) {
+  // La sitemap di cui si sta cambiando il nome
+  const [objectForEditSiteMap, setObjectForEditSiteMap] = useState({ active: false, index: -1 });
 
-const SitemapList: React.FC<{
-  className?: string;
-  sitemaps: SitemapType[];
-  setSitemaps: React.Dispatch<React.SetStateAction<SitemapType[]>>;
-  dataWorkspace: any;
-  compactMode?: boolean;
-}> = ({ className, sitemaps, setSitemaps, dataWorkspace, compactMode = false }) => {
-  // Stato di editing di una sitemap
-  // Se active=true e index=X, significa che sto modificando la sitemap in posizione X
-  const [objectForEditSiteMap, setObjectForEditSiteMap] = useState<EditState>({
-    active: false,
-    index: -1,
-  });
+  const moveSitemap = useCallback(
+    (dragIndex: number, hoverIndex: number) => {
+      setSitemaps((prev) => {
+        const updated = [...prev];
+        const [draggedItem] = updated.splice(dragIndex, 1);
+        updated.splice(hoverIndex, 0, draggedItem);
+        return updated;
+      });
+    },
+    [setSitemaps]
+  );
 
-  // Memoizza la funzione di riordino delle intere sitemap
-  const moveSitemap = useCallback((dragIndex: number, hoverIndex: number) => {
-    setSitemaps((prev) => {
-      const updated = [...prev];
-      const [draggedItem] = updated.splice(dragIndex, 1);
-      updated.splice(hoverIndex, 0, draggedItem);
-      return updated;
-    });
-  }, [setSitemaps]);
-
-  // Memoizza la funzione per aggiungere una nuova sitemap
-  const addNewSitemap = useCallback(() => {
-    setSitemaps(prev => [
+  const addNewSitemap = () =>
+    setSitemaps((prev) => [
       ...prev,
       {
         id: uuidv4(),
         titolo: "Nuova sitemap",
         pagine_collegate: [],
-        impostazioni_avanzate: {
-          show: false,
-          mostra_menu_laterale: false
-        },
+        impostazioni_avanzate: { show: false, mostra_menu_laterale: false },
       },
     ]);
-  }, [setSitemaps]);
-
-  // Memoizza la lista delle sitemap per evitare re-render inutili
-  const sitemapItems = useMemo(() => 
-    sitemaps.map((sitemap: SitemapType, i: number) => (
-      <MemoizedSitemapItem
-        key={sitemap.id}
-        index={i}
-        sitemap={sitemap}
-        moveSitemap={moveSitemap}
-        dataWorkspace={dataWorkspace}
-        sitemaps={sitemaps}
-        setSitemaps={setSitemaps}
-        objectForEditSiteMap={objectForEditSiteMap}
-        setObjectForEditSiteMap={setObjectForEditSiteMap}
-      />
-    )), 
-    [sitemaps, moveSitemap, dataWorkspace, objectForEditSiteMap, setSitemaps, setObjectForEditSiteMap]
-  );
 
   return (
-    <div className={clsx(className)}>
-      <div className="flex items-center h-full justify-end gap-3 mb-2">
-            <IconButton
-              icona="Plus"
-              etichetta="Aggiungi sitemap"
-              variante="outline"
-              misura="sm"
-              onClick={addNewSitemap}
+    <>
+      {sitemaps.length > 0 ? (
+        <div className="divide-y divide-slate-200 border-y border-slate-200">
+          {sitemaps.map((sitemap, i) => (
+            <SitemapItem
+              key={sitemap.id}
+              index={i}
+              sitemap={sitemap}
+              moveSitemap={moveSitemap}
+              pagine={pagine}
+              setSitemaps={setSitemaps}
+              objectForEditSiteMap={objectForEditSiteMap}
+              setObjectForEditSiteMap={setObjectForEditSiteMap}
             />
-      </div>
-
-
-      {/* Lista delle sitemaps */}
-      <div className={clsx(compactMode && "space-y-1")}>
-        {sitemaps.length > 0 ? (
-          sitemapItems
-        ) : (
-          !compactMode && (
-            <EmptyState
-              compatta
-              icon="Network"
-              title="Nessuna sitemap creata"
-              description="Inizia aggiungendo la tua prima sitemap."
-              className="border border-dashed border-slate-200"
-            />
-          )
-        )}
-      </div>
-    </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState compatta icon="Network" title="Nessuna sitemap" description="Aggiungi la prima voce di navigazione del sito." />
+      )}
+      <Button type="button" variant="outline-secondary" className="mt-4 w-full" onClick={addNewSitemap}>
+        <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
+        Nuova sitemap
+      </Button>
+    </>
   );
-};
+}
 
 export default SitemapList;
-
-// ------------------------------------------------------------------------------------
-//  SITEMAP ITEM
-// ------------------------------------------------------------------------------------
-
-
-// ------------------------------------------------------------------------------------
-//  PAGE ITEM: singolo collegamento (pagine_collegate)
-// ------------------------------------------------------------------------------------

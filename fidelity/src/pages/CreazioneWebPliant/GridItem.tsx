@@ -1,563 +1,234 @@
-import Badge from "@/components/Base/Badge";
+import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Spinner from "@/components/Base/Spinner";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
 import { useUser } from "@/context/UserContext";
 import clsx from "clsx";
-import parse from "html-react-parser";
-import { lazy, memo, Suspense, useCallback, useMemo, useRef } from "react";
-import { useDrag, useDrop, XYCoord } from "react-dnd";
-import { Config, PageLayoutItem } from "../../../lib/types";
-import ActionButtons from "./ActionButtons";
+import { memo, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useDrag, useDrop } from "react-dnd";
+import { INERTE } from "@/utils/inerte";
+import type { PageLayoutItem } from "../../../lib/types";
+import AnteprimaBlocco from "./AnteprimaBlocco";
+import { definizioneBlocco, eContenitore } from "./blocchi";
+import stili from "./canvas.module.css";
+import { useCanvas } from "./contestoCanvas";
 import Dropzone from "./Dropzone";
-import GrigliaReferenze from "./sub-components/GrigliaReferenze";
-
-// Preview Components from WebPliant - DYNAMICALLY IMPORTED
-const CarouselContainer = lazy(() => import("@/pages/WebPliant/CarouselContainer"));
-const VideoBanner = lazy(() => import("@/pages/WebPliant/VideoBanner"));
-const RicetteContent = lazy(() => import("@/pages/WebPliant/RicetteContent"));
+import { ItemTypes, type BloccoTrascinato } from "./types";
 
 interface GridItemProps {
-  element: PageLayoutItem;
-  idWorkspace: string;
-  idCanale: string;
-  idArea: string;
-  onRemove: (id: string) => void;
-  onPolicy: (id: string) => void;
-  onLock: (id: string) => void;
-  policyAttiva: boolean;
-  user_locked: { locked: boolean; user_id: string };
-  updateElementContent: (id: string, content: any) => void;
-  onDropItem: (item: any, parentId: string, index?: number) => void;
-  moveElement: (dragId: string, hoverId: string, parentId?: string) => void;
-  index: number;
-  parentId: string;
-  selectedElementId: string | null;
-  setSelectedElementId: (id: string) => void;
-  user_list: Array<{ id: string; name: string }>;
-  config: Config | undefined;
-  scrollContainerRef: React.RefObject<HTMLElement | null>;
-  activeTool: string;
+  elemento: PageLayoutItem;
+  indice: number;
+  idContenitore: string;
+  idPrecedente?: string;
+  idSuccessivo?: string;
+  /** I fratelli stanno affiancati: si confronta la posizione orizzontale del puntatore. */
+  inRiga: boolean;
 }
-const ItemTypes = {
-  ELEMENT: "element",
-};
 
+type Lato = "prima" | "dopo";
 
-const GridItem: React.FC<GridItemProps> = ({
-  element,
-  onRemove,
-  idWorkspace,
-  idCanale,
-  idArea,
-  onPolicy,
-  onLock,
-  policyAttiva,
-  user_locked,
-  updateElementContent,
-  onDropItem,
-  moveElement,
-  index,
-  parentId,
-  selectedElementId,
-  setSelectedElementId,
-  user_list,
-  config,
-  scrollContainerRef,
-  activeTool
-}) => {
+/** Un blocco nel canvas: l'anteprima e, al passaggio, al focus o se selezionato, la barra con nome e comandi. */
+function GridItem({ elemento, indice, idContenitore, idPrecedente, idSuccessivo, inRiga }: GridItemProps) {
+  const { id, type, content, alias, children } = elemento;
+  const canvas = useCanvas();
+  const { user } = useUser();
+  const { isComponentVisible, recordModification, hasActiveKeyframeFor, getComponentModifications, selectedDate } = useKeyframeEvents();
+  const riquadro = useRef<HTMLDivElement>(null);
+  const maniglia = useRef<HTMLSpanElement>(null);
+  const [lato, setLato] = useState<Lato>("prima");
 
-  const { id, content, children, type, alias } = element; // Rinominato 'alias' in 'elementAlias' per risolvere l'errore di ridichiarazione
-  const user = useUser();
-  const { isComponentVisible, recordModification, hasActiveKeyframeFor, getComponentModifications } = useKeyframeEvents();
-  const combinedRef = useRef<HTMLDivElement>(null);
+  const { nome, icona } = definizioneBlocco(type);
+  const selezionato = canvas.idBloccoSelezionato === id;
+  const bloccato = elemento.user_locked?.locked ?? false;
+  const bloccatoDaAltri = bloccato && elemento.user_locked.user_id !== user?.id;
+  const autoreBlocco = bloccatoDaAltri ? canvas.nomeUtente(elemento.user_locked.user_id) : undefined;
 
-  // Verifica se il componente è visibile in base alla data selezionata
-  const isVisible = useMemo(() => {
-    return isComponentVisible(id);
-  }, [isComponentVisible, id]);
-
-  // Calcola il contenuto effettivo (base + override dal keyframe)
-  const effectiveContent = useMemo(() => {
-    let result = content || {};
-    const mods = getComponentModifications(id);
-
-    // Applica le modifiche di contenuto in ordine cronologico
-    mods
-      .filter(m => m.modificationType === 'content' && m.content)
+  // Contenuto della data scelta nella timeline: quello di base con sopra le modifiche del keyframe attivo
+  const elementoAllaData = useMemo(() => {
+    // Le funzioni del contesto non cambiano con la data: la dipendenza è la data stessa
+    if (!selectedDate) return elemento;
+    const contenuto = getComponentModifications(id)
+      .filter((m) => m.modificationType === "content" && m.content)
       .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
-      .forEach(m => {
-        result = { ...result, ...m.content };
-      });
+      .reduce((insieme, m) => ({ ...insieme, ...(m.content as object) }), content || {});
+    return { ...elemento, content: contenuto } as PageLayoutItem;
+  }, [id, content, elemento, getComponentModifications, selectedDate]);
 
-    return result;
-  }, [id, content, getComponentModifications]);
+  /** Con un keyframe attivo lo spostamento vale solo per il suo periodo. */
+  const sposta = (idBlocco: string, idVicino: string, daIndice: number, aIndice: number) => {
+    if (hasActiveKeyframeFor(idBlocco)) recordModification(idBlocco, "position", { oldIndex: daIndice, newIndex: aIndice });
+    else canvas.onSposta(idBlocco, idVicino);
+  };
 
-  // Propaga gli overrides anche ai child dinamici creando una versione "patchata" dell'elemento
-  const elementWithOverrides = useMemo(() => ({
-    ...element,
-    content: effectiveContent
-  }), [element, effectiveContent]);
-
-  // Memorizziamo i props per evitare rerendering non necessari e flickering
-  const stableCarouselProps = useMemo(() => {
-    if (!config) return null;
-    return {
-      item: elementWithOverrides,   // <— usa l'elemento patchato
-      config,
-      refsWishlist: [],
-      pagine: [],
-      isEditor: true,
-      idAreaProps: idArea ?? "",
-      idCanaleProps: idCanale ?? ""
-    };
-  }, [elementWithOverrides, config, idArea, idCanale]);
-
-  // Props stabilizzati per BoxRef
-  const stableBoxRefProps = useMemo(() => {
-    if (!config) return null;
-    return { config };
-  }, [config]);
-
-  // Props stabilizzati per RicetteContent
-  const stableRicetteProps = useMemo(() => ({
-    item: elementWithOverrides
-  }), [elementWithOverrides]);
-
-  // Props stabilizzati per VideoBanner
-  const stableVideoProps = useMemo(() => ({
-    src: effectiveContent?.src,     // <— usa effectiveContent
-    item: elementWithOverrides
-  }), [effectiveContent?.src, elementWithOverrides]);
-
-  const [{ handlerId, isOverCurrent }, drop] = useDrop({
+  const [{ trascinatoNuovoSopra }, drop] = useDrop({
     accept: ItemTypes.ELEMENT,
-    hover(item: any, monitor) {
-      if (!combinedRef.current) return;
-      const hoverBoundingRect = combinedRef.current.getBoundingClientRect();
-      const hoverMiddleY =
-        (hoverBoundingRect.bottom - hoverBoundingRect.top) / 2;
-      const clientOffset = monitor.getClientOffset() as XYCoord;
-      const hoverClientY = clientOffset.y - hoverBoundingRect.top;
-      if (item.isNew) {
-        if (monitor.isOver({ shallow: true })) {
-          item.hoverIndex = index;
-          item.hoverParentId = parentId;
-          console.log('[GridItem] hover - new item', { hoverIndex: index, hoverParentId: parentId });
-        }
-      } else {
-        if (item.id === id) return;
-        // Permettiamo spostamento tra contenitori diversi rimuovendo questa restrizione
-        // if (item.parentId !== parentId) return;
-
-        // Solo per elementi nello stesso contenitore, usiamo la logica di ordinamento precisa
-        if (item.parentId === parentId) {
-          if (item.index < index && hoverClientY < hoverMiddleY) return;
-          if (item.index > index && hoverClientY > hoverMiddleY) return;
-        }
-
-        moveElementSmart(item.id, id, parentId, item.index, index);
-        item.index = index;
+    hover(trascinato: BloccoTrascinato, monitor) {
+      const puntatore = monitor.getClientOffset();
+      if (!riquadro.current || !puntatore || !monitor.isOver({ shallow: true })) return;
+      const { left, top, width, height } = riquadro.current.getBoundingClientRect();
+      const oltreMeta = inRiga ? puntatore.x > left + width / 2 : puntatore.y > top + height / 2;
+      if (trascinato.isNew) {
+        setLato(oltreMeta ? "dopo" : "prima");
+        return;
       }
+      if (trascinato.id === id) return;
+      if (trascinato.parentId === idContenitore) {
+        if (trascinato.index < indice && !oltreMeta) return;
+        if (trascinato.index > indice && oltreMeta) return;
+      }
+      sposta(trascinato.id, id, trascinato.index, indice);
+      trascinato.index = indice;
+      trascinato.parentId = idContenitore;
     },
-    drop(item: any, monitor) {
-      console.log('[GridItem] drop attempt', {
-        itemIsNew: item.isNew,
-        didDrop: monitor.didDrop(),
-        isOverCurrent,
-        parentId,
-        hoverIndex: item.hoverIndex
-      });
-
-      // Per elementi nuovi, accettiamo solo se siamo la zona di drop più specifica
-      if (item.isNew && !monitor.didDrop() && isOverCurrent) {
-        console.log('[GridItem] executing drop for new item');
-        onDropItem(item, parentId, item.hoverIndex);
-        return { dropped: true };
-      }
+    drop(trascinato: BloccoTrascinato, monitor) {
+      if (monitor.didDrop()) return;
+      // Un blocco esistente è già stato spostato durante il passaggio
+      if (trascinato.isNew) canvas.onInserisci(trascinato.type, idContenitore, lato === "dopo" ? indice + 1 : indice);
+      return { dropped: true };
     },
     collect: (monitor) => ({
-      handlerId: monitor.getHandlerId(),
-      isOverCurrent: monitor.isOver({ shallow: true }),
+      trascinatoNuovoSopra: monitor.isOver({ shallow: true }) && monitor.getItem<BloccoTrascinato | null>()?.isNew === true,
     }),
-    canDrop: (item: any) => {
-      console.log('[GridItem] canDrop check', {
-        itemIsNew: item.isNew,
-        activeTool,
-        parentId,
-        elementType: type
-      });
-
-      // Per elementi nuovi (dal DraggableItem), sempre permetti drop
-      if (item.isNew) {
-        console.log('[GridItem] allowing drop for new item - always allowed');
-        return true;
-      }
-
-      // Per elementi esistenti, permettiamo movimento anche tra contenitori diversi
-      if (!item.isNew) {
-        if (user_locked.locked && user?.user?.id !== user_locked.user_id) {
-          console.log('[GridItem] blocking drop - user locked');
-          return false;
-        }
-        console.log('[GridItem] allowing move for existing item (cross-container allowed)');
-        return true; // Permettiamo movimento tra tutti i contenitori
-      }
-
-      console.log('[GridItem] blocking drop - conditions not met');
-      return false;
-    },
   });
 
-  const [{ isDragging }, drag] = useDrag({
+  const [{ inTrascinamento }, drag, anteprimaTrascinamento] = useDrag({
     type: ItemTypes.ELEMENT,
-    item: { id, index, parentId, isNew: false },
-    collect: (monitor) => ({
-      isDragging: monitor.isDragging(),
-    }),
-    canDrag: (item: any) => {
-      console.log('[GridItem] canDrag check', { activeTool, elementId: id, elementType: type });
-      // Permettiamo sempre il drag degli elementi esistenti per migliorare l'UX
-      // L'activeTool influenzerà solo l'aspetto visivo (cursore) e altri comportamenti
-      if (activeTool === "select" && !item.isNew) {
-        console.log('[GridItem] blocking drag - select tool active');
-        return false;
-      }
-      if (user_locked.locked && user?.user?.id !== user_locked.user_id) {
-        console.log('[GridItem] blocking drag - user locked');
-        return false;
-      }
-      console.log('[GridItem] allowing drag');
-      return true;
+    item: (): BloccoTrascinato => ({ id, index: indice, parentId: idContenitore, isNew: false }),
+    canDrag: () => !bloccatoDaAltri,
+    // L'elemento trascinato si rimonta quando cambia contenitore: si riconosce dall'id
+    isDragging: (monitor) => {
+      const trascinato = monitor.getItem();
+      return !trascinato.isNew && trascinato.id === id;
     },
+    collect: (monitor) => ({ inTrascinamento: monitor.isDragging() }),
   });
 
-  drag(drop(combinedRef));
+  anteprimaTrascinamento(drop(riquadro));
+  drag(maniglia);
 
-  const renderPreview = (
-    type: string,
-    content: any,
-    config: Config | undefined,
-    activeTool: string,
-    isHybrid: boolean,
-  ) => {
-    // Definisci classi comuni per il bordo degli elementi ibridi e predefiniti
+  if (!isComponentVisible(id)) return null;
 
-    // Componente di fallback comune per gli stati di caricamento con bordo condizionale
-    const suspenseFallback = (
-      <div className={clsx(
-        "text-center p-4",
-
-      )}>
-        <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
-      </div>
-    );
-
-    if (!config) {
-      return (
-        <div className={clsx(
-          "text-center p-4",
-
-        )}>
-          <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
-        </div>
-      );
-    }
-
-    switch (type) {
-      case "carousel":
-        return (
-          <div className={clsx(
-            "pointer-events-none scale-90",
-
-          )}>
-            <Suspense fallback={suspenseFallback}>
-              {stableCarouselProps ? (
-                <CarouselContainer {...stableCarouselProps} />
-              ) : (
-                <div className={clsx(
-                  "text-center p-4",
-                  // Fallback per assenza di props
-                )}>
-                  <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
-                </div>
-              )}
-            </Suspense>
-          </div>
-        );
-      case "video":
-        return (
-          <div className={clsx(
-            "pointer-events-none scale-90",
-
-          )}>
-            <Suspense fallback={suspenseFallback}>
-              <VideoBanner {...stableVideoProps} />
-            </Suspense>
-          </div>
-        );
-      case "text":
-        return (
-          <div
-            className={clsx(
-              "p-4",
-
-            )}
-            dangerouslySetInnerHTML={{ __html: content?.text || "Testo di esempio" }}
-          ></div>
-        );
-      case "image":
-        return (
-          <div className={clsx(
-            "relative flex items-center justify-center", // Aggiunto flex per centrare se l'immagine è più piccola
-            // Aggiunto p-1 per spaziatura interna al bordo
-          )}>
-            {content?.src ? (
-              <img src={content.src} alt="preview" className="max-w-full h-auto" />
-            ) : (
-              <div className="p-4 bg-slate-200 text-center text-slate-500 w-full h-full">
-                Immagine
-              </div>
-            )}
-          </div>
-        );
-      case "griglia_referenze":
-        return (
-          <div className={clsx(
-            "grid grid-cols-4 gap-4 p-4 pointer-events-none scale-90",
-
-          )}>
-            <Suspense fallback={suspenseFallback}>
-              <GrigliaReferenze id={id} updateElementContent={handleUpdateElementContent} locked={user_locked.locked} item={element} />
-            </Suspense>
-          </div>
-        );
-      case "ricetta_ai":
-        return (
-          <div className={clsx(
-            "p-4 pointer-events-none scale-90",
-
-          )}>
-            <Suspense fallback={suspenseFallback}>
-              <RicetteContent {...stableRicetteProps} />
-            </Suspense>
-          </div>
-        );
-      case "ruota_della_fortuna":
-        return (
-          <div className={clsx(
-            "p-4 bg-slate-200 text-center text-slate-500",
-
-          )}>
-            <Lucide icon="CircleDashed" className="mx-auto mb-2" />
-            Ruota della Fortuna
-          </div>
-        );
-      case "space":
-        return (
-          <div className={clsx(
-            "p-4 bg-slate-100 text-center text-slate-400 italic",
-
-          )}>
-            Spazio Vuoto
-          </div>
-        );
-      case "html":
-        return (
-          <div className={clsx(
-            "p-4 rounded-card",
-            // Usa bordo predefinito se non ibrido
-          )}>
-            <div className="text-slate-500 font-mono text-xs">
-              {parse(content?.html || "<div>Codice HTML personalizzato</div>")}
-            </div>
-          </div>
-        );
-      case "banner":
-        return (
-          <div className={clsx(
-            "p-4 bg-blue-100 text-center text-blue-800",
-
-          )}>
-            <Lucide icon="PictureInPicture" className="mx-auto mb-2" />
-            Banner
-          </div>
-        );
-      case "row":
-      case "col":
-        const dropzoneType = type === "row" ? "row" : "column";
-        return (
-          <div className={clsx(
-            "relative", // Assicura posizionamento relativo per potenziali figli assoluti o overlay
-            isHybrid && "border-2 border-dashed border-pink-500 rounded-card p-1" // Aggiungi padding per rendere il bordo visibile attorno al Dropzone
-          )}>
-            <Dropzone
-              type={dropzoneType}
-              parentId={id}
-              elements={children || []}
-              onRemove={onRemove}
-              onPolicy={onPolicy}
-              onLock={onLock}
-              updateElementContent={handleUpdateElementContent}
-              onDropItem={onDropItem}
-              moveElement={moveElementSmart}
-              selectedElementId={selectedElementId}
-              setSelectedElementId={setSelectedElementId}
-              user_list={user_list}
-              scrollContainerRef={scrollContainerRef}
-              updatePageSettings={() => { }}
-              idWorkspace=""
-              idArea=""
-              idCanale=""
-              activeTool={activeTool}
-            />
-          </div>
-        );
-      case "pdf_volantino":
-        return (
-          <div className={clsx(
-            "p-4 bg-slate-100 text-center text-slate-500",
-
-          )}>
-            <Lucide icon="FileText" className="mx-auto mb-2" />
-            PDF Volantino
-          </div>
-        );
-      default:
-        return (
-          <div className={clsx(
-            "p-4 text-center",
-
-          )}>
-            <p className="font-semibold capitalize">{type}</p>
-          </div>
-        );
-    }
+  const eliminaDaTastiera = (evento: KeyboardEvent) => {
+    if (evento.key !== "Delete") return;
+    evento.stopPropagation();
+    evento.preventDefault();
+    canvas.onElimina(id);
   };
-
-  const isSelected = selectedElementId === id;
-  const isHybrid = element.is_hybrid || false;
-
-  const onClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSelectedElementId(id);
-  };
-
-  // Wrapper per updateElementContent che gestisce override vs contenuto base
-  const handleUpdateElementContent = useCallback((newContent: any) => {
-    if (hasActiveKeyframeFor(id)) {
-      // Durante il range del keyframe: modifica SOLO nel keyframe (override)
-      console.log(`Override keyframe per componente ${id}:`, newContent);
-      recordModification(id, 'content', newContent);
-    } else {
-      // Fuori dal range: modifica contenuto base
-      console.log(`Modifica contenuto base per componente ${id}:`, newContent);
-      updateElementContent(id, newContent);
-    }
-  }, [id, hasActiveKeyframeFor, recordModification, updateElementContent]);
-
-  // Scrittura keyframe-aware per ordinamento (drag & drop)
-  const moveElementSmart = useCallback((
-    dragId: string,
-    hoverId: string,
-    parentId?: string,
-    oldIndex?: number,
-    newIndex?: number
-  ) => {
-    if (hasActiveKeyframeFor(dragId)) {
-      // IN RANGE → registra override di posizione
-      if (typeof oldIndex === 'number' && typeof newIndex === 'number') {
-        recordModification(dragId, 'position', { oldIndex, newIndex });
-      }
-    } else {
-      // FUORI RANGE → applica al base
-      moveElement(dragId, hoverId, parentId);
-    }
-  }, [hasActiveKeyframeFor, moveElement, recordModification]);
-
-  if (!element) return null;
-
-  // Se il componente non è visibile, non renderizzarlo
-  if (!isVisible) return null;
 
   return (
     <div
-      ref={combinedRef}
-      data-handler-id={handlerId}
+      ref={riquadro}
+      data-blocco={id}
+      onClick={(evento) => {
+        evento.stopPropagation();
+        canvas.onSeleziona(id);
+      }}
       className={clsx(
-        "relative mb-4 cursor-pointer rounded-sm bg-white transition-[box-shadow,opacity] duration-200 overflow-hidden",
-        "transform-gpu",
-        {
-          "opacity-50": isDragging,
-        },
-        isSelected
-          ? isHybrid
-            ? "ring-2 ring-pink-500 shadow-lg shadow-pink-500/25 dark:ring-pink-400 dark:shadow-pink-500/20"
-            : "ring-2 ring-primary shadow-lg shadow-primary/25 dark:ring-primary dark:shadow-primary/20"
-          : isHybrid
-              ? "ring-1 ring-pink-200 hover:ring-2 hover:ring-pink-400 dark:ring-pink-800"
-              : "ring-1 ring-slate-200 hover:ring-2 hover:ring-primary/50"
+        stili.blocco,
+        selezionato && stili.selezionato,
+        "cursor-pointer",
+        inRiga && "min-w-0 flex-1",
+        inTrascinamento && "opacity-40"
       )}
-      onClick={onClick}
     >
-      {/* Header con badge e ActionButtons */}
-      <div className="relative bg-slate-50 border-b border-slate-200 p-2 min-h-[48px] flex items-center">
-        <div className="flex justify-between items-center gap-2 w-full">
-          {/* Badge a sinistra */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Badge ibrido */}
-            {isHybrid && (
-              <div
-                className="px-2 py-1 rounded-full text-xs font-medium shadow-sm flex items-center gap-1 bg-pink-500 text-white"
-                title="Componente Ibrido"
-              >
-                <Lucide icon="Zap" className="w-3 h-3" />
-                <span className="text-xs">Ibrido</span>
-              </div>
-            )}
+      {trascinatoNuovoSopra && !inRiga && (
+        <div aria-hidden="true" className={stili.inserimento} style={lato === "prima" ? { top: -2 } : { bottom: -2 }} />
+      )}
 
-            {/* Badge alias */}
-            {alias && (
-              <Badge variant="info" size="sm">
-                <Lucide icon="Tag" aria-hidden="true" className="w-3 h-3" />
-                <span className="sr-only">Alias personalizzato:</span>
-                {alias}
-              </Badge>
-            )}
+      <div
+        role="toolbar"
+        aria-label={`Comandi del blocco ${alias || nome}`}
+        className={clsx(stili.barra, "flex h-8 items-center gap-0.5 whitespace-nowrap rounded-t-md bg-primary px-1 text-white")}
+      >
+        <span
+          ref={maniglia}
+          aria-hidden="true"
+          title={bloccatoDaAltri ? undefined : "Trascina per spostare"}
+          className={clsx("flex h-7 w-5 items-center justify-center", bloccatoDaAltri ? "opacity-40" : "cursor-grab")}
+        >
+          <Lucide icon="GripVertical" className="h-4 w-4" />
+        </span>
+        <Button
+          type="button"
+          aria-pressed={selezionato}
+          onKeyDown={eliminaDaTastiera}
+          className="h-7 gap-1.5 border-transparent px-1.5 py-0 text-xs text-white hover:bg-bianco/10 focus-visible:ring-white/80 focus-visible:ring-offset-0"
+        >
+          <Lucide icon={icona} aria-hidden="true" className="h-3.5 w-3.5" />
+          {alias || nome}
+          {elemento.is_hybrid && <span className="rounded bg-white/20 px-1">Ibrido</span>}
+          {hasActiveKeyframeFor(id) && <span className="rounded bg-white/20 px-1">Keyframe attivo</span>}
+        </Button>
+        <IconButton
+          icona="ArrowUp"
+          etichetta="Sposta prima"
+          variante="su-scuro"
+          misura="sm"
+          disabled={!idPrecedente || bloccatoDaAltri}
+          onClick={(evento) => {
+            evento.stopPropagation();
+            if (idPrecedente) sposta(id, idPrecedente, indice, indice - 1);
+          }}
+        />
+        <IconButton
+          icona="ArrowDown"
+          etichetta="Sposta dopo"
+          variante="su-scuro"
+          misura="sm"
+          disabled={!idSuccessivo || bloccatoDaAltri}
+          onClick={(evento) => {
+            evento.stopPropagation();
+            if (idSuccessivo) sposta(id, idSuccessivo, indice, indice + 1);
+          }}
+        />
+        <IconButton
+          icona={elemento.policy?.locked ? "Shield" : "ShieldOff"}
+          etichetta={elemento.policy?.locked ? "Disattiva la policy di visualizzazione" : "Attiva la policy di visualizzazione"}
+          variante="su-scuro"
+          misura="sm"
+          onClick={(evento) => {
+            evento.stopPropagation();
+            canvas.onPolicy(id);
+          }}
+        />
+        <IconButton
+          icona={bloccato ? "LockKeyhole" : "LockKeyholeOpen"}
+          etichetta={bloccato ? (autoreBlocco ? `Sblocca, bloccato da ${autoreBlocco}` : "Sblocca elemento") : "Blocca elemento"}
+          variante="su-scuro"
+          misura="sm"
+          onClick={(evento) => {
+            evento.stopPropagation();
+            canvas.onBlocca(id);
+          }}
+        />
+        <IconButton
+          icona="Trash2"
+          etichetta="Elimina elemento"
+          variante="su-scuro"
+          misura="sm"
+          onClick={(evento) => {
+            evento.stopPropagation();
+            canvas.onElimina(id);
+          }}
+        />
+      </div>
 
-            {/* Badge override */}
-            {hasActiveKeyframeFor(id) && (
-              <Badge variant="info" size="sm">
-                <Lucide icon="Clock" aria-hidden="true" className="w-3 h-3" />
-                Override
-                {(() => {
-                  const mods = getComponentModifications(id);
-                  return mods.length > 0 ? (
-                    <span className="tabular-nums">, {mods.length}</span>
-                  ) : null;
-                })()}
-              </Badge>
-            )}
-          </div>
-
-          {/* ActionButtons a destra */}
-          <div className="flex-shrink-0">
-            <ActionButtons
-              onRemove={() => onRemove(id)}
-              onPolicy={() => onPolicy(id)}
-              onLock={() => onLock(id)}
-              policyAttiva={policyAttiva}
-              locked={user_locked.locked}
-            />
-          </div>
+      {eContenitore(type) ? (
+        <Dropzone tipo={type as "row" | "col"} idContenitore={id} elementi={children ?? []} />
+      ) : (
+        <div {...INERTE} className="overflow-hidden">
+          {canvas.config ? (
+            <AnteprimaBlocco elemento={elementoAllaData} config={canvas.config} idArea={canvas.idArea} idCanale={canvas.idCanale} />
+          ) : (
+            <div className="p-6 text-center">
+              <Spinner mostraEtichetta etichetta="Caricamento..." />
+            </div>
+          )}
         </div>
-      </div>
-
-      {/* Contenuto principale */}
-      <div className="relative">
-        {renderPreview(type, effectiveContent, config, activeTool, element.is_hybrid || false)}
-      </div>
+      )}
     </div>
   );
-};
+}
+
 export default memo(GridItem);

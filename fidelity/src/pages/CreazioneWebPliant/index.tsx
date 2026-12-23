@@ -1,1393 +1,472 @@
-// ============================================================================
-// Esempio completo di "Main.tsx" che usa "PolicyDiVisualizzazione"
-// ============================================================================
-
 import "@/assets/css/app.css";
-import imageLogo from "@/assets/images/logo.svg";
-import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
-import {
-  FormField,
-  FormInput,
-  FormSelect
-} from "@/components/Base/Form";
-import { Dialog } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
-import Lucide from "@/components/Base/Lucide";
-import { NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
+import PageError from "@/components/Base/PageError";
 import { copiaNegliAppunti } from "@/components/Base/PulsanteCopia";
-import { PermissionGate } from "@/components/PermissionGate";
-import withSessionCheck from "@/components/SessionChecker";
+import Segmenti from "@/components/Base/Segmenti";
 import { soloDaComputer } from "@/components/Base/SoloDaComputer";
+import Spinner from "@/components/Base/Spinner";
+import Lucide from "@/components/Base/Lucide";
+import EmptyState from "@/components/EmptyState";
+import withSessionCheck from "@/components/SessionChecker";
 import { PERMISSIONS } from "@/constants/permissions";
+import { GestioneReferenzeProvider } from "@/context/GestioneReferenzeContext";
+import { KeyframeEventProvider } from "@/context/KeyframeEventContext";
 import { useNotification } from "@/context/NotificationContext";
-import { useHistory } from "@/hooks/useHistory";
+import { usePermissionContext } from "@/context/PermissionContext";
+import { useUser } from "@/context/UserContext";
+import { useKeyframeManager } from "@/hooks/useKeyframeManager";
+import { useFetchAree, useFetchCanali, useFetchKitDesign, useFetchRicetteWorkspaceSettings, useFetchTipiExport } from "@/query/query";
 import { useMutation } from "@tanstack/react-query";
 import clsx from "clsx";
-import * as lucideIcons from "lucide-react";
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { useHotkeys } from "react-hotkeys-hook";
-import { useLoaderData, useNavigate, useParams } from "react-router-dom";
+import { useLoaderData, useRevalidator } from "react-router-dom";
 import { v4 as uuidv4 } from "uuid";
+import type { TIPO_PAGINA } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
-import { FloatingPanelContainer } from "./FloatingPanelContainer";
+import type {
+  Config,
+  ContenutoAggiuntivoReferenza,
+  PageLayoutItem,
+  PaginaWebPliant,
+  SitemapType,
+  UtenteAttributes,
+} from "../../../lib/types";
+import type { PromoResponseDTO } from "../../../server/core/dto";
+import BarraEditor from "./BarraEditor";
+import { copiaBlocco, definizioneBlocco, nuovoBlocco, tipoBloccoValido } from "./blocchi";
+import Canvas from "./Canvas";
+import { CanvasProvider, type ContestoCanvas } from "./contestoCanvas";
 import { useEditorReducer } from "./hooks/useEditorReducer";
-
-// Import del componente e dei relativi enum/tipi
-import Spinner from "@/components/Base/Spinner";
-import TestoTroncato from "@/components/Base/TestoTroncato";
-import EmptyState from "@/components/EmptyState";
-import { GestioneReferenzeProvider } from "@/context/GestioneReferenzeContext";
-import { useUser } from "@/context/UserContext";
-import { TIPO_PAGINA } from "../../../lib/enums";
-import { Config, PageLayoutItem, SitemapType, UtenteAttributes } from "../../../lib/types";
-import DraggableItem from "./DraggableItem";
-import Dropzone from "./Dropzone";
+import { useMisuraPannello } from "./hooks/useMisuraPannello";
+import ContenutiAggiuntivi from "./pannelli/ContenutiAggiuntivi";
+import ImpostazioniPagina from "./pannelli/ImpostazioniPagina";
+import PannelloBlocchi from "./pannelli/PannelloBlocchi";
+import PannelloLaterale, { type NomePannello } from "./pannelli/PannelloLaterale";
+import PannelloPagine from "./pannelli/PannelloPagine";
+import { haModificheNonSalvate, trovaBlocco, type Contenuto } from "./reducers/editorReducer";
 import SitemapList from "./sub-components/SitemapTab";
-// Rimosso ReadOnlyWebpliantProvider - ora si usa WebpliantParamsProvider dal main.tsx
-import { KeyframeEventProvider } from "@/context/KeyframeEventContext";
-import { useKeyframeManager } from "@/hooks/useKeyframeManager";
-import { useFetchKitDesign, useFetchRicetteWorkspaceSettings, useFetchTipiExport } from "@/query/query";
-import dayjs from "dayjs";
-import { AnimatePresence, motion } from "framer-motion";
-import { PromoResponseDTO } from "../../../server/core/dto";
-const ElementSettings = React.lazy(() => import("./sub-components/Setting")); // <--- le impostazioni di un singolo elemento
-const PromotionTimeline = React.lazy(() => import("./sub-components/PromotionTimeline"));
-// ----------------------------------------------
-// ICONS
-// ----------------------------------------------
-export const { icons } = lucideIcons;
 
-// ----------------------------------------------
-// ENUMS & COSTANTI
-// ----------------------------------------------
+const ElementSettings = lazy(() => import("./sub-components/Setting"));
+const PromotionTimeline = lazy(() => import("./sub-components/PromotionTimeline"));
 
-// Animazioni coerenti per tutto il sistema
-const ANIMATION_CONFIG = {
-  // Transizioni principali
-  main: {
-    initial: { opacity: 0, y: 20 },
-    animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: 20 },
-    transition: { duration: 0.4, ease: "easeInOut" }
-  },
-
-  // Timeline
-  timeline: {
-    initial: { height: 0, y: 50, opacity: 0, scaleY: 0 },
-    animate: (height: number) => ({ height: `${height}px`, y: 0, opacity: 1, scaleY: 1 }),
-    exit: { height: 0, y: 50, opacity: 0, scaleY: 0 },
-    transition: { type: "spring", damping: 25, stiffness: 120 }
-  },
-
-  // Panels
-  panel: {
-    initial: { opacity: 0, scale: 0.95, y: 10 },
-    animate: { opacity: 1, scale: 1, y: 0 },
-    exit: { opacity: 0, scale: 0.95, y: 10 },
-    transition: { duration: 0.2, ease: "easeOut" }
-  }
-};
-
-// Hook personalizzato per gestire le animazioni
-const useAnimationController = () => {
-  const [isAnimating, setIsAnimating] = useState(false);
-
-  const triggerAnimation = useCallback((callback: () => void, delay = 0) => {
-    setIsAnimating(true);
-    setTimeout(() => {
-      callback();
-      setIsAnimating(false);
-    }, delay);
-  }, []);
-
-  return { isAnimating, triggerAnimation };
-};
-
-// ----------------------------------------------
-// INTERFACCE
-// ----------------------------------------------
-
-interface EditorState {
-  pages: PageLayoutItem[][];
-  sitemaps: SitemapType[];
+interface Workspace {
+  nomeWorkspace: string;
+  idWorkspace: string;
+  idGDO: string;
+  idCanale: string;
+  idArea: string;
+  webpliant: PaginaWebPliant[] | null;
+  sitemap: SitemapType[] | null;
 }
 
-// ----------------------------------------------
-// HELPER: Ricerca e mutazione annidata
-// ----------------------------------------------
-const findElementById = (elements: PageLayoutItem[], id: string): PageLayoutItem | null => {
-  for (const el of elements) {
-    if (el.id === id) {
-      return el;
-    } else if (el.children) {
-      const found = findElementById(el.children, id);
-      if (found) {
-        return found;
-      }
-    }
+/** Ciò che arriva dal loader: ogni parte è null se la sua richiesta non è riuscita. */
+interface DatiEditor {
+  dataWorkspace: Workspace | null;
+  config: Config | null;
+  contenutiAggiuntivi: ContenutoAggiuntivoReferenza[] | null;
+  listaUtentiOperatori: UtenteAttributes[] | null;
+  promos: PromoResponseDTO[] | null;
+}
+
+const contenutoIniziale = (workspace: Workspace): Contenuto => ({
+  pagine: (workspace.webpliant ?? []).map((pagina) => ({ ...pagina, struttura: pagina.struttura || [] })),
+  sitemaps: (workspace.sitemap ?? []).map((sitemap) => ({
+    ...sitemap,
+    impostazioni_avanzate: sitemap.impostazioni_avanzate || {},
+  })),
+});
+
+const SCALA_MINIMA = 0.25;
+const SCALA_MASSIMA = 2;
+
+/** Editor di un workspace WebPliant: pagine, blocchi, sitemap e timeline. */
+function CreazioneWebPliant() {
+  const { dataWorkspace, config, ...dati } = useLoaderData() as DatiEditor;
+  const revalidator = useRevalidator();
+
+  if (!dataWorkspace || !config) {
+    return (
+      <div className="min-h-screen bg-slate-100 p-6">
+        <PageError
+          titolo="Impossibile aprire il workspace"
+          motivo="I dati del workspace non sono arrivati. Riprova, oppure controlla che il workspace esista ancora."
+          onRiprova={() => revalidator.revalidate()}
+        />
+      </div>
+    );
   }
-  return null;
-};
+  // Rileggere i dati (per esempio dopo aver salvato un contenuto aggiuntivo) non tocca le modifiche in corso:
+  // l'editor riparte solo quando cambia workspace
+  return <Editor key={dataWorkspace.idWorkspace} workspace={dataWorkspace} config={config} {...dati} />;
+}
 
-const addNestedElement = (
-  elements: PageLayoutItem[],
-  parentId: string,
-  newElement: PageLayoutItem,
-  index?: number
-): PageLayoutItem[] => {
-  let hasChanged = false;
-  const newElements = elements.map((el) => {
-    if (el.id === parentId && (el.type === "row" || el.type === "col")) {
-      hasChanged = true;
-      const newChildren = el.children ? [...el.children] : [];
-      if (typeof index === "number") {
-        newChildren.splice(index, 0, newElement);
-      } else {
-        newChildren.push(newElement);
-      }
-      return { ...el, children: newChildren };
-    }
-    if (el.children) {
-      const newChildren = addNestedElement(el.children, parentId, newElement, index);
-      if (newChildren !== el.children) {
-        hasChanged = true;
-        return { ...el, children: newChildren };
-      }
-    }
-    return el;
-  });
+interface EditorProps extends Omit<DatiEditor, "dataWorkspace" | "config"> {
+  workspace: Workspace;
+  config: Config;
+}
 
-  return hasChanged ? newElements : elements;
-};
-
-const removeElementById = (elements: PageLayoutItem[], id: string): PageLayoutItem[] => {
-  const resultingElements: PageLayoutItem[] = [];
-  let hasChanged = false;
-
-  for (const el of elements) {
-    if (el.id === id) {
-      hasChanged = true;
-      continue;
-    }
-
-    if (el.children) {
-      const newChildren = removeElementById(el.children, id);
-      if (newChildren !== el.children) {
-        hasChanged = true;
-        resultingElements.push({ ...el, children: newChildren });
-      } else {
-        resultingElements.push(el);
-      }
-    } else {
-      resultingElements.push(el);
-    }
-  }
-
-  return hasChanged ? resultingElements : elements;
-};
-
-const updateElementContentInChildren = (
-  elements: PageLayoutItem[],
-  id: string,
-  newContent: any
-): PageLayoutItem[] => {
-  let hasChanged = false;
-  const newElements = elements.map((el) => {
-    if (el.id === id) {
-      hasChanged = true;
-      return { ...el, content: newContent };
-    }
-    if (el.children) {
-      const newChildren = updateElementContentInChildren(el.children, id, newContent);
-      if (newChildren !== el.children) {
-        hasChanged = true;
-        return { ...el, children: newChildren };
-      }
-    }
-    return el;
-  });
-  return hasChanged ? newElements : elements;
-};
-
-const updateElementInChildren = (
-  elements: PageLayoutItem[],
-  id: string,
-  newElement: PageLayoutItem
-): PageLayoutItem[] => {
-  let hasChanged = false;
-  const newElements = elements.map((el) => {
-    if (el.id === id) {
-      hasChanged = true;
-      return newElement;
-    }
-    if (el.children) {
-      const newChildren = updateElementInChildren(el.children, id, newElement);
-      if (newChildren !== el.children) {
-        hasChanged = true;
-        return { ...el, children: newChildren };
-      }
-    }
-    return el;
-  });
-  return hasChanged ? newElements : elements;
-};
-
-const findAndMoveElement = (
-  elements: PageLayoutItem[],
-  dragId: string,
-  hoverId: string,
-): PageLayoutItem[] | null => {
-  let dragItem: PageLayoutItem | null = null;
-
-  // Funzione per trovare e rimuovere l'elemento trascinato
-  const findAndRemove = (els: PageLayoutItem[], id: string): PageLayoutItem[] | null => {
-    for (let i = 0; i < els.length; i++) {
-      if (els[i].id === id) {
-        dragItem = els[i];
-        const newEls = [...els];
-        newEls.splice(i, 1);
-        return newEls;
-      }
-      if (els[i].children) {
-        const newChildren = findAndRemove(els[i].children!, id);
-        if (newChildren) {
-          const newEls = [...els];
-          newEls[i] = { ...newEls[i], children: newChildren };
-          return newEls;
-        }
-      }
-    }
-    return null;
-  };
-
-  const initialPass = findAndRemove(elements, dragId);
-
-  if (!dragItem || !initialPass) {
-    return null; // Elemento non trovato o nessun cambiamento
-  }
-
-  // Funzione per trovare l'hover item e inserire il drag item
-  const findAndInsert = (els: PageLayoutItem[], hId: string): PageLayoutItem[] | null => {
-    for (let i = 0; i < els.length; i++) {
-      if (els[i].id === hId) {
-        const newEls = [...els];
-        newEls.splice(i, 0, dragItem!);
-        return newEls;
-      }
-      if (els[i].children) {
-        const newChildren = findAndInsert(els[i].children!, hId);
-        if (newChildren) {
-          const newEls = [...els];
-          newEls[i] = { ...newEls[i], children: newChildren };
-          return newEls;
-        }
-      }
-    }
-    return null;
-  };
-
-  return findAndInsert(initialPass, hoverId);
-};
-
-// ----------------------------------------------
-// DROPZONE
-// ----------------------------------------------
-
-
-// ----------------------------------------------
-// COMPONENTE PRINCIPALE
-// ----------------------------------------------
-const CreazioneWebPliant: React.FC = () => {
-  // Utilizzo del nuovo reducer per gestire tutto lo stato
-  const { state: editorState, actions: editorActions, helpers, callbacks } = useEditorReducer();
-  // I keyframes ora sono gestiti direttamente nei componenti
-
-  const addComponent = useCallback((component: PageLayoutItem, insertIndex: number) => {
-    const targetPageIndex = editorState.selectedPageIndex;
-
-    // Verifica che l'indice della pagina sia valido
-    if (targetPageIndex < 0 || targetPageIndex >= editorState.pages.length) {
-      console.warn("Indice di pagina selezionato non valido per l'aggiunta del componente. Componente non aggiunto.");
-      return;
-    }
-
-    editorActions.addComponent(component, insertIndex, targetPageIndex);
-    console.log("SCATTATO");
-  }, [editorState.selectedPageIndex, editorState.pages.length, editorActions]);
-  // Controller per le animazioni (ora gestito dal reducer)
-  const triggerAnimation = useCallback((callback: () => void, delay = 0) => {
-    editorActions.setAnimating(true);
-    setTimeout(() => {
-      callback();
-      editorActions.setAnimating(false);
-    }, delay);
-  }, []);
+function Editor({ workspace, config, contenutiAggiuntivi, listaUtentiOperatori, promos }: EditorProps) {
+  const [iniziale] = useState(() => contenutoIniziale(workspace));
+  const { stato, esegui } = useEditorReducer(iniziale);
+  const { pagine, sitemaps, indicePagina, idBlocco, versione } = stato;
+  const pagina = pagine[indicePagina] as PaginaWebPliant | undefined;
+  const elementi = useMemo(() => pagina?.struttura ?? [], [pagina?.struttura]);
+  const blocco = useMemo(() => (idBlocco ? trovaBlocco(elementi, idBlocco) : null), [elementi, idBlocco]);
+  const modificato = haModificheNonSalvate(stato);
 
   const { user } = useUser();
-  const [objectForEditSiteMap, setObjectForEditSiteMap] = useState<{
-    id: string;
-    index: number;
-    titolo: string;
-    active: boolean;
-    pagine_collegate: Array<{
-      id: string;
-      titolo: string;
-    }>;
-  }>();
-
   const { notifica } = useNotification();
-  const navigate = useNavigate();
-  const params = useParams();
+  const { hasPermission } = usePermissionContext();
+  const [pannello, setPannello] = useState<NomePannello | null>("pagine");
+  const [scheda, setScheda] = useState<"blocco" | "pagina">("blocco");
+  const [scala, setScala] = useState(1);
+  const [timelineAperta, setTimelineAperta] = useState(false);
+  const larghezza = useMisuraPannello({ chiave: "rightSidebarWidth", predefinita: 320, minima: 260, massima: 600, asse: "x" });
+  const altezza = useMisuraPannello({ chiave: "timelineHeight", predefinita: 460, minima: 300, massima: 800, asse: "y" });
 
-  // Dati caricati via loader
-  const { dataWorkspace, linkWorkspaces, config, listaUtentiOperatori, promos } = useLoaderData() as {
-    dataWorkspace: {
-      nomeWorkspace: string;
-      idWorkspace: string;
-      idGDO: string;
-      idCanale: string;
-      idArea: string;
-      webpliant: Array<{
-        id: string;
-        nome: string;
-        struttura: PageLayoutItem[];
-        tipo: TIPO_PAGINA;
-      }>;
-      sitemap: Array<{
-        id: string;
-        titolo: string;
-        pagine_collegate: Array<{
-          id: string;
-          titolo: string;
-        }>;
-        impostazioni_avanzate?: any;
-      }>;
-    };
-    linkWorkspaces: {
-      id: string;
-      nome: string;
-    }[];
-    config: Config;
-    listaUtentiOperatori: UtenteAttributes[];
-    promos: PromoResponseDTO[];
-  };
+  const { data: aree } = useFetchAree();
+  const { data: canali } = useFetchCanali();
+  const ambito = [
+    canali?.find((canale) => canale.id === workspace.idCanale)?.nome,
+    aree?.find((area) => area.id === workspace.idArea)?.nome,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
-  // Hook per gestire history (mantenuto per compatibilità con undo/redo)
-  const {
-    state: historyState,
-    set: setHistoryState,
-    undo,
-    redo,
-    reset: resetHistory,
-    canUndo,
-    canRedo,
-  } = useHistory<{ pages: PageLayoutItem[][]; sitemaps: SitemapType[] }>({ pages: [], sitemaps: [] });
+  const aggiornaBlocco = useCallback(
+    (id: string, nuovo: PageLayoutItem) => esegui({ type: "AGGIORNA_BLOCCO", id, blocco: nuovo }),
+    [esegui]
+  );
+  const aggiornaContenuto = useCallback(
+    (id: string, contenuto: PageLayoutItem["content"]) => esegui({ type: "AGGIORNA_CONTENUTO", id, contenuto }),
+    [esegui]
+  );
+  const { keyframes, recordModification } = useKeyframeManager(elementi, aggiornaBlocco);
 
-  const { pages, sitemaps } = editorState;
-
-
-  useEffect(() => {
-    console.log
-  }, [config]);
-
-  useEffect(() => {
-    if (dataWorkspace) {
-      const initialSitemaps = dataWorkspace.sitemap?.map((s) => ({
-        ...s,
-        impostazioni_avanzate: s.impostazioni_avanzate || {},
-      })) || [];
-
-      const initialPages = dataWorkspace.webpliant?.length > 0
-        ? dataWorkspace.webpliant.map((item) => item.struttura || [])
-        : [];
-
-      // Aggiorna il reducer con i nuovi dati
-      editorActions.resetState(initialPages, initialSitemaps);
-      editorActions.setWorkspaceInfo(dataWorkspace?.nomeWorkspace || "", dataWorkspace?.idWorkspace || "");
-
-      // Mantieni anche l'history per undo/redo
-      resetHistory({ pages: initialPages, sitemaps: initialSitemaps });
-    }
-  }, [dataWorkspace, resetHistory, editorActions]);
-
-  useEffect(() => {
-    const logoUrl = config.webpliant.logo_header.find((logo) => {
-      return (logo.idArea === dataWorkspace.idArea) || (logo.idCanale === dataWorkspace.idCanale);
-    })?.url || '';
-    editorActions.setLogoHeader(logoUrl || imageLogo);
-  }, [config, dataWorkspace, editorActions]);
-
-  useEffect(() => {
-    console.log("logoHeader", editorState.logoHeader);
-  }, [editorState.logoHeader]);
-
-  // Restituisce la struttura attuale della pagina selezionata (ora dal reducer)
-  const elements = useMemo(() => {
-    return helpers.getCurrentPageElements();
-  }, [helpers]);
-
-
-
-  // Debug: log dei componenti quando cambiano (per vedere i keyframes)
-  useEffect(() => {
-    const allKeyframes = elements.flatMap(el => el.keyframes || []);
-    console.log("Keyframes nei componenti:", allKeyframes);
-
-    // Test: verifica che i keyframes siano associati ai componenti corretti
-    elements.forEach(element => {
-      if (element.keyframes && element.keyframes.length > 0) {
-        console.log(`Componente ${element.id} (${element.type}) ha ${element.keyframes.length} keyframes:`, element.keyframes);
-      }
-    });
-  }, [elements]);
-
-  // Funzione di test per creare un keyframe di esempio (da rimuovere in produzione)
-
-
-  // Funzione per manipolare la pagina corrente (ora usa il reducer)
-  const setCurrentPage = useCallback((updater: (old: PageLayoutItem[]) => PageLayoutItem[]) => {
-    const currentElements = helpers.getCurrentPageElements();
-    const newElements = updater(currentElements);
-    editorActions.updatePage(editorState.selectedPageIndex, newElements);
-
-    // Aggiorna anche l'history per undo/redo
-    setHistoryState({ pages: [...pages], sitemaps: [...sitemaps] });
-  }, [helpers, editorActions, editorState.selectedPageIndex, setHistoryState, pages, sitemaps]);
-
-  // Gestione Drop di un nuovo elemento
-  const handleDrop = useCallback((item: any, parentId: string, index?: number) => {
-    console.log("item", item);
-    const newElement: PageLayoutItem = {
-      id: uuidv4(),
-      user_locked: {
-        locked: false,
-        user_id: "",
-      },
-      type: item.type,
-      content: {},
-      parentId,
-      children: item.type === "row" || item.type === "col" ? [] : undefined,
-      policy: {
-        locked: false,
-        visualizzazione: [],
-        filtri_contenuto: [],
-      },
-    };
-    console.log("newElement", newElement);
-    setCurrentPage((prevElements) => {
-      if (parentId === "") {
-        // A livello root
-        const newList = [...prevElements];
-        if (typeof index === "number") {
-          newList.splice(index, 0, newElement);
-        } else {
-          newList.push(newElement);
-        }
-        return newList;
-      } else {
-        // Annidato
-        return addNestedElement(prevElements, parentId, newElement, index);
-      }
-    });
-  }, [setCurrentPage]);
-
-  // Rimuovere un elemento (ora usa il reducer)
-  const handleRemove = useCallback((id: string) => {
-    editorActions.removeElement(id, editorState.selectedPageIndex);
-
-    // Aggiorna anche l'history per undo/redo
-    setHistoryState({ pages: [...pages], sitemaps: [...sitemaps] });
-  }, [editorActions, editorState.selectedPageIndex, setHistoryState, pages, sitemaps]);
-
-  // Bloccare/sbloccare un elemento per la policy
-  const handlePolicy = useCallback((id: string) => {
-    setCurrentPage((prevElements) => {
-      const lockInChildren = (elements: PageLayoutItem[], targetId: string): PageLayoutItem[] => {
-        return elements.map((el) => {
-          if (el.id === targetId) {
-            return {
-              ...el,
-              policy: {
-                ...el.policy,
-                locked: !el.policy.locked,
-                visualizzazione: el.policy.visualizzazione || [],
-                filtri_contenuto: el.policy.filtri_contenuto || [],
-              },
-            };
-          }
-          if (el.children) {
-            return { ...el, children: lockInChildren(el.children, targetId) };
-          }
-          return el;
-        });
-      };
-      return lockInChildren(prevElements, id);
-    });
-  }, [setCurrentPage]);
-
-  // Bloccare/sbloccare un elemento per l'editing
-  const handleLock = useCallback((id: string) => {
-    const userId = user?.id;
-    if (!userId) {
-      console.error("User ID not found for lock action");
-      return;
-    }
-
-    setCurrentPage((prevElements) => {
-      const lockRecursive = (elements: PageLayoutItem[], targetId: string): PageLayoutItem[] => {
-        return elements.map((el) => {
-          if (el.id === targetId) {
-            return {
-              ...el,
-              user_locked: {
-                locked: !el.user_locked?.locked || false,
-                user_id: !el.user_locked?.locked || false ? userId : "",
-              },
-            };
-          }
-          if (el.children) {
-            return { ...el, children: lockRecursive(el.children, targetId) };
-          }
-          return el;
-        });
-      };
-      return lockRecursive(prevElements, id);
-    });
-  }, [user?.id, setCurrentPage]);
-
-  // Riordinare (ora usa il reducer)
-  const moveElement = useCallback(
-    (dragId: string, hoverId: string, parentId?: string) => {
-      editorActions.moveElement(dragId, hoverId, editorState.selectedPageIndex);
-
-      // Aggiorna anche l'history per undo/redo
-      setHistoryState({ pages: [...pages], sitemaps: [...sitemaps] });
+  const inserisci = useCallback(
+    (nuovo: PageLayoutItem, idContenitore: string, indice?: number) => {
+      esegui({ type: "INSERISCI_BLOCCO", blocco: nuovo, idContenitore, indice });
+      setScheda("blocco");
     },
-    [editorActions, editorState.selectedPageIndex, setHistoryState, pages, sitemaps]
+    [esegui]
+  );
+  const aggiungiInFondo = useCallback((tipo: string) => inserisci(nuovoBlocco(tipo, ""), ""), [inserisci]);
+  const aggiungiDallaTimeline = useCallback(
+    (nuovo: PageLayoutItem, indice: number) => inserisci(nuovo, "", indice + 1),
+    [inserisci]
+  );
+  const elimina = useCallback((id: string) => esegui({ type: "ELIMINA_BLOCCO", id }), [esegui]);
+  const deseleziona = useCallback(() => esegui({ type: "SELEZIONA_BLOCCO", id: null }), [esegui]);
+  const aggiornaSitemap = useCallback(
+    (nuove: SitemapType[] | ((attuali: SitemapType[]) => SitemapType[])) => esegui({ type: "AGGIORNA_SITEMAP", sitemaps: nuove }),
+    [esegui]
   );
 
-  // Aggiornare il contenuto di un elemento (ora usa il reducer)
-  const updateElementContent = useCallback((id: string, newContent: any) => {
-    editorActions.updateElementContent(id, newContent, editorState.selectedPageIndex);
+  const canvas = useMemo<ContestoCanvas>(() => {
+    const cambia = (id: string, cambiato: (attuale: PageLayoutItem) => PageLayoutItem) => {
+      const attuale = trovaBlocco(elementi, id);
+      if (attuale) aggiornaBlocco(id, cambiato(attuale));
+    };
+    return {
+      config,
+      idArea: workspace.idArea,
+      idCanale: workspace.idCanale,
+      idBloccoSelezionato: idBlocco,
+      nomeUtente: (id) => {
+        const utente = listaUtentiOperatori?.find((u) => u.id_utenti === id);
+        return utente && `${utente.nome_utenti} ${utente.cognome_utenti}`;
+      },
+      onSeleziona: (id) => {
+        esegui({ type: "SELEZIONA_BLOCCO", id });
+        setScheda("blocco");
+      },
+      onElimina: elimina,
+      onPolicy: (id) =>
+        cambia(id, (attuale) => ({
+          ...attuale,
+          policy: {
+            ...attuale.policy,
+            locked: !attuale.policy?.locked,
+            visualizzazione: attuale.policy?.visualizzazione || [],
+            filtri_contenuto: attuale.policy?.filtri_contenuto || [],
+          },
+        })),
+      onBlocca: (id) => {
+        if (!user?.id) return;
+        cambia(id, (attuale) => {
+          const blocca = !attuale.user_locked?.locked;
+          return { ...attuale, user_locked: { locked: blocca, user_id: blocca ? user.id : "" } } as PageLayoutItem;
+        });
+      },
+      onInserisci: (tipo, idContenitore, indice) => inserisci(nuovoBlocco(tipo, idContenitore), idContenitore, indice),
+      onSposta: (id, idVicino) => esegui({ type: "SPOSTA_BLOCCO", id, idVicino }),
+      onSpostaNelContenitore: (id, idContenitore, indice) =>
+        esegui({ type: "SPOSTA_NEL_CONTENITORE", id, idContenitore, indice }),
+    };
+  }, [config, workspace.idArea, workspace.idCanale, idBlocco, listaUtentiOperatori, elementi, user?.id, esegui, elimina, inserisci, aggiornaBlocco]);
 
-    // Aggiorna anche l'history per undo/redo
-    setHistoryState({ pages: [...pages], sitemaps: [...sitemaps] });
-  }, [editorActions, editorState.selectedPageIndex, setHistoryState, pages, sitemaps]);
-
-  // Traccia l'elemento selezionato (ora usa il reducer)
-  const selectedElement = useMemo(() => {
-    return helpers.getSelectedElement();
-  }, [helpers]);
-
-  // Se serve aggiornare tutto l'oggetto PageLayoutItem (ora usa il reducer)
-  const updateElement = useCallback((id: string, newElement: PageLayoutItem) => {
-    editorActions.updateElement(id, newElement, editorState.selectedPageIndex);
-
-    // Aggiorna anche l'history per undo/redo
-    setHistoryState({ pages: [...pages], sitemaps: [...sitemaps] });
-  }, [editorActions, editorState.selectedPageIndex, setHistoryState, pages, sitemaps]);
-
-  // Keyframe manager per la pagina corrente
-  const {
-    keyframes,
-    recordContentModification,
-    recordPositionModification,
-    recordModification: recordModificationBase,
-  } = useKeyframeManager(elements, updateElement);
-
-  // Wrapper per recordModification che include la data selezionata
-  const recordModification = useCallback((componentId: string, modificationType: 'content' | 'position', data: any, elementType?: string, selectedDate?: dayjs.Dayjs) => {
-    console.log("index.tsx.recordModification wrapper chiamato:", {
-      componentId,
-      modificationType,
-      data,
-      elementType,
-      selectedDate: selectedDate?.format('DD/MM/YYYY'),
-      hasSelectedDate: !!selectedDate
-    });
-    recordModificationBase(componentId, modificationType, data, elementType, selectedDate);
-  }, [recordModificationBase]);
-
-  // Mutazione per salvare
-  const mutationCreazioneWebpliantWorkspace = useMutation({
+  const salvataggio = useMutation({
     mutationKey: ["salva_workspace_webpliant"],
-    mutationFn: async () => {
-      const webpliant = pages.map((struttura: PageLayoutItem[], idx: number) => {
-        const pagina = dataWorkspace.webpliant[idx];
-
-        // Debug: verifica che i keyframes siano inclusi nei componenti
-        const componentsWithKeyframes = struttura.filter(comp => comp.keyframes && comp.keyframes.length > 0);
-        if (componentsWithKeyframes.length > 0) {
-          console.log(`Pagina ${pagina.nome} ha ${componentsWithKeyframes.length} componenti con keyframes:`, componentsWithKeyframes);
-        }
-
-        return {
-          ...pagina,
-          struttura,
-        };
-      });
-
-      const result = await ServerCall.post("/salva_workspace_webpliant", {
-        nomeWorkspace: dataWorkspace?.nomeWorkspace,
-        idWorkspace: dataWorkspace?.idWorkspace,
-        idGDO: dataWorkspace?.idGDO,
-        idCanale: dataWorkspace?.idCanale,
-        idArea: dataWorkspace?.idArea,
-        sitemap: sitemaps,
-        webpliant,
-      });
-      return result;
-    },
-    onSuccess: () => {
-      resetHistory({ pages, sitemaps }); // Resetta la cronologia dopo il salvataggio
+    mutationFn: (contenuto: Contenuto) =>
+      ServerCall.post("/salva_workspace_webpliant", {
+        nomeWorkspace: workspace.nomeWorkspace,
+        idWorkspace: workspace.idWorkspace,
+        idGDO: workspace.idGDO,
+        idCanale: workspace.idCanale,
+        idArea: workspace.idArea,
+        sitemap: contenuto.sitemaps,
+        webpliant: contenuto.pagine,
+      }),
+    onSuccess: (_risposta, contenuto) => {
+      // Ciò che si cambia mentre il salvataggio è in corso resta da salvare
+      esegui({ type: "SEGNA_SALVATO", contenuto });
       notifica.successo("Workspace salvato");
     },
-    onError: (error: any) => {
-      console.error(error);
-      notifica.errore("Errore nel salvataggio", error?.message);
-    },
+    onError: (errore: Error) => notifica.errore("Errore nel salvataggio", errore.message),
   });
-
-  // Salvataggio con Ctrl+S
-  useHotkeys("mod+s", (e) => {
-    e.preventDefault();
-    mutationCreazioneWebpliantWorkspace.mutate();
-  });
-
-  // Funzione helper per simulare l'effetto visuale del click
-  const simulateButtonClick = (buttonRef: React.RefObject<HTMLButtonElement | null>, action: () => void) => {
-    if (buttonRef.current && !buttonRef.current.disabled) {
-      // Aggiungi le classi per l'effetto visuale
-      buttonRef.current.classList.add('scale-95', 'bg-primary/20', 'border-primary/50');
-
-      // Esegui l'azione
-      action();
-
-      // Rimuovi le classi dopo un breve delay
-      setTimeout(() => {
-        if (buttonRef.current) {
-          buttonRef.current.classList.remove('scale-95', 'bg-primary/20', 'border-primary/50');
-        }
-      }, 150);
-    }
+  // isPending arriva solo al disegno successivo: due Ctrl+S di fila manderebbero due salvataggi
+  const inSalvataggio = useRef(false);
+  const salva = () => {
+    if (inSalvataggio.current || !hasPermission(PERMISSIONS.WEBPLIANT.CONFIGURA)) return;
+    inSalvataggio.current = true;
+    salvataggio.mutate({ pagine, sitemaps }, { onSettled: () => { inSalvataggio.current = false; } });
   };
+  const annulla = () => esegui({ type: "ANNULLA" });
+  const ripeti = () => esegui({ type: "RIPETI" });
 
-  // Hotkeys for Undo/Redo
-  useHotkeys("mod+z", (e) => {
-    e.preventDefault();
-    simulateButtonClick(undoButtonRef, undo);
+  useHotkeys("mod+s", salva, { preventDefault: true, enableOnFormTags: true });
+  useHotkeys("mod+z", annulla, { preventDefault: true });
+  useHotkeys("mod+shift+z, mod+y", ripeti, { preventDefault: true });
+  // Con la timeline aperta Canc elimina i keyframe
+  useHotkeys("delete", () => { if (blocco) elimina(blocco.id); }, { enabled: !timelineAperta });
+  useHotkeys("mod+c", () => {
+    // Del testo selezionato nella pagina si copia il testo
+    if (!blocco || window.getSelection()?.toString()) return;
+    void copiaNegliAppunti(JSON.stringify(blocco)).then((riuscita) => {
+      if (riuscita) notifica.successo("Blocco copiato");
+      else notifica.errore("Copia non riuscita");
+    });
   });
-  useHotkeys("mod+shift+z, mod+y", (e) => {
-    e.preventDefault();
-    simulateButtonClick(redoButtonRef, redo);
-  });
-
-  useHotkeys(["mod+c"], () => {
-    if (selectedElement) {
-      const copiedElement = { ...selectedElement, id: uuidv4() };
-      //usa la clipboard per copiare
-      void copiaNegliAppunti(JSON.stringify(copiedElement)).then((riuscita) => {
-        if (riuscita) notifica.successo("Elemento copiato correttamente");
-        else notifica.errore("Copia non riuscita");
-      });
-    }
-  });
-  useHotkeys(["delete"], () => {
-    if (selectedElement) {
-      handleRemove(selectedElement.id);
-    }
-  });
-
-
-  useHotkeys(["ctrl+v", "cmd+v"], async () => {
-    const clipboardText = await navigator.clipboard.readText();
+  useHotkeys("mod+v", async () => {
     try {
-      const copiedElement = JSON.parse(clipboardText);
-      if (copiedElement && copiedElement.id) {
-        const newElement = { ...copiedElement, id: uuidv4() };
-        setCurrentPage((prevElements) => [...prevElements, newElement]);
-      }
-    } catch (error: any) {
-      notifica.errore("Errore, elemento incollato non valido");
+      const incollato = JSON.parse(await navigator.clipboard.readText()) as PageLayoutItem | null;
+      if (!tipoBloccoValido(incollato?.type)) throw new Error("Negli appunti non c'è un blocco");
+      inserisci(copiaBlocco(incollato as PageLayoutItem, ""), "");
+    } catch {
+      notifica.errore("Niente da incollare", "Negli appunti non c'è un blocco del WebPliant.");
     }
   });
-  // Prima di chiudere il browser, se ci sono modifiche non salvate:
-  useEffect(() => {
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (canUndo) { // Usa canUndo per determinare se ci sono modifiche
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
-  }, [canUndo]);
-
-  // Stati per il resize (mantenuti localmente per performance)
-  const [isResizing, setIsResizing] = useState<"left" | "right" | "timeline" | null>(null);
-  const [startX, setStartX] = useState<number>(0);
-  const [startY, setStartY] = useState<number>(0);
-  const [startWidthLeft, setStartWidthLeft] = useState<number>(0);
-  const [startWidthRight, setStartWidthRight] = useState<number>(0);
-  const [startHeightTimeline, setStartHeightTimeline] = useState<number>(0);
-  const [showResizeIndicator, setShowResizeIndicator] = useState(false);
-
-  const handleMouseDownLeft = (e: React.MouseEvent<HTMLDivElement>) => {
-    setIsResizing("left");
-    setStartX(e.clientX);
-    setStartWidthLeft(editorState.leftWidth);
-  };
-
-  const handleMouseDownRight = (e: React.MouseEvent<HTMLDivElement>) => {
-    setIsResizing("right");
-    setStartX(e.clientX);
-    setStartWidthRight(editorState.rightWidth);
-    setShowResizeIndicator(true);
-  };
-
-  const handleMouseDownTimeline = (e: React.MouseEvent<HTMLDivElement>) => {
-    setIsResizing("timeline");
-    setStartY(e.clientY);
-    setStartHeightTimeline(editorState.timelineHeight);
-    setShowResizeIndicator(true);
-  };
 
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isResizing) return;
-
-      // Previeni la selezione del testo durante il resize
-      e.preventDefault();
-
-      if (isResizing === "left") {
-        const delta = e.clientX - startX;
-        const newWidth = startWidthLeft + delta;
-        if (newWidth >= 150 && newWidth <= 600) {
-          editorActions.setPanelDimensions({ leftWidth: newWidth });
-        }
-      } else if (isResizing === "right") {
-        const delta = startX - e.clientX;
-        const newWidth = startWidthRight + delta;
-        if (newWidth >= 200 && newWidth <= 600) {
-          editorActions.setPanelDimensions({ rightWidth: newWidth });
-        }
-      } else if (isResizing === "timeline") {
-        const delta = startY - e.clientY;
-        const newHeight = startHeightTimeline + delta;
-        if (newHeight >= 300 && newHeight <= 800) {
-          editorActions.setPanelDimensions({ timelineHeight: newHeight });
-        }
-      }
+    if (!modificato) return;
+    const avvisa = (evento: BeforeUnloadEvent) => {
+      evento.preventDefault();
+      evento.returnValue = "";
     };
+    window.addEventListener("beforeunload", avvisa);
+    return () => window.removeEventListener("beforeunload", avvisa);
+  }, [modificato]);
 
-    const handleMouseUp = () => {
-      // Il salvataggio nel localStorage è già gestito dal reducer
-      setIsResizing(null);
-      setShowResizeIndicator(false);
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [
-    isResizing,
-    editorActions,
-    startX,
-    startY,
-    startWidthLeft,
-    startWidthRight,
-    startHeightTimeline,
-  ]);
-
-  // Funzione che aggiorna i settings di una pagina (ad esempio la policy).
-  const updatePageSettings = useCallback((id: string, settings: any) => {
-    console.log("Updating page settings per la pagina:", id, settings);
-  }, []);
-
-  // Stati ora gestiti dal reducer - mantengo solo activePageId per compatibilità
-  const [activePageId, setActivePageId] = useState<string | null>(null);
-
-  const mainCanvasRef = useRef<HTMLElement>(null);
-  const undoButtonRef = useRef<HTMLButtonElement>(null);
-  const redoButtonRef = useRef<HTMLButtonElement>(null);
-  const dataPerKitDesign = useFetchKitDesign();
-  const dataPerSelezioneRicette = useFetchRicetteWorkspaceSettings();
-  const dataPerTipiExport = useFetchTipiExport();
-
-  // Funzione per aggiornare solo la sitemap nello stato dell'editor (ora usa il reducer)
-  const handleSetSitemaps = (newSitemaps: SitemapType[] | ((s: SitemapType[]) => SitemapType[])) => {
-    editorActions.setSitemaps(newSitemaps);
-
-    // Aggiorna anche l'history per undo/redo
-    const sitemapsToSet = typeof newSitemaps === 'function' ? newSitemaps(sitemaps) : newSitemaps;
-    setHistoryState({ pages: [...pages], sitemaps: sitemapsToSet });
-  };
-
-  const user_list = useMemo(() => {
-    return listaUtentiOperatori.map((utente) => ({
-      id: utente.id_utenti || "",
-      name: `${utente.nome_utenti} ${utente.cognome_utenti}`,
-    }));
-  }, [listaUtentiOperatori]);
+  const { data: ricette } = useFetchRicetteWorkspaceSettings();
+  const { data: tipiExport } = useFetchTipiExport();
+  const { data: kitDesign } = useFetchKitDesign();
+  const kitDelWorkspace = useMemo(
+    () => kitDesign?.filter((kit) => kit.guidCanale === workspace.idCanale && kit.guidArea === workspace.idArea) ?? [],
+    [kitDesign, workspace.idCanale, workspace.idArea]
+  );
 
   return (
-    <>
-      {/* Dialog per aggiungere pagina */}
+    <GestioneReferenzeProvider>
+      <KeyframeEventProvider keyframes={keyframes} availableComponents={elementi} onRecordModification={recordModification}>
+        <DndProvider backend={HTML5Backend}>
+          <div className={clsx("flex h-screen flex-col overflow-hidden bg-slate-100", (larghezza.inCorso || altezza.inCorso) && "select-none")}>
+            <BarraEditor
+              nome={workspace.nomeWorkspace}
+              ambito={ambito}
+              modificato={modificato}
+              salvataggioInCorso={salvataggio.isPending}
+              annullaPossibile={stato.passato.length > 0}
+              ripetiPossibile={stato.futuro.length > 0}
+              onAnnulla={annulla}
+              onRipeti={ripeti}
+              onSalva={salva}
+            />
 
-      <GestioneReferenzeProvider>
-        <KeyframeEventProvider
-          keyframes={keyframes}
-          availableComponents={elements}
-          onRecordModification={recordModification}
-        >
-          <Dialog
-            open={editorState.openDialogAggiuntaPagina}
-            onClose={() => editorActions.closeDialogPagina()}
-          >
-            <Dialog.Panel>
-              <Dialog.Title>
-                {editorState.dialogIsEditing ? "Modifica pagina" : "Nuova pagina"}
-              </Dialog.Title>
-
-              <Dialog.Description className="space-y-4">
-                <FormField etichetta="Nome della pagina">
-                  <FormInput
-                    placeholder="Inserisci il nome della pagina"
-                    value={editorState.nomeDialogAggiuntaPagina}
-                    onChange={(e) =>
-                      editorActions.setDialogNome(e.target.value as string)
+            <div className="flex min-h-0 flex-1">
+              <PannelloLaterale aperto={pannello} onCambia={setPannello}>
+                {pannello === "pagine" && (
+                  <PannelloPagine
+                    pagine={pagine}
+                    indicePagina={indicePagina}
+                    onSeleziona={(indice) => esegui({ type: "SELEZIONA_PAGINA", indice })}
+                    onNuova={(nome, tipo: TIPO_PAGINA) =>
+                      esegui({ type: "AGGIUNGI_PAGINA", pagina: { id: uuidv4(), nome, tipo, struttura: [] } })
                     }
                   />
-                </FormField>
-                <FormField etichetta="Tipo di pagina">
-                  <FormSelect
-                    value={editorState.tipoDialogAggiuntaPagina}
-                    onChange={(e) =>
-                      editorActions.setDialogTipo(e.target.value as string)
-                    }
-                  >
-                    <option value="">Seleziona un tipo di pagina</option>
-                    {Object.values(TIPO_PAGINA)
-                      .filter((tipo) => tipo !== TIPO_PAGINA.HOMEPAGE)
-                      .map((tipo) => (
-                        <option key={tipo} value={tipo}>
-                          {tipo}
-                        </option>
-                      ))}
-                  </FormSelect>
-                </FormField>
-              </Dialog.Description>
+                )}
+                {pannello === "blocchi" && <PannelloBlocchi onAggiungi={aggiungiInFondo} />}
+                {pannello === "sitemap" && <SitemapList sitemaps={sitemaps} setSitemaps={aggiornaSitemap} pagine={pagine} />}
+                {pannello === "contenuti" && <ContenutiAggiuntivi contenuti={contenutiAggiuntivi} />}
+              </PannelloLaterale>
 
-              <Dialog.Footer>
-                <Button
-                  type="button"
-                  variant="outline-secondary"
-                  onClick={() => editorActions.closeDialogPagina()}
-                >
-                  Annulla
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => {
-                    if (editorState.tipoDialogAggiuntaPagina && editorState.nomeDialogAggiuntaPagina) {
-                      if (editorState.dialogIsEditing) {
-                        // Logica di editing
-                        const idPagina = objectForEditSiteMap?.id;
-                        const pagina = dataWorkspace.webpliant.find(
-                          (item) => item.id === idPagina
-                        );
-                        if (pagina) {
-                          const newPages = pages.map((p: PageLayoutItem[], index: number) => {
-                            const wpPage = dataWorkspace.webpliant[index];
-                            if (wpPage.id === idPagina) {
-                              wpPage.nome = editorState.nomeDialogAggiuntaPagina;
-                              wpPage.tipo = editorState.tipoDialogAggiuntaPagina as TIPO_PAGINA;
-                            }
-                            return p;
-                          });
+              <CanvasProvider value={canvas}>
+                {/* La chiave riporta in cima lo scorrimento quando si cambia pagina */}
+                <Canvas key={pagina?.id} elementi={elementi} scala={scala} onDeseleziona={deseleziona} />
+              </CanvasProvider>
 
-                          const newSitemaps = sitemaps.map((s: SitemapType) => {
-                            if (s) {
-                              s.pagine_collegate = s.pagine_collegate.map((pc) => {
-                                if (pc.id === idPagina) {
-                                  pc.titolo = editorState.nomeDialogAggiuntaPagina;
-                                }
-                                return pc;
-                              });
-                            }
-                            return s;
-                          });
-
-                          editorActions.setPages(newPages);
-                          editorActions.setSitemaps(newSitemaps);
-                          editorActions.closeDialogPagina();
-                        }
-                      } else {
-                        // Logica di creazione
-                        const newPageData = {
-                          id: uuidv4(),
-                          nome: editorState.nomeDialogAggiuntaPagina,
-                          tipo: editorState.tipoDialogAggiuntaPagina as TIPO_PAGINA,
-                          struttura: [],
-                        };
-                        dataWorkspace.webpliant.push(newPageData);
-
-                        editorActions.addPage(newPageData);
-                        editorActions.closeDialogPagina();
-                      }
-                    }
-                  }}
-                >
-                  {editorState.dialogIsEditing ? "Salva modifiche" : "Crea pagina"}
-                </Button>
-              </Dialog.Footer>
-            </Dialog.Panel>
-          </Dialog>
-
-          <DndProvider backend={HTML5Backend} options={{
-            enableMouseEvents: true,
-          }}>
-            <div className="h-screen flex flex-col overflow-hidden bg-slate-100">
-              {/* COMPACT HEADER */}
-              <header className="h-16 flex-shrink-0 bg-white border-b border-slate-200 z-30">
-                <div className="flex items-center justify-between h-full px-4">
-                  {/* Left side */}
-                  <div className="flex items-center space-x-3">
-                    <div className="flex items-center space-x-2">
-                      <img src={editorState.logoHeader} alt="Logo" className="h-8 w-auto object-contain" />
-                      <span className="font-semibold text-base text-slate-800">{editorState.nomeWorkspaceCorrente}</span>
-                      {/* <span className="font-bold text-lg text-slate-800">Webpliant builder</span> */}
-                    </div>
-
-                    <div className="h-6 w-px bg-slate-200"></div>
-
-                    <div className="flex items-center space-x-1">
-                      <Button
-                        variant={editorState.isPagesPanelOpen ? "primary" : "outline-secondary"}
-                        className="h-9"
-                        aria-pressed={editorState.isPagesPanelOpen}
-                        onClick={() => editorActions.togglePanel('isPagesPanelOpen')}
-                      >
-                        <Lucide is_color_theme={!editorState.isPagesPanelOpen} icon="LayoutDashboard" className="w-4 h-4 mr-2" />
-                        Pagine
-                      </Button>
-                      <Button
-                        variant={editorState.isComponentsPanelOpen ? "primary" : "outline-secondary"}
-                        className="h-9"
-                        aria-pressed={editorState.isComponentsPanelOpen}
-                        onClick={() => editorActions.togglePanel('isComponentsPanelOpen')}
-                      >
-                        <Lucide is_color_theme={!editorState.isComponentsPanelOpen} icon="Plus" className="w-4 h-4 mr-2" />
-                        Componenti
-                      </Button>
-                      <Button
-                        variant={editorState.isSitemapPanelOpen ? "primary" : "outline-secondary"}
-                        className="h-9"
-                        aria-pressed={editorState.isSitemapPanelOpen}
-                        onClick={() => editorActions.togglePanel('isSitemapPanelOpen')}
-                      >
-                        <Lucide is_color_theme={!editorState.isSitemapPanelOpen} icon="Network" className="w-4 h-4 mr-2" />
-                        Sitemap
-                      </Button>
-                      <Button
-                        variant={editorState.isTimelineOpen ? "primary" : "outline-secondary"}
-                        className={clsx(
-                          "h-9 relative",
-                          editorState.isTimelineOpen && "shadow-lg"
-                        )}
-                        aria-pressed={editorState.isTimelineOpen}
-                        onClick={() => editorActions.togglePanel('isTimelineOpen')}
-                      >
-                        <Lucide is_color_theme={!editorState.isTimelineOpen} icon="Clock" className="w-4 h-4 mr-2" />
-                        Timeline
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Center */}
-                  <div className="flex items-center space-x-1 rounded-card border border-slate-200 bg-white p-1">
-                    <IconButton
-                      icona="MousePointer"
-                      etichetta="Seleziona (V)"
-                      premuto={editorState.activeTool === "select"}
-                      onClick={() => editorActions.setActiveTool("select")}
-                      suggerimento="bottom"
-                    />
-                    <IconButton
-                      icona="Move"
-                      etichetta="Sposta (M)"
-                      premuto={editorState.activeTool === "move"}
-                      onClick={() => editorActions.setActiveTool("move")}
-                      suggerimento="bottom"
-                    />
-                  </div>
-
-                  {/* Right side */}
-                  <div className="flex items-center space-x-3">
-                    <div className="flex items-center space-x-2">
-                      <IconButton
-                        icona="Minus"
-                        etichetta="Riduci zoom"
-                        variante="outline"
-                        misura="lg"
-                        suggerimento="bottom"
-                        onClick={() => editorActions.setCanvasScale(Math.max(0.25, editorState.canvasScale - 0.1))}
-                      />
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="w-12 font-normal text-slate-500 tabular-nums"
-                        onClick={() => editorActions.setCanvasScale(1)}
-                        aria-label={`Zoom ${Math.round(editorState.canvasScale * 100)}%: ripristina al 100%`}
-                      >
-                        {Math.round(editorState.canvasScale * 100)}%
-                      </Button>
-                      <IconButton
-                        icona="Plus"
-                        etichetta="Aumenta zoom"
-                        variante="outline"
-                        misura="lg"
-                        suggerimento="bottom"
-                        onClick={() => editorActions.setCanvasScale(Math.min(2, editorState.canvasScale + 0.1))}
-                      />
-                    </div>
-
-                    <div className="h-6 w-px bg-slate-200"></div>
-
-                    <div className="flex items-center space-x-1">
-                      <IconButton ref={undoButtonRef} icona="Undo2" etichetta="Annulla" variante="outline" misura="lg" suggerimento="bottom" onClick={undo} disabled={!canUndo} />
-                      <IconButton ref={redoButtonRef} icona="Redo2" etichetta="Ripeti" variante="outline" misura="lg" suggerimento="bottom" onClick={redo} disabled={!canRedo} />
-                    </div>
-
-                    <div className="h-6 w-px bg-slate-200"></div>
-
-                    <PermissionGate permission={PERMISSIONS.WEBPLIANT.CONFIGURA} mode="disable">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        className="h-9"
-                        onClick={() => mutationCreazioneWebpliantWorkspace.mutate()}
-                        loading={mutationCreazioneWebpliantWorkspace.isPending}
-                      >
-                        {!mutationCreazioneWebpliantWorkspace.isPending && (
-                          <Lucide icon="Save" aria-hidden="true" className="w-4 h-4 mr-2" />
-                        )}
-                        Salva
-                      </Button>
-                    </PermissionGate>
-                  </div>
-                </div>
-              </header>
-
-              {/* MAIN WORKSPACE */}
-              <motion.div
-                className="flex overflow-hidden relative border-b-2 border-slate-300"
-                style={{
-                  height: editorState.isTimelineOpen
-                    ? `calc(100vh - ${editorState.timelineHeight + 70}px)`
-                    : "calc(100vh - 70px)"
-                }}
-                {...ANIMATION_CONFIG.main}
+              <aside
+                aria-label="Impostazioni"
+                className="relative flex flex-none flex-col border-l border-slate-200 bg-white"
+                style={{ width: larghezza.misura }}
               >
-                {/* CENTER CANVAS - Focused editing area */}
-                <main
-                  className="flex-grow overflow-auto"
-                  ref={mainCanvasRef}
-                >
-                  <div className="w-full h-full flex justify-center items-start pt-8 pb-8">
-                    <div
-                      className="bg-white p-4 rounded-sm border "
-                      style={{
-                        width: "min(100%, 1280px)",
-                        minHeight: "calc(100vh - 100px)",
-                        transform: `scale(${editorState.canvasScale})`,
-                        transformOrigin: 'top center',
-                        transition: 'transform 0.2s ease-in-out'
-                      }}
-                    >
-                      <Dropzone
-                        scrollContainerRef={mainCanvasRef}
-                        updatePageSettings={updatePageSettings}
-                        type="default"
-                        parentId=""
-                        idWorkspace={dataWorkspace?.idWorkspace}
-                        idArea={dataWorkspace?.idArea}
-                        idCanale={dataWorkspace?.idCanale}
-                        pages={dataWorkspace?.webpliant}
-                        selectedPageIndex={editorState.selectedPageIndex}
-                        setSelectedPageIndex={editorActions.selectPage}
-                        elements={elements}
-                        onRemove={handleRemove}
-                        onPolicy={handlePolicy}
-                        onLock={handleLock}
-                        updateElementContent={updateElementContent}
-                        onDropItem={handleDrop}
-                        moveElement={moveElement}
-                        selectedElementId={editorState.selectedElementId}
-                        setSelectedElementId={editorActions.selectElement}
-                        user_list={user_list}
-                        activeTool={editorState.activeTool}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Floating component panel */}
-                  {editorState.isComponentsPanelOpen && (
-                    <FloatingPanelContainer
-                      title="Componenti"
-                      onClose={() => editorActions.togglePanel('isComponentsPanelOpen', false)}
-                      initialPosition={{ x: 80, y: 120 }}
-                    >
-                      <div className="grid grid-cols-2 gap-3 p-3">
-                        <DraggableItem
-                          content="Riga"
-                          type="row"
-                          icon="Rows2" />
-                        <DraggableItem
-                          content="Colonna"
-                          type="col"
-                          icon="Columns2" />
-                        <DraggableItem
-                          content="Testo"
-                          type="text"
-                          icon="Type" />
-                        <DraggableItem
-                          content="Immagine"
-                          type="image"
-                          icon="Image" />
-                        <DraggableItem
-                          content="Griglia Ref."
-                          type="griglia_referenze"
-                          icon="LayoutGrid"
-                        />
-                        <DraggableItem
-                          content="Carosello"
-                          type="carousel"
-                          icon="GalleryHorizontal"
-                        />
-                        <DraggableItem
-                          content="Video"
-                          type="video"
-                          icon="Video" />
-                        <DraggableItem
-                          content="Ricetta AI"
-                          type="ricetta_ai"
-                          icon="BrainCircuit"
-                        />
-                        <DraggableItem
-                          content="Spazio"
-                          type="space"
-                          icon="RectangleHorizontal"
-                        />
-                        <DraggableItem
-                          content="Ruota Fortuna"
-                          type="ruota_della_fortuna"
-                          icon="CircleDashed"
-                        />
-                        <DraggableItem
-                          content="HTML"
-                          type="html"
-                          icon="Code" />
-                        <DraggableItem
-                          content="Banner"
-                          type="banner"
-                          icon="PictureInPicture"
-                        />
-                        <DraggableItem
-                          content="PDF Volantino"
-                          type="pdf_volantino"
-                          icon="FileText" />
-                      </div>
-                    </FloatingPanelContainer>
-                  )}
-
-                  {/* Floating left panel for Pages & Sitemap */}
-                  {editorState.isPagesPanelOpen && (
-                    <FloatingPanelContainer
-                      title={'Pagine e Navigazione'}
-                      onClose={() => editorActions.togglePanel('isPagesPanelOpen', false)}
-                      initialPosition={{ x: 40, y: 100 }}
-                    >
-                      <div className="p-4">
-                        <NavLaterale etichetta="Pagine del workspace" className="gap-1.5">
-                          {dataWorkspace?.webpliant?.map((pagina, index) => (
-                            <VoceNavLaterale
-                              key={pagina.id}
-                              onClick={() => editorActions.selectPage(index)}
-                              corrente={editorState.selectedPageIndex === index}
-                              icona={pagina.tipo === TIPO_PAGINA.HOMEPAGE ? "LayoutDashboard" : "FileText"}
-                              fine={
-                                <Badge variant="secondary" size="sm">
-                                  {pagina.tipo}
-                                </Badge>
-                              }
-                            >
-                              <TestoTroncato testo={pagina.nome} className="max-w-[140px] text-sm" />
-                            </VoceNavLaterale>
-                          ))}
-                        </NavLaterale>
-
-                        <Button
-                          variant="outline-secondary"
-                          className="w-full mt-4"
-                          onClick={() => {
-                            editorActions.openDialogPagina(false);
-                          }}
-                        >
-                          <Lucide is_color_theme icon="Plus" className="w-4 h-4 mr-2" />
-                          Nuova pagina
-                        </Button>
-                      </div>
-                    </FloatingPanelContainer>
-                  )}
-
-                  {editorState.isSitemapPanelOpen && (
-                    <FloatingPanelContainer
-                      title={'Sitemap'}
-                      onClose={() => editorActions.togglePanel('isSitemapPanelOpen', false)}
-                      initialPosition={{ x: 120, y: 140 }}
-                    >
-                      <div className="p-4">
-                        <SitemapList
-                          sitemaps={sitemaps}
-                          setSitemaps={handleSetSitemaps}
-                          dataWorkspace={dataWorkspace}
-                          compactMode={true}
-                        />
-                      </div>
-                    </FloatingPanelContainer>
-                  )}
-
-                </main>
-
-                {/* Timeline delle Promozioni - Ora posizionata correttamente */}
-
-
-                {/* RIGHT PANEL - Contextual settings */}
                 <div
-                  className="bg-white border-l border-slate-200 h-full flex-shrink-0 scrollbar-thin relative"
-                  style={{ width: `${editorState.rightWidth}px` }}
-                >
-                  {/* Resize handle per il pannello destro */}
-                  <div
-                    className={clsx(
-                      "absolute left-0 top-0 bottom-0 w-1 transition-colors duration-200 z-10",
-                      isResizing === "right"
-                        ? "bg-primary cursor-col-resize"
-                        : "cursor-col-resize hover:bg-primary/50"
-                    )}
-                    onMouseDown={handleMouseDownRight}
-                  />
-                  {isResizing === "right" && (
-                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary/20" />
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Larghezza delle impostazioni"
+                  aria-valuenow={larghezza.misura}
+                  aria-valuemin={larghezza.minima}
+                  aria-valuemax={larghezza.massima}
+                  tabIndex={0}
+                  onMouseDown={larghezza.onMouseDown}
+                  onKeyDown={larghezza.onKeyDown}
+                  className={clsx(
+                    "absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize transition-colors hover:bg-primary/50 focus-visible:bg-primary focus-visible:outline-none",
+                    larghezza.inCorso && "bg-primary"
                   )}
-                  <div className="pt-4 pl-4 h-full">
-                    {selectedElement ? (
-                      <>
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="title-card">Impostazioni elemento</h3>
-                          <IconButton
-                            icona="Trash"
-                            etichetta="Elimina elemento"
-                            variante="danger"
-                            onClick={() => handleRemove(selectedElement.id)}
-                          />
-                        </div>
-                        <Suspense fallback={
-                          <div className="flex h-full items-center justify-center">
-                            <Spinner mostraEtichetta etichetta="Caricamento impostazioni elemento..." />
-                          </div>
-                        }>
-                          <ElementSettings
-                            element={selectedElement}
-                            updateElementContent={updateElementContent}
-                            updateElement={updateElement}
-                            pages={dataWorkspace.webpliant}
-                            promos={promos}
-                            dataPerSelezioneRicette={dataPerSelezioneRicette.data ?? []}
-                            dataPerTipiExport={dataPerTipiExport.data ?? []}
-                            dataPerKitDesign={dataPerKitDesign.data?.filter((kit) => {
-                              if (kit.guidCanale === dataWorkspace?.idCanale && kit.guidArea === dataWorkspace?.idArea) {
-                                return kit;
-                              } else {
-                                return null;
-                              }
-                            }) || []}
-                          />
-                        </Suspense>
-                      </>
-                    ) : (
-                      <div className="flex h-full items-center justify-center pr-4">
-                        <EmptyState
-                          compatta
-                          icon="SquareMousePointer"
-                          title="Nessun elemento selezionato"
-                          description="Clicca su un elemento nella canvas per vederne le proprietà."
-                          buttonText="Aggiungi componente"
-                          buttonIcon="Plus"
-                          onButtonClick={() => editorActions.togglePanel('isComponentsPanelOpen', true)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-
-            {/* Timeline Footer - Integrato nel layout */}
-            <AnimatePresence>
-              {editorState.isTimelineOpen && (
-                <Suspense fallback={
-                  <div
-                    className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border border-slate-300 overflow-hidden transform-gpu"
-                    style={{ height: "460px" }}
-                  >
-                    <div className="h-full flex flex-col items-center justify-center gap-3">
-                      <Spinner size="lg" mostraEtichetta etichetta="Caricamento timeline..." />
-                      <p className="text-slate-600 text-sm">Preparazione componenti e keyframe...</p>
-                    </div>
-                  </div>
-                }>
-                  <PromotionTimeline
-                    addComponent={addComponent}
-                    updateComponent={updateElement}
-                    promos={promos}
-                    isVisible={editorState.isTimelineOpen}
-                    onToggle={() => editorActions.togglePanel('isTimelineOpen', false)}
-                    selectedComponent={selectedElement}
-                    availableComponents={pages[editorState.selectedPageIndex] || []}
-                    timelineHeight={editorState.timelineHeight + 6}
-                    onResize={handleMouseDownTimeline}
-                    isResizing={isResizing === "timeline"}
+                />
+                <div className="flex-none p-3">
+                  <Segmenti
+                    etichetta="Impostazioni di"
+                    valore={scheda}
+                    onChange={setScheda}
+                    opzioni={[
+                      { valore: "blocco", etichetta: "Blocco" },
+                      { valore: "pagina", etichetta: "Pagina" },
+                    ]}
+                    className="flex w-full [&>button]:flex-1"
                   />
-                </Suspense>
-              )}
-            </AnimatePresence>
-
-          </DndProvider>
-
-          {/* Indicatore di resize */}
-          {showResizeIndicator && isResizing && (
-            <div className="fixed top-4 right-4 bg-ardesia-800 text-white px-3 py-2 rounded-card shadow-lg z-[100] text-sm font-mono">
-              {isResizing === "right" && `Larghezza: ${editorState.rightWidth}px`}
-              {isResizing === "timeline" && `Altezza: ${editorState.timelineHeight}px`}
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-1">
+                  {scheda === "pagina" && pagina && (
+                    <ImpostazioniPagina
+                      key={`${pagina.id}-${versione}`}
+                      pagina={pagina}
+                      onAggiorna={(modifiche) => esegui({ type: "AGGIORNA_PAGINA", id: pagina.id, modifiche })}
+                    />
+                  )}
+                  {scheda === "blocco" && blocco && (
+                    <>
+                      <div className="mb-4 flex items-center justify-between gap-2">
+                        <h2 className="title-section">{definizioneBlocco(blocco.type).nome}</h2>
+                        <IconButton icona="Trash2" etichetta="Elimina blocco" variante="danger" suggerimento="left" onClick={() => elimina(blocco.id)} />
+                      </div>
+                      <Suspense fallback={<Spinner mostraEtichetta etichetta="Caricamento impostazioni..." />}>
+                        <ElementSettings
+                          // Un altro blocco, o lo stesso dopo Annulla, riparte dal suo contenuto
+                          key={`${blocco.id}-${versione}`}
+                          element={blocco}
+                          updateElementContent={aggiornaContenuto}
+                          updateElement={aggiornaBlocco}
+                          pages={pagine}
+                          promos={promos ?? []}
+                          dataPerSelezioneRicette={ricette ?? []}
+                          dataPerTipiExport={tipiExport ?? []}
+                          dataPerKitDesign={kitDelWorkspace}
+                        />
+                      </Suspense>
+                    </>
+                  )}
+                  {scheda === "blocco" && !blocco && (
+                    <EmptyState
+                      compatta
+                      icon="SquareMousePointer"
+                      title="Nessun blocco selezionato"
+                      description="Fai clic su un blocco della pagina per modificarlo."
+                      azione={
+                        <Button type="button" variant="outline-secondary" size="sm" onClick={() => setPannello("blocchi")}>
+                          <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-4 w-4" />
+                          Aggiungi un blocco
+                        </Button>
+                      }
+                    />
+                  )}
+                </div>
+              </aside>
             </div>
+
+            <footer className="flex h-10 flex-none items-center justify-between border-t border-slate-200 bg-white px-3">
+              <Button
+                type="button"
+                size="sm"
+                aria-expanded={timelineAperta}
+                onClick={() => setTimelineAperta((aperta) => !aperta)}
+                className="border-transparent text-slate-700 hover:bg-slate-100"
+              >
+                <Lucide icon="Clock" aria-hidden="true" className="mr-1.5 h-4 w-4 text-slate-500" />
+                Timeline
+              </Button>
+              <div className="flex items-center gap-1">
+                <IconButton
+                  icona="Minus"
+                  etichetta="Riduci zoom"
+                  misura="sm"
+                  disabled={scala <= SCALA_MINIMA}
+                  onClick={() => setScala((attuale) => Math.max(SCALA_MINIMA, attuale - 0.1))}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setScala(1)}
+                  aria-label={`Zoom ${Math.round(scala * 100)}%, riporta al 100%`}
+                  className="w-14 border-transparent font-normal tabular-nums text-slate-600 hover:bg-slate-100"
+                >
+                  {Math.round(scala * 100)}%
+                </Button>
+                <IconButton
+                  icona="Plus"
+                  etichetta="Aumenta zoom"
+                  misura="sm"
+                  disabled={scala >= SCALA_MASSIMA}
+                  onClick={() => setScala((attuale) => Math.min(SCALA_MASSIMA, attuale + 0.1))}
+                />
+              </div>
+            </footer>
+
+            {/* La timeline è fissa in fondo alla finestra: qui le si lascia il posto */}
+            {timelineAperta && <div className="flex-none" style={{ height: altezza.misura }} />}
+          </div>
+
+          {timelineAperta && (
+            <Suspense
+              fallback={
+                <div className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center border-t border-slate-200 bg-white" style={{ height: altezza.misura }}>
+                  <Spinner size="lg" mostraEtichetta etichetta="Caricamento timeline..." />
+                </div>
+              }
+            >
+              <PromotionTimeline
+                addComponent={aggiungiDallaTimeline}
+                updateComponent={aggiornaBlocco}
+                promos={promos ?? []}
+                isVisible
+                onToggle={() => setTimelineAperta(false)}
+                selectedComponent={blocco as ComponentProps<typeof PromotionTimeline>["selectedComponent"]}
+                availableComponents={elementi}
+                timelineHeight={altezza.misura}
+                onResize={altezza.onMouseDown}
+                isResizing={altezza.inCorso}
+              />
+            </Suspense>
           )}
-        </KeyframeEventProvider>
-      </GestioneReferenzeProvider>
-    </>
+        </DndProvider>
+      </KeyframeEventProvider>
+    </GestioneReferenzeProvider>
   );
-};
+}
 
 // Sotto i 1024 px un avviso al posto dell'editor, che si usa trascinando i blocchi col mouse.
 // Si apre in una nuova scheda: senza una pagina prima, "Torna indietro" porta ai workspace
