@@ -388,6 +388,13 @@ export default /** @type {import('tailwindcss').Config} */({
                         ...variabiliScure(),
                         colorScheme: 'dark',
                     },
+                    // Isola che resta nel tema chiaro anche dentro una pagina scura: il sito WebPliant nel suo editor e
+                    // nelle anteprime ha i colori che vedono i clienti
+                    ".sempre-chiaro": {
+                        ...variabiliTema('chiaro'),
+                        colorScheme: 'light',
+                        color: colors.slate["800"],
+                    },
                     // Theme 1 colors
                     ".theme-1": {
                         "--color-theme-1": toRGB(colors.violet["900"]),

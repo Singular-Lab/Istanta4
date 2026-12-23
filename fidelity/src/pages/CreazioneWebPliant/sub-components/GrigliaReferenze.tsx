@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Fragment } from "react";
+import React, { useState, Fragment } from "react";
 import {
     FormCheck,
     FormInline,
@@ -25,24 +25,19 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
     item
 }) => {
 
-    const [localContent, setLocalContent] = useState<any>(item.content);
+    const [localContent, setLocalContent] = useState<any>(item.content ?? {});
 
     const fieldOptionsData = useFetchFieldOptions();
     const memoizedFieldOptionsData = React.useMemo(() => fieldOptionsData, [fieldOptionsData]);
 
-
-    const stableUpdateElementContent = React.useCallback(updateElementContent, []);
-
-    useEffect(() => {
-        // Update parent component when localContent changes
-        stableUpdateElementContent(id, localContent);
-    }, [localContent, id, stableUpdateElementContent]);
 
     const handleChange = (key: string, value: any) => {
         setLocalContent((prevContent: any) => ({
             ...prevContent,
             [key]: value,
         }));
+        // Solo il campo cambiato: gli altri (per esempio lo stile) si modificano altrove
+        updateElementContent(id, { [key]: value });
     };
 
     const addFilter = () => {
@@ -96,7 +91,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
     return (
         <div className="">
             <div className="mb-6">
-                <div className="flex flex-col justify-between font-semibold">
+                <div className="flex flex-col justify-between">
                     <FormLabel formLabelSize="sm" htmlFor="filters" className="mb-3">Filtri</FormLabel>
                     {(localContent.filters || []).map((filter: FilterCondition, index: number) => (
                         <div key={index} className="flex items-center space-x-2 mb-2">
@@ -148,7 +143,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                         </div>
                     ))}
                     <Button
-                        variant="primary"
+                        variant="outline-secondary"
                         size="xs"
                         onClick={addFilter}
                         disabled={locked}
@@ -157,14 +152,14 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                     </Button>
                 </div>
             </div>
-            <div className=" cursor-pointer font-semibold flex flex-col">
+            <div className="flex flex-col">
                 <FormLabel formLabelSize="sm" htmlFor="filters">Filtri Nuovi</FormLabel>
                 {(localContent.filtersNew && localContent.filtersNew.length > 0) && (
                     <div className="space-y-6">
                         {localContent.filtersNew.map((filterGroup : any, groupIndex : number) => (
                             <Fragment key={groupIndex}>
-                                <div className="p-4 border rounded-control shadow-sm">
-                                    <h4 className="font-bold mb-4">Gruppo Filtri {groupIndex + 1}</h4>
+                                <div className="border-l-2 border-slate-200 pl-3">
+                                    <h4 className="mb-3 text-sm font-medium text-slate-700">Gruppo filtri {groupIndex + 1}</h4>
                                     <div className="space-y-3">
                                         {filterGroup?.map((filter:any, filterIndex:number) => (
                                             <div key={filterIndex} className="flex flex-col items-center space-x-2">
@@ -240,7 +235,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                                     />
                                                 </FormInline>
                                                 {filterIndex < filterGroup.length - 1 && (
-                                                    <span className="font-bold text-slate-500 mt-2">AND</span>
+                                                    <span className="font-medium text-xs text-slate-500 mt-2">E</span>
                                                 )}
                                             </div>
                                         ))}
@@ -256,7 +251,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                                 });
                                                 handleChange("filtersNew", updatedFiltersNew);
                                             }}
-                                            variant="primary"
+                                            variant="outline-secondary"
                                             size="xs"
                                         >
                                             Aggiungi Filtro al Gruppo
@@ -268,7 +263,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                                 );
                                                 handleChange("filtersNew", updatedFiltersNew);
                                             }}
-                                            variant="danger"
+                                            variant="outline-danger"
                                             size="xs"
                                         >
                                             Rimuovi Gruppo
@@ -276,7 +271,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                     </div>
                                 </div>
                                 {groupIndex < (localContent.filtersNew ?? []).length - 1 && (
-                                    <div className="text-center font-bold text-slate-500 mt-4">OR</div>
+                                    <div className="text-center font-medium text-xs text-slate-500 mt-4">Oppure</div>
                                 )}
                             </Fragment>
                         ))}
@@ -291,17 +286,17 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                         ];
                         handleChange("filtersNew", updatedFiltersNew);
                     }}
-                    variant="primary"
+                    variant="outline-secondary"
                     size="xs"
                 >
                     Aggiungi Gruppo Filtri
                 </Button>
             </div>
-            <hr className="my-4 border-primary opacity-30" />
+            <hr className="my-4 border-slate-200" />
 
             {/* Context Filters Section */}
             <div className="mb-6">
-                <div className="flex flex-col justify-between font-semibold">
+                <div className="flex flex-col justify-between">
                     <FormLabel 
                         className={localContent.filtroContesto ? "" : "mr-2"} 
                         formLabelSize="sm" 
@@ -354,7 +349,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                     ))}
                     <Button 
                         className={localContent.filtroContesto ? "ml-2" : ""} 
-                        variant="primary" 
+                        variant="outline-secondary" 
                         size="xs" 
                         onClick={addFiltroContesto}
                         disabled={locked}
@@ -364,7 +359,6 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                 </div>
             </div>
 
-            {/* Add other GrigliaReferenze specific content here */}
         </div>
     );
 };

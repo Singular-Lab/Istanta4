@@ -101,14 +101,16 @@ describe("tema da applicare", () => {
     expect(temaScuro(preferenza, sistema, "/volantini/attivi")).toBe(atteso);
   });
 
-  it("il WebPliant pubblico, il suo editor e il display del punto vendita restano chiari", () => {
-    for (const percorso of ["/webpliant", "/webpliant/volantino", "/display/files", "/webliant/workspace/editor"]) {
+  it("il WebPliant pubblico e il display del punto vendita restano chiari", () => {
+    for (const percorso of ["/webpliant", "/webpliant/volantino", "/display/files"]) {
       expect(percorsoSenzaTema(percorso)).toBe(true);
       expect(temaScuro("scuro", true, percorso)).toBe(false);
     }
     // Un percorso che comincia con le stesse lettere non e' escluso
     expect(percorsoSenzaTema("/webpliant-disponibili")).toBe(false);
     expect(percorsoSenzaTema("/webliant/workspace")).toBe(false);
+    // L'editor dei workspace segue il tema: resta chiara solo la pagina in modifica
+    expect(temaScuro("scuro", false, "/webliant/workspace/editor")).toBe(true);
   });
 });
 

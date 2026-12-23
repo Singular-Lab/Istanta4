@@ -1,5 +1,5 @@
 import { useCallback, useRef, useMemo } from "react";
-import { SitemapType } from "../../../../../lib/types";
+import type { PaginaWebPliant, SitemapType } from "../../../../../lib/types";
 import { useDrag, useDrop, XYCoord } from "react-dnd";
 import Lucide from "@/components/Base/Lucide";
 import IconButton from "@/components/Base/IconButton";
@@ -16,17 +16,18 @@ const PageItem: React.FC<{
     pageIndex: number;
     parentIndex: number;
     moveChildPage: (dragIndex: number, hoverIndex: number) => void;
-    sitemaps: SitemapType[];
+    /** Le pagine già collegate alla stessa sitemap: non si propongono di nuovo. */
+    collegate: SitemapType["pagine_collegate"];
     setSitemaps: React.Dispatch<React.SetStateAction<SitemapType[]>>;
-    dataWorkspace: any;
+    pagine: PaginaWebPliant[];
 }> = React.memo(({
     page,
     pageIndex,
     parentIndex,
     moveChildPage,
-    sitemaps,
+    collegate,
     setSitemaps,
-    dataWorkspace,
+    pagine,
 }) => {
     const dropRef = useRef<HTMLLIElement | null>(null);
     const dragRef = useRef<HTMLDivElement | null>(null);
@@ -71,14 +72,10 @@ const PageItem: React.FC<{
     preview(dropRef);
     drag(dragRef);
 
-    // Memoizza le opzioni disponibili per evitare calcoli ripetuti
-    const availablePages = useMemo(() => {
-        if (!dataWorkspace?.webpliant) return [];
-        
-        return dataWorkspace.webpliant.filter((wp: any) => 
-            !sitemaps[parentIndex]?.pagine_collegate?.find((p) => p.id === wp.id)
-        );
-    }, [dataWorkspace?.webpliant, sitemaps, parentIndex]);
+    const availablePages = useMemo(
+        () => pagine.filter((pagina) => !collegate.some((collegata) => collegata.id === pagina.id)),
+        [pagine, collegate]
+    );
 
     // Callback memoizzati
     const removePage = useCallback(() => {
@@ -101,7 +98,7 @@ const PageItem: React.FC<{
             const current = copy[parentIndex];
             if (!current) return copy;
 
-            const found = dataWorkspace?.webpliant?.find((p: any) => p.id === selectedId);
+            const found = pagine.find((p) => p.id === selectedId);
             if (!found) return copy;
 
             const newPages = current.pagine_collegate.map((pg) => {
@@ -120,12 +117,7 @@ const PageItem: React.FC<{
             };
             return copy;
         });
-    }, [setSitemaps, parentIndex, page, dataWorkspace]);
-
-    const confirmSelection = useCallback(() => {
-        // Qui puoi aggiungere logica extra se necessario
-        // ad es. finalizzare la selezione.
-    }, []);
+    }, [setSitemaps, parentIndex, page, pagine]);
 
     // Render condizionale basato su se la pagina ha un ID
     const isPageSelected = page.id !== "";
@@ -133,7 +125,7 @@ const PageItem: React.FC<{
     return (
         <li
             ref={dropRef}
-            className="flex items-center gap-2 bg-slate-50 rounded px-2 py-1"
+            className="flex items-center gap-2 py-0.5"
             style={{
                 opacity: isDragging ? 0.5 : 1,
             }}
@@ -141,17 +133,17 @@ const PageItem: React.FC<{
             {/* Handle / icona di spostamento */}
             <div
                 ref={dragRef}
-                className="text-slate-400 hover:text-slate-600 cursor-move flex items-center"
+                className="text-slate-400 hover:text-slate-600 cursor-grab flex items-center"
             >
-                <Lucide icon="Move" className="w-4 h-4" />
+                <Lucide icon="GripVertical" aria-hidden="true" className="h-4 w-4" />
             </div>
 
             {isPageSelected ? (
                 <>
-                    <span className="text-xs flex-1">{page.titolo}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{page.titolo}</span>
                     <IconButton
                         icona="Trash2"
-                        etichetta="Rimuovi pagina"
+                        etichetta={`Scollega ${page.titolo}`}
                         variante="danger"
                         misura="sm"
                         onClick={removePage}
@@ -162,26 +154,19 @@ const PageItem: React.FC<{
                 <>
                     <FormSelect
                         formSelectSize="sm"
-                        className="w-3/4"
+                        className="flex-1"
                         aria-label="Pagina da collegare"
                         defaultValue=""
                         onChange={(e) => updatePage(e.target.value)}
                     >
                         <option value="">Seleziona una pagina</option>
-                        {availablePages.map((wp: any) => (
+                        {availablePages.map((wp) => (
                             <option key={wp.id} value={wp.id}>
                                 {wp.nome}
                             </option>
                         ))}
                     </FormSelect>
 
-                    <IconButton
-                        icona="Check"
-                        etichetta="Conferma pagina"
-                        variante="outline"
-                        misura="sm"
-                        onClick={confirmSelection}
-                    />
                     <IconButton
                         icona="X"
                         etichetta="Annulla selezione pagina"
@@ -200,7 +185,8 @@ const PageItem: React.FC<{
         prevProps.page.titolo === nextProps.page.titolo &&
         prevProps.pageIndex === nextProps.pageIndex &&
         prevProps.parentIndex === nextProps.parentIndex &&
-        prevProps.dataWorkspace === nextProps.dataWorkspace
+        prevProps.collegate === nextProps.collegate &&
+        prevProps.pagine === nextProps.pagine
     );
 });
 

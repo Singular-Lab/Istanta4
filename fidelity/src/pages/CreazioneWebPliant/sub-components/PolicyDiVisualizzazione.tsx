@@ -201,12 +201,12 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
 
   // aggiunge regole
   const handleAddVisualizzazioneRegola = () => {
-    const np = { ...localPolicy };
+    const np = structuredClone(localPolicy);
     np.visualizzazione.push({ inclusione: [], esclusione: [] });
     setLocalPolicy(np);
   };
   const handleAddFiltriRegola = () => {
-    const np = { ...localPolicy };
+    const np = structuredClone(localPolicy);
     np.filtri_contenuto.push({ inclusione: [], esclusione: [] });
     setLocalPolicy(np);
   };
@@ -216,7 +216,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
     section: "visualizzazione" | "filtri_contenuto",
     ri: number
   ) => {
-    const np = { ...localPolicy };
+    const np = structuredClone(localPolicy);
     np[section][ri].inclusione.push({ tipo: FieldType.VUOTO, valore: "" });
     setLocalPolicy(np);
   };
@@ -224,7 +224,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
     section: "visualizzazione" | "filtri_contenuto",
     ri: number
   ) => {
-    const np = { ...localPolicy };
+    const np = structuredClone(localPolicy);
     np[section][ri].esclusione.push({ tipo: FieldType.VUOTO, valore: "" });
     setLocalPolicy(np);
   };
@@ -238,7 +238,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
     field: "tipo" | "valore",
     newValue: any
   ) => {
-    const np = { ...localPolicy };
+    const np = structuredClone(localPolicy);
     const item = np[section][regolaIndex][arrayName][itemIndex];
 
     if (field === "tipo") {
@@ -262,7 +262,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
     arrayName: "inclusione" | "esclusione",
     ii: number
   ) => {
-    const np = { ...localPolicy };
+    const np = structuredClone(localPolicy);
     np[section][ri][arrayName].splice(ii, 1);
     setLocalPolicy(np);
   };
@@ -270,7 +270,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
     section: "visualizzazione" | "filtri_contenuto",
     ri: number
   ) => {
-    const np = { ...localPolicy };
+    const np = structuredClone(localPolicy);
     np[section].splice(ri, 1);
     setLocalPolicy(np);
   };

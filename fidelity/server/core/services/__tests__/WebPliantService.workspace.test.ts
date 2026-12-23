@@ -104,6 +104,74 @@ describe('WebPliantService.prendiWorkspaceDaID: elementi con date (keyframe)', (
   });
 });
 
+describe('WebPliantService.aggiungiWorkspaceWebPliant', () => {
+  const origine = {
+    id: 'w1', id_area: 'a1', id_canale: 'c1', id_gdo: 'g1', nome_workspace: 'Volantino',
+    webpliant: [{ id: 'p1', nome: 'Home', tipo: 'HOMEPAGE', struttura: [{ id: 'b1', type: 'text', content: { text: 'Ciao' } }] }],
+    sitemap: [{ id: 's1', titolo: 'Offerte', pagine_collegate: [] }],
+  };
+  const spiaCreate = () =>
+    vi.spyOn(WorkspaceWebpliant, 'create').mockReset().mockResolvedValue({} as never);
+  const trova = (riga: object | null) =>
+    vi.spyOn(WorkspaceWebpliant, 'findOne').mockResolvedValue(
+      structuredClone(riga) as unknown as Awaited<ReturnType<typeof WorkspaceWebpliant.findOne>>
+    );
+
+  it('la clonazione copia pagine e sitemap del workspace di partenza', async () => {
+    const create = spiaCreate();
+    trova(origine);
+    const { service } = creaService();
+
+    await service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Copia', idArea: 'a2', idCanale: 'c2', idGDO: 'g1', idWorkspaceOrigine: 'w1' });
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0]).toMatchObject({
+      nome_workspace: 'Copia', id_area: 'a2', id_canale: 'c2', webpliant: origine.webpliant, sitemap: origine.sitemap,
+    });
+    expect((create.mock.calls[0][0] as unknown as { id: string }).id).not.toBe('w1');
+  });
+
+  it('salva il punto vendita scelto, e null se manca', async () => {
+    const create = spiaCreate();
+    const { service } = creaService();
+
+    await service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Uno', idGDO: 'g1', idPV: 'pv1', webpliant: [], sitemap: [] });
+    await service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Due', idGDO: 'g1', webpliant: [], sitemap: [] });
+
+    expect(create.mock.calls.map(([riga]) => (riga as unknown as { id_pv: string | null }).id_pv)).toEqual(['pv1', null]);
+  });
+
+  it('clonare un workspace che non esiste piu e un 404 e non crea nulla', async () => {
+    const create = spiaCreate();
+    trova(null);
+    const { service } = creaService();
+
+    await expect(
+      service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Copia', idGDO: 'g1', idWorkspaceOrigine: 'w-assente' })
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('WebPliantService.getAllWorkspaceWebPliant', () => {
+  it('riassume le pagine senza mandarne i contenuti', async () => {
+    const blocchi = Array.from({ length: 15 }, (_, i) => ({ id: `b${i}`, type: i === 0 ? 'video' : 'carousel', content: { peso: 'grande' } }));
+    vi.spyOn(WorkspaceWebpliant, 'findAll').mockResolvedValue([
+      { id: 'w1', nome_workspace: 'Pieno', webpliant: [{ id: 'p0', tipo: 'CATEGORIA', struttura: [] }, { id: 'p1', tipo: 'HOMEPAGE', struttura: blocchi }] },
+      { id: 'w2', nome_workspace: 'Vuoto', webpliant: null },
+    ] as unknown as Awaited<ReturnType<typeof WorkspaceWebpliant.findAll>>);
+    const { service } = creaService();
+
+    const [pieno, vuoto] = await service.getAllWorkspaceWebPliant();
+
+    expect(pieno.numeroPagine).toBe(2);
+    expect(pieno.blocchiHomepage).toHaveLength(12);
+    expect(pieno.blocchiHomepage[0]).toBe('video');
+    expect(JSON.stringify(pieno)).not.toContain('grande');
+    expect(vuoto).toMatchObject({ numeroPagine: 0, blocchiHomepage: [] });
+  });
+});
+
 describe('WebPliantService.getDataValiditaPerCarosello', () => {
   const referenza = (dataFields: Record<string, unknown>, idPromo = 'p1') =>
     ({ id_promo: idPromo, data_fields: dataFields }) as unknown as ReferenzeIstanta;

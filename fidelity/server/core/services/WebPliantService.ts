@@ -21,7 +21,7 @@ import { trovaConfigInstallazione } from './configPerGdo';
 import { PromoAttributes } from '../models/promo';
 import { Referenze } from '../models/referenze';
 import { RuntimeKit, type RuntimeKitAttributes } from '../models/runtime_kit';
-import { WorkspaceWebpliant } from '../models/workspace_webpliant';
+import { WorkspaceWebpliant, type WorkspaceWebpliantAttributes } from '../models/workspace_webpliant';
 import type { IPromoRepository } from '../repositories/PromoRepository';
 import { normalizePromoModel, trasformaData } from '../utils/PromoModelUtils';
 import { giornoDiRoma, visibileNelGiorno } from '../utils/visibilitaWebpliant';
@@ -61,6 +61,19 @@ function dataDellaReferenza(referenza: ReferenzeIstanta, campo: 'data_da' | 'dat
   return dataFields?.[campo] || undefined;
 }
 
+/** Blocchi della homepage che bastano a disegnare la miniatura del workspace nell'elenco. */
+const BLOCCHI_IN_MINIATURA = 12;
+
+/** Quante pagine ha un workspace e com'e' fatta la homepage, senza i contenuti (che pesano). */
+function riepilogoPagine(pagine: WorkspaceWebpliantAttributes['webpliant'] | null | undefined) {
+  const elenco = pagine ?? [];
+  const homepage = elenco.find((pagina) => pagina.tipo === 'HOMEPAGE') ?? elenco[0];
+  return {
+    numeroPagine: elenco.length,
+    blocchiHomepage: (homepage?.struttura ?? []).slice(0, BLOCCHI_IN_MINIATURA).map((blocco) => blocco.type),
+  };
+}
+
 /**
  * Autonomous WebPliant service with its own implementation.
  * Manages WebPliant workspaces, referenze, and data for the carousel/flyer system.
@@ -83,17 +96,23 @@ export class WebPliantService implements IWebPliantService {
       if (!data.idWorkspace) {
         data.idWorkspace = uuidv4();
       }
+      // Clonazione: l'elenco dei workspace non porta le pagine, quindi si copiano qui dal workspace di partenza
+      const origine = data.idWorkspaceOrigine
+        ? await this.prendiWorkspaceDaID(data.idWorkspaceOrigine, true)
+        : data;
       const result = await WorkspaceWebpliant.create({
         id: data.idWorkspace || uuidv4(),
         id_area: data.idArea,
         id_canale: data.idCanale,
         id_gdo: data.idGDO || data.idGdo,
+        id_pv: data.idPV || null,
         nome_workspace: data.nomeWorkspace,
-        webpliant: data.webpliant || [],
-        sitemap: data.sitemap || []
+        webpliant: origine.webpliant || [],
+        sitemap: origine.sitemap || []
       } as any);
       return !!result;
     } catch (error) {
+      if (error instanceof NotFoundError) throw error;
       throw wrapDatabaseError(new Error("Errore durante l'aggiunta del workspace WebPliant"), {
         message: "Errore durante l'aggiunta del workspace WebPliant",
         operation: 'create',
@@ -147,6 +166,7 @@ export class WebPliantService implements IWebPliantService {
           isGlobal: !area || !canali,
           nomeArea: area?.nome,
           nomeCanale: canali?.nome,
+          ...riepilogoPagine(singoloWorkspace.webpliant),
         };
         workspace.push(workspaceItem);
       }

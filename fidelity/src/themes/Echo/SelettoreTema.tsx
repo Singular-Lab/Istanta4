@@ -39,9 +39,10 @@ function VociTema() {
 /**
  * Scelta del tema nella barra in alto: Chiaro, Scuro o Sistema (segue il sistema operativo).
  * Il pulsante mostra l'icona della scelta attuale e la dice nel suo nome; nel menu la scelta ha la spunta.
+ * variante: "su-scuro" sulla fascia del marchio, "ghost" su una barra chiara.
  * className va al contenitore del menu (per esempio per nasconderlo sul telefono).
  */
-export default function SelettoreTema({ className }: { className?: string }) {
+export default function SelettoreTema({ className, variante = "su-scuro" }: { className?: string; variante?: "su-scuro" | "ghost" }) {
   const preferenza = useAppSelector(selectPreferenzaTema);
   const corrente =
     VOCI_TEMA.find((voce) => voce.valore === preferenza) ??
@@ -56,7 +57,7 @@ export default function SelettoreTema({ className }: { className?: string }) {
         etichetta={`Tema: ${corrente.etichetta}`}
         misura="lg"
         suggerimento="bottom"
-        variante="su-scuro"
+        variante={variante}
         className="rounded-full"
       />
       <Menu.Items className="w-44 text-sm text-slate-700">

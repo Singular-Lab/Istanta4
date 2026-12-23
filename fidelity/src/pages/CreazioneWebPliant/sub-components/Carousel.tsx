@@ -1,6 +1,5 @@
 import Button from "@/components/Base/Button";
 import { ClassicEditor } from "@/components/Base/Ckeditor";
-import Dropzone from "@/components/Base/Dropzone";
 import {
   FormCheck,
   FormInline,
@@ -11,165 +10,11 @@ import {
 } from "@/components/Base/Form";
 import { Disclosure } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
-import Lucide from "@/components/Base/Lucide";
-import { RigaEspandibile } from "@/components/Base/Espandibile";
 import { useDebounce, useDebouncedState } from "@/hooks/useDebounce";
-import { useFetchConfig, useFetchFieldOptions, useGetCampiDaRaggruppamento } from "@/query/query";
-import { AnimatePresence, motion } from "framer-motion";
-import { icons } from "lucide-react";
-import React, { Fragment, useEffect, useId, useState } from "react";
+import { useFetchConfig, useFetchFieldOptions } from "@/query/query";
+import React, { Fragment, useEffect, useState } from "react";
 import { AttributiCaroselloWebpliant, FilterConditionContesto, ForcedStyles, Logo, operatorOptions, PaginaWebPliant } from "../../../../lib/types";
-
-type IconName = keyof typeof icons;
-
-// --- Helper Components ---
-
-/**
- * Sezione di impostazioni con animazioni e design migliorato
- */
-const SettingsSection: React.FC<{
-  title: string;
-  icon: IconName;
-  children: React.ReactNode;
-  collapsible?: boolean;
-  defaultExpanded?: boolean;
-}> = ({ title, icon, children, collapsible = false, defaultExpanded = true }) => {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const idContenuto = useId();
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.2 }}
-      className="bg-white rounded-card border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200"
-    >
-      {collapsible ? (
-        // Sezione comprimibile: il titolo resta un heading e contiene il pulsante
-        <h4>
-          <RigaEspandibile
-            aperto={isExpanded}
-            onCambia={setIsExpanded}
-            controlla={idContenuto}
-            freccia="fine"
-            className="justify-between p-4 rounded-t-xl"
-          >
-            <span className="flex items-center space-x-3">
-              <span className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
-                <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
-              </span>
-              <span className="font-semibold text-slate-800">{title}</span>
-            </span>
-          </RigaEspandibile>
-        </h4>
-      ) : (
-        <div className="flex items-center justify-between p-4 rounded-t-xl">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
-              <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
-            </div>
-            <h4 className="font-semibold text-slate-800">{title}</h4>
-          </div>
-        </div>
-      )}
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            id={idContenuto}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <div className="p-4 pt-0 space-y-4">
-              {children}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-};
-
-/**
- * Form field con label e helper text migliorato
- */
-const FormField: React.FC<{
-  label: string;
-  children: React.ReactNode;
-  helperText?: string;
-  required?: boolean;
-}> = ({ label, children, helperText, required = false }) => (
-  <div className="space-y-2">
-    <FormLabel className="text-sm font-semibold text-slate-700 flex items-center">
-      {label}
-      {required && <span className="text-red-500 ml-1">*</span>}
-    </FormLabel>
-    {children}
-    {helperText && (
-      <p className="text-xs text-slate-500">{helperText}</p>
-    )}
-  </div>
-);
-
-/**
- * Area di upload migliorata con Dropzone
- */
-const FileUploadArea: React.FC<{
-  onFileSelect: (file: File) => void;
-  title: string;
-  allowedTypes?: string;
-  description?: string;
-  maxSize?: string;
-}> = ({ onFileSelect, title, allowedTypes = "image/*", description, maxSize = "10MB" }) => {
-  const dropzoneRef = React.useRef<any>(null);
-
-  const getMaxFileSizeInMB = (sizeStr: string) => {
-    const num = parseInt(sizeStr);
-    return num; // Dropzone expects MB
-  };
-
-  const getAcceptedFiles = (types: string) => {
-    if (types === "image/*") return "image/*";
-    if (types === "video/*") return "video/*";
-    return types;
-  };
-
-  const dropzoneOptions = {
-    url: "#", // Dummy URL since we handle files manually
-    maxFiles: 1,
-    maxFilesize: getMaxFileSizeInMB(maxSize || "10MB"),
-    acceptedFiles: getAcceptedFiles(allowedTypes || "image/*"),
-    addRemoveLinks: false,
-    dictDefaultMessage: "",
-    autoProcessQueue: false,
-    init(this: any) {
-      this.on("addedfile", (file: File) => {
-        onFileSelect(file);
-        this.removeAllFiles(); // Remove the file from dropzone UI after handling
-      });
-    },
-  };
-
-  return (
-    <Dropzone
-      options={dropzoneOptions}
-      getRef={(el) => { dropzoneRef.current = el; }}
-      className="rounded-card p-6 text-center transition-colors duration-300 hover:border-primary/60 hover:bg-primary/5 dark:hover:bg-primary/10"
-    >
-      <div className="relative z-10">
-        <div className="w-12 h-12 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-full flex items-center justify-center mx-auto mb-3">
-          <Lucide icon="Upload" className="w-6 h-6 text-primary" />
-        </div>
-        <h4 className="font-semibold text-slate-700 mb-1">{title}</h4>
-        <p className="text-sm text-slate-500">
-          {description || "Trascina qui il file o clicca per selezionare"}
-        </p>
-        <p className="text-xs text-slate-400">Max: {maxSize}</p>
-      </div>
-    </Dropzone>
-  );
-};
+import { FileUploadArea, FormField, SettingsSection } from "./sezioniImpostazioni";
 
 interface CarouselContentProps {
   content: AttributiCaroselloWebpliant
@@ -186,18 +31,13 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
   pagine,
 }) => {
   // Usa il nostro hook personalizzato per gestire lo stato con debouncing
-  const [localContent, setLocalContent, forceSync] = useDebouncedState(
+  const [localContent, setLocalContent] = useDebouncedState(
     content,
     updateContent,
     400 // 400ms di delay per il carousel
   );
 
-  const [dateValidita, setDateValidita] = useState<"nessuna" | "valida_al" | "valido_da" | "valido_dal_al" | "auto">("nessuna");
   const [backgroundType, setBackgroundType] = useState<"color" | "image">("image");
-
-  const params = new URLSearchParams(window.location.search);
-  const idWorkspace = params.get("id");
-
 
   useEffect(() => {
     if (localContent?.backgroundColor) {
@@ -212,10 +52,6 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
   const memoizedStiliDisponibili = React.useMemo(() => stiliDisponibili.data, [stiliDisponibili.data]);
 
   const fieldOptionsData = useFetchFieldOptions();
-
-  const campiSceltiRaggruppamento = useGetCampiDaRaggruppamento(localContent?.options?.carouselTypeField || "", idWorkspace || "")
-
-  const memoizedCampiSceltiRaggruppamento = React.useMemo(() => campiSceltiRaggruppamento, [campiSceltiRaggruppamento]);
 
   const memoizedFieldOptionsData = React.useMemo(() => fieldOptionsData, [fieldOptionsData]);
 
@@ -268,22 +104,6 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
     }));
   };
 
-  const addFilter = () => {
-    const newFilters = [
-      ...(localContent?.filters || []),
-      { field: "", operator: "", value: "" },
-    ];
-    handleChange("filters", newFilters);
-  };
-
-  const addFilterNew = () => {
-    const newFilters = [
-      ...(localContent?.filtersNew || []),
-      [{ field: "", operator: "", value: "" }],
-    ];
-    handleChange("filtersNew", newFilters);
-  };
-
   const addFiltroContesto = () => {
     const newFilters = [
       ...(localContent?.filtriContesto || []),
@@ -291,26 +111,12 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
     ];
     handleChange("filtriContesto", newFilters);
   };
-  const removeFilter = (index: number) => {
-    const newFilters = (localContent?.filters || []).filter(
-      (_: any, i: number) => i !== index
-    );
-    handleChange("filters", newFilters);
-  };
   const removeFiltroContesto = (index: number) => {
     const newFilters = (localContent?.filtriContesto || []).filter(
       (_: any, i: number) => i !== index
     );
     handleChange("filtriContesto", newFilters);
   }
-
-  const updateFilter = (index: number, key: string, value: string) => {
-    const filters = localContent?.filters || [];
-    const updatedFilters = filters.map((filter: any, i: number) =>
-      i === index ? { ...filter, [key]: value } : filter
-    );
-    handleChange("filters", updatedFilters);
-  };
 
   const updateFiltriContesto = (index: number, key: string, value: string) => {
     const filtriContesto = localContent?.filtriContesto || [];
@@ -386,16 +192,11 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="space-y-6 rounded-card"
-    >
+    <div>
       {/* Header */}
 
       {/* Tipo Carosello */}
-      <SettingsSection title="Tipo di Carosello" icon="Settings">
+      <SettingsSection title="Tipo di Carosello">
         <FormField
           label="Modalità di visualizzazione"
           helperText="Scegli come devono essere organizzati gli elementi"
@@ -417,7 +218,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
       </SettingsSection>
 
       {/* Pulsante Mostra Tutto */}
-      <SettingsSection title="Pulsante Mostra Tutto" icon="ExternalLink">
+      <SettingsSection title="Pulsante Mostra Tutto">
         <div className="space-y-4">
           <FormCheck className="flex items-start space-x-3">
             <FormCheck.Input
@@ -438,16 +239,9 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
               </p>
             </div>
           </FormCheck>
-
-          <AnimatePresence>
             {localContent?.pulsante_mostra_tutto?.active && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="space-y-4 p-4 bg-slate-50 rounded-card border border-slate-200"
-              >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4">
                   <FormField label="Testo del Pulsante" helperText="Es. Vedi tutti i prodotti">
                     <FormInput
                       type="text"
@@ -479,20 +273,19 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                     </FormSelect>
                   </FormField>
                 </div>
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </div>
       </SettingsSection>
 
       {/* Contenuto Testuale */}
-      <SettingsSection title="Contenuto Testuale" icon="FileText">
-        <div className="space-y-4 mx-4  ">
+      <SettingsSection title="Contenuto Testuale">
+        <div className="space-y-4">
           <FormField
             label="Titolo del Carosello"
             helperText="Titolo principale visualizzato sopra il carosello"
           >
-            <ClassicEditor
+            <ClassicEditor className="sempre-chiaro rounded-md bg-white"
               key={`title-${localContent?.id}`}
               value={localContent?.title || ""}
               onChange={(value) => handleChange("title", value)}
@@ -503,7 +296,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             label="Sottotitolo"
             helperText="Testo descrittivo opzionale sotto il titolo"
           >
-            <ClassicEditor
+            <ClassicEditor className="sempre-chiaro rounded-md bg-white"
               key={`subtitle-${localContent?.id}`}
               value={localContent?.subtitle || ""}
               onChange={(value) => handleChange("subtitle", value)}
@@ -529,26 +322,21 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
         </div>
       </SettingsSection>
       {/* Date di Validità */}
-      <SettingsSection title="Date di Validità" icon="Calendar">
+      <SettingsSection title="Date di Validità">
         <div className="space-y-6">
           <FormField
             label="Modalità di Gestione Date"
             helperText="Definisci come devono essere gestite le date di validità degli elementi"
           >
             <div className="space-y-3">
-              <motion.div
-                className="grid grid-cols-1 md:grid-cols-2 gap-3"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-              >
-                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
+              <div className="grid grid-cols-1 gap-3">
+                <div>
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
                       name="validita_type"
                       checked={((localContent?.options?.validita?.validitaDal == false && localContent?.options?.validita?.validitaAl == false && localContent?.options?.validita?.auto == false) || false)}
                       onChange={() => {
-                        setDateValidita("nessuna");
                         handleChange("options", {
                           ...localContent?.options,
                           validita: { auto: false, validitaDal: false, validitaAl: false }
@@ -565,14 +353,13 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                   </FormCheck>
                 </div>
 
-                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
+                <div>
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
                       name="validita_type"
                       checked={(localContent?.options?.validita?.validitaAl == true && localContent?.options?.validita?.validitaDal == false && localContent?.options?.validita?.auto == false) || false}
                       onChange={() => {
-                        setDateValidita("valida_al");
                         handleChange("options", {
                           ...localContent?.options,
                           validita: { auto: false, validitaDal: false, validitaAl: true }
@@ -589,14 +376,13 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                   </FormCheck>
                 </div>
 
-                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
+                <div>
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
                       name="validita_type"
                       checked={(localContent?.options?.validita?.validitaDal == true && localContent?.options?.validita?.validitaAl == false && localContent?.options?.validita?.auto == false) || false}
                       onChange={() => {
-                        setDateValidita("valido_da");
                         handleChange("options", {
                           ...localContent?.options,
                           validita: { auto: false, validitaDal: true, validitaAl: false }
@@ -613,14 +399,13 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                   </FormCheck>
                 </div>
 
-                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
+                <div>
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
                       name="validita_type"
                       checked={(localContent?.options?.validita?.validitaDal == true && localContent?.options?.validita?.validitaAl == true && localContent?.options?.validita?.auto == false) || false}
                       onChange={() => {
-                        setDateValidita("valido_dal_al");
                         handleChange("options", {
                           ...localContent?.options,
                           validita: { auto: false, validitaDal: true, validitaAl: true }
@@ -636,16 +421,15 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                     </div>
                   </FormCheck>
                 </div>
-              </motion.div>
+              </div>
 
-              <div className="p-3 border-2 border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 rounded-card">
+              <div>
                 <FormCheck className="flex items-start space-x-3">
                   <FormCheck.Input
                     type="radio"
                     name="validita_type"
                     checked={(localContent?.options?.validita?.validitaDal == false && localContent?.options?.validita?.validitaAl == false && localContent?.options?.validita?.auto == true) || false}
                     onChange={() => {
-                      setDateValidita("auto");
                       handleChange("options", {
                         ...localContent?.options,
                         validita: { auto: true, validitaDal: false, validitaAl: false }
@@ -655,7 +439,6 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                   />
                   <div>
                     <FormCheck.Label className="font-medium text-slate-700 flex items-center">
-                      <Lucide icon="Zap" className="w-4 h-4 mr-2 text-amber-500" />
                       Automatico
                     </FormCheck.Label>
                     <p className="text-xs text-slate-500">Gestione automatica delle date basata sui dati</p>
@@ -665,7 +448,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             </div>
           </FormField>
 
-          <div className="pt-4 border-t border-slate-200">
+          <div>
             <FormField
               label="Colore Testo Validità"
               helperText="Colore del testo delle date di validità"
@@ -702,15 +485,9 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
         </div>
       </SettingsSection>
       {/* Raggruppamento per Proprietà */}
-      <AnimatePresence>
         {localContent?.options?.carouselType === "groupedby" && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <SettingsSection title="Raggruppamento per Proprietà" icon="LayoutGrid">
+          <div>
+            <SettingsSection title="Raggruppamento per Proprietà">
               <FormField
                 label="Campo di Raggruppamento"
                 helperText="Seleziona il campo da utilizzare per raggruppare gli elementi"
@@ -734,86 +511,22 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
               </FormField>
 
               {localContent?.options?.carouselTypeField && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-card border border-blue-200 dark:border-blue-700"
-                >
-                  <div className="flex items-center space-x-2 mb-2">
-                    <Lucide icon="Info" className="w-4 h-4 text-blue-500" />
-                    <span className="text-sm font-medium text-blue-700 dark:text-blue-300">Informazioni Raggruppamento</span>
-                  </div>
-                  <p className="text-sm text-blue-600 dark:text-blue-400">
-                    Gli elementi saranno automaticamente raggruppati in base al valore del campo "{localContent.options.carouselTypeField}".
-                  </p>
-                </motion.div>
+                <p className="text-xs text-slate-500">
+                  Gli elementi sono raggruppati in base al valore del campo "{localContent.options.carouselTypeField}".
+                </p>
               )}
             </SettingsSection>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
-      {/*<div className="m-4 flex flex-col justify-between cursor-pointer font-semibold">
-                <FormLabel formLabelSize="sm" htmlFor="filters">Filtri</FormLabel>
-                {(localContent?.filters || []).map((filter: FilterCondition, index: number) => (
-                    <div key={index} className="flex items-center space-x-2 mb-2">
-                        <FormSelect
-                            formSelectSize="sm"
-                            value={filter.field}
-                            onChange={(e) => updateFilter(index, "field", e.target.value)}
-                            className="w-1/3"
-                        >
-                            <option value="">Seleziona Campo</option>
-                            {memoizedFieldOptionsData?.data?.map((option, i) => (
-                                <option key={i} value={option.expected_input}>
-                                    {option.expected_output != "" ? option.expected_output : option.expected_input}
-                                </option>
-                            ))}
-                        </FormSelect>
-                        <FormSelect
-                            formSelectSize="sm"
-                            value={filter.operator}
-                            onChange={(e) => updateFilter(index, "operator", e.target.value)}
-                            className="w-1/4"
-                        >
-                            <option value="">Operatore</option>
-                            {operatorOptions.map((option, i) => (
-                                <option key={i} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </FormSelect>
-                        <FormInput
-                            formInputSize="sm"
-                            type="text"
-                            value={filter.value}
-                            onChange={(e) => updateFilter(index, "value", e.target.value)}
-                            placeholder="Valore"
-                            className="w-1/3" />
-                        <Button
-                            onClick={() => removeFilter(index)}
-                            className=""
-                            variant="danger"
-                            size="xs"
-                        >
-                            <Lucide icon="Trash2" className="w-5 h-5" />
-                        </Button>
-                    </div>
-                ))}
-                <Button variant="primary" size="xs" onClick={addFilter}>
-                    Aggiungi Filtro
-                </Button>
-            </div>*/}
-
-      <hr className="my-4 border-primary opacity-30" />
-      <div className="m-4 cursor-pointer font-semibold flex flex-col">
-        <FormLabel formLabelSize="sm" htmlFor="filters">Filtri</FormLabel>
+      <SettingsSection title="Filtri" defaultExpanded={false}>
+      <div className="space-y-3">
         {(localContent?.filtersNew && localContent?.filtersNew.length > 0) && (
           <div className="space-y-6">
             {localContent?.filtersNew.map((filterGroup, groupIndex) => (
               <Fragment key={groupIndex}>
-                <div className="p-4 border rounded-control shadow-sm">
-                  <h4 className="font-bold mb-4">Gruppo Filtri {groupIndex + 1}</h4>
+                <div className="border-l-2 border-slate-200 pl-3">
+                  <h4 className="mb-3 text-sm font-medium text-slate-700">Gruppo filtri {groupIndex + 1}</h4>
                   <div className="space-y-3">
                     {filterGroup?.map((filter, filterIndex) => (
                       <div key={filterIndex} className="flex flex-col items-center space-x-2">
@@ -889,7 +602,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                           />
                         </FormInline>
                         {filterIndex < filterGroup.length - 1 && (
-                          <span className="font-bold text-slate-500 mt-2">AND</span>
+                          <span className="font-medium text-xs text-slate-500 mt-2">E</span>
                         )}
                       </div>
                     ))}
@@ -905,7 +618,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                         });
                         handleChange("filtersNew", updatedFiltersNew);
                       }}
-                      variant="primary"
+                      variant="outline-secondary"
                       size="xs"
                     >
                       Aggiungi Filtro al Gruppo
@@ -917,7 +630,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                         );
                         handleChange("filtersNew", updatedFiltersNew);
                       }}
-                      variant="danger"
+                      variant="outline-danger"
                       size="xs"
                     >
                       Rimuovi Gruppo
@@ -925,7 +638,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                   </div>
                 </div>
                 {groupIndex < (localContent?.filtersNew ?? []).length - 1 && (
-                  <div className="text-center font-bold text-slate-500 mt-4">OR</div>
+                  <div className="text-center font-medium text-xs text-slate-500 mt-4">Oppure</div>
                 )}
               </Fragment>
             ))}
@@ -940,17 +653,16 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             ];
             handleChange("filtersNew", updatedFiltersNew);
           }}
-          variant="primary"
+          variant="outline-secondary"
           size="xs"
         >
           Aggiungi Gruppo Filtri
         </Button>
       </div>
+      </SettingsSection>
+      <SettingsSection title="Filtri contesto" defaultExpanded={false}>
 
-      <hr className="my-4 border-primary opacity-30" />
-
-      <div className="m-4 flex flex-col justify-between cursor-pointer font-semibold">
-        <FormLabel className={localContent?.filtroContesto ? "" : "mr-2"} formLabelSize="sm" htmlFor="filters">Filtri contesto</FormLabel>
+      <div className="space-y-3">
         {(localContent?.filtriContesto || []).map((filter: FilterConditionContesto, index: number) => (
           <div key={index} className="flex items-center space-x-2 mb-2">
             <FormInput
@@ -988,12 +700,13 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             />
           </div>
         ))}
-        <Button className={localContent?.filtroContesto ? "ml-2" : ""} variant="primary" size="xs" onClick={addFiltroContesto}>
+        <Button variant="outline-secondary" size="xs" onClick={addFiltroContesto}>
           Aggiungi Filtro di contesto
         </Button>
       </div>
-      <hr className="my-4 border-primary opacity-30" />
-      <div className="m-4 cursor-pointer font-semibold">
+      </SettingsSection>
+      <SettingsSection title="Sfondo" defaultExpanded={false}>
+      <div className="space-y-3">
 
         <FormLabel formLabelSize="sm" htmlFor="backgroundColor_div">Seleziona tipo di sfondo</FormLabel>
         <FormSelect
@@ -1041,7 +754,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                 <img
                   src={localContent?.backgroundImage}
                   alt="Background"
-                  className="max-w-full rounded-control shadow-md" />
+                  className="max-w-full rounded-control border border-slate-200" />
                 <IconButton
                   icona="Trash2"
                   etichetta="Rimuovi immagine di sfondo"
@@ -1055,11 +768,10 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
           </>
         )}
       </div>
+      </SettingsSection>
+      <SettingsSection title="Logo" defaultExpanded={false}>
 
-      <hr className="my-4 border-primary opacity-30" />
-
-      <div className="m-4 cursor-pointer font-semibold">
-        Logo
+      <div className="space-y-3">
         {!localContent?.logo?.srcLogoCarosello && (
           <div className="mt-4">
             <FileUploadArea
@@ -1080,7 +792,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             <img
               src={localContent?.logo.srcLogoCarosello}
               alt="Logo Carosello"
-              className="max-w-full rounded-control shadow-md" />
+              className="max-w-full rounded-control border border-slate-200" />
             <IconButton
               icona="Trash2"
               etichetta="Rimuovi logo"
@@ -1107,7 +819,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             placeholder="Altezza"
             className="w-1/2" />
         </div>
-        <hr className="my-4 border-primary opacity-10" />
+        
         <FormLabel formLabelSize="sm" htmlFor="posizioneLogoRispettoAlTitolo">Posizione Logo Rispetto al Titolo</FormLabel>
         <FormSelect
           formSelectSize="sm"
@@ -1121,12 +833,11 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
           <option value="right">A destra</option>
         </FormSelect>
       </div>
+      </SettingsSection>
+      <SettingsSection title="Forzatura degli stili" defaultExpanded={false}>
 
-      <hr className="my-4 border-primary opacity-30" />
-
-      <div className="m-4 cursor-pointer font-semibold flex flex-col">
-        Forzatura degli stili
-        <Button onClick={() => addForcedStyles(localContent?.options?.forcedStyles !== undefined ? localContent?.options?.forcedStyles.length : 0)} className="mt-4" variant="primary" size="sm">
+      <div className="space-y-3">
+        <Button onClick={() => addForcedStyles(localContent?.options?.forcedStyles !== undefined ? localContent?.options?.forcedStyles.length : 0)} className="mt-4" variant="outline-secondary" size="sm">
           Aggiungi forzatura stile
         </Button>
         <Disclosure.Group as="div" variant="boxed" className="mt-4">
@@ -1145,7 +856,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                     ...localContent?.options,
                     forcedStyles: updatedForcedStyles,
                   });
-                }} className="col-span-2" variant="primary" size="sm">
+                }} className="col-span-2" variant="outline-secondary" size="sm">
                   Aggiungi campo
                 </Button>
                 {forcedStyle?.campi?.map((campo, i) => (
@@ -1305,15 +1016,13 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
             </Disclosure>
           ))}
         </Disclosure.Group>
-      </div >
-      <hr className="my-4 border-primary opacity-30" />
-      <div className="m-4 cursor-pointer font-semibold">
-        <FormLabel formLabelSize="sm" htmlFor="forzaturaBox">
-          Forzatura dei box
-        </FormLabel>
+      </div>
+      </SettingsSection>
+      <SettingsSection title="Forzatura dei box" defaultExpanded={false}>
+      <div className="space-y-3">
         <FormSelect
           formSelectSize="sm"
-          id="forzaturaBox"
+          aria-label="Stile dei box"
           value={localContent?.options?.forzaturaBox || ""}
           onChange={(e) => handleChange("options", {
             ...localContent?.options,
@@ -1328,7 +1037,8 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
           ))}
         </FormSelect>
       </div>
-    </motion.div>
+      </SettingsSection>
+    </div>
   );
 };
 

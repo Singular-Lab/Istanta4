@@ -40,6 +40,8 @@ interface CarouselContainerProps {
   isEditor?: boolean;
   idAreaProps?: string;
   idCanaleProps?: string;
+  /** Il workspace, dove l'indirizzo della pagina non lo dice. */
+  idWorkspaceProps?: string;
 }
 
 const CarouselContainer: React.FC<CarouselContainerProps> = memo(function CarouselContainer({
@@ -50,6 +52,7 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
   isEditor,
   idAreaProps,
   idCanaleProps,
+  idWorkspaceProps,
 }) {
 
   const { t } = useTranslation();
@@ -74,7 +77,7 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
   const idGDO = url.searchParams.get('idGDO');
   const idPV = url.searchParams.get('idPV');
   const idSitemap = url.searchParams.get('idSitemap');
-  const idWorkspace = url.searchParams.get('id');
+  const idWorkspace = idWorkspaceProps ?? url.searchParams.get('id');
   const date = url.searchParams.get("date") || datiSsr?.giorno || dayjs().format("YYYY-MM-DD");
 
   const itemMemo = useMemo(() => item, [item]);

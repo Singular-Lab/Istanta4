@@ -8,7 +8,7 @@
  * src/themes/tema.test.ts esegue questo file e lo confronta.
  */
 (function () {
-  var PERCORSI_SENZA_TEMA = ["/webpliant", "/display", "/webliant/workspace/editor"];
+  var PERCORSI_SENZA_TEMA = ["/webpliant", "/display"];
   var percorso = window.location.pathname;
   var escluso = PERCORSI_SENZA_TEMA.some(function (p) {
     return percorso === p || percorso.indexOf(p + "/") === 0;
