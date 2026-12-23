@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { scriviNellEditor } from "@/components/Base/EditorCompatto/perTest";
 import type { KitCalendario, PeriodoCalendario, PromoCalendario } from "../../../lib/consultazione/calendarioPromo";
 import type { NotaLineaDelTempo } from "../../../lib/note/note";
 
@@ -670,12 +671,13 @@ describe("Calendario promo", () => {
       expect(within(note).getByRole("alert")).toHaveTextContent("Scrivi il testo della nota.");
       expect(finti.crea).not.toHaveBeenCalled();
 
-      fireEvent.change(within(note).getByRole("textbox", { name: "Nuova nota sulla promozione" }), { target: { value: "  Volantino da rivedere  " } });
+      const area = await within(note).findByRole("textbox", { name: "Nuova nota sulla promozione" });
+      await scriviNellEditor(area, "  Volantino da rivedere  ");
       await act(async () => {
         fireEvent.click(within(note).getByRole("button", { name: "Aggiungi nota" }));
       });
       expect(finti.crea).toHaveBeenCalledWith({ idPromo: "p2611", testo: "Volantino da rivedere" });
-      expect(within(note).getByRole("textbox", { name: "Nuova nota sulla promozione" })).toHaveValue("");
+      await waitFor(() => expect(area).toHaveTextContent(""));
     });
 
     it("il Superadmin senza GDO legge le note del giorno ma non ne scrive", () => {

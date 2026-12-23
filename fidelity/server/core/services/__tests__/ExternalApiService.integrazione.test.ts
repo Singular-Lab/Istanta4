@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
 import { creaFile, creaTipoExport } from '../../../__tests__/integrazione/dati';
 import type { FilterConditionDTO } from '../../dto';
+import { FilesRuntime } from '../../models/files_runtime';
 import { ExternalApiService } from '../ExternalApiService';
 
 // File restituiti al Plugin da POST /api/external/files, sul PostgreSQL vero: i filtri sui metadati
@@ -35,6 +36,14 @@ describeConDatabase('ExternalApiService.getFiles sul database', () => {
 
     expect(risposta.files.map(f => f.nome)).not.toContain('vol-errore');
     expect(risposta.conteggio).toBe(4);
+  });
+
+  it('le direttive formattate arrivano ai plugin come testo', async () => {
+    await FilesRuntime.update({ direttive: '<p><strong>300 dpi</strong></p><ul><li>senza logo</li></ul>' }, { where: { nome: 'vol-orto' } });
+
+    const { files } = await service.getFiles({ tipo_export: ['VOL'] });
+
+    expect(files.find(f => f.nome === 'vol-orto')?.direttive).toBe('300 dpi\n- senza logo');
   });
 
   it('con un tipo di export restituisce solo quel tipo', async () => {

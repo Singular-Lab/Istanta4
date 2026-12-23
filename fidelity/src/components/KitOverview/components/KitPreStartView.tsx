@@ -8,6 +8,7 @@ import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { formatData, formatNumero } from "@/utils/format";
 import { FC } from "react";
+import { testoInRiga } from "../../../../lib/testo/testoFormattato";
 import { KitPreStartViewProps } from "../types";
 import HeroBanner from "./HeroBanner";
 import InfoBadges from "./InfoBadges";
@@ -97,7 +98,7 @@ const KitPreStartView: FC<KitPreStartViewProps> = ({
                     </div>
                     <div className="min-w-0 flex-1">
                       <TestoTroncato testo={file.nome || file.nome_originale || "File"} className="text-sm font-medium text-slate-700" />
-                      {file.direttive && <TestoTroncato testo={file.direttive} className="text-xs text-slate-400" />}
+                      {file.direttive && <TestoTroncato testo={testoInRiga(file.direttive)} className="text-xs text-slate-400" />}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {(file.tipo_export_codice || file.tipo_export) && (

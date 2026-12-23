@@ -614,7 +614,7 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
                 {state.miniContent}
               </div>
               {referenza.contenutiAggiuntivi?.map((ca) => (
-                <div style={{backgroundColor:ca.contenuto.sfondoLogo}} className={clsx(styleWp["wp-flip_container_value"],"mb-4")} key={ca.guidId}>
+                <div style={{backgroundColor:ca.contenuto.sfondoLogo}} className={clsx(styleWp["wp-flip_container_value"],"testo-formattato mb-4")} key={ca.guidId}>
                   {ca.contenuto.logo || ca.contenuto.logoUrl ? (
                     <img
                       alt={ca.guidId}

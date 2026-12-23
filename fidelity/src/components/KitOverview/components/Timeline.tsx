@@ -1,6 +1,7 @@
 import Sezione from "@/components/Base/Sezione";
 import EmptyState from "@/components/EmptyState";
 import { FC, useMemo } from "react";
+import { testoInRiga } from "../../../../lib/testo/testoFormattato";
 import { getTimelineIconConfig } from "../config/stateConfig";
 import { TimelineEvent, TimelineProps } from "../types";
 import TimelineItem from "./TimelineItem";
@@ -96,7 +97,7 @@ export const buildTimelineEvents = (
             type,
             timestamp: new Date(log.data_notifica),
             title: log.azione,
-            description: log.messaggio || undefined
+            description: testoInRiga(log.messaggio) || undefined
           });
         });
       }

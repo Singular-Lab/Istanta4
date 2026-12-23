@@ -8,6 +8,7 @@ import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
+import TestoFormattato from "@/components/Base/TestoFormattato";
 import EmptyState from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
 import { PERMISSIONS } from "@/constants/permissions";
@@ -178,7 +179,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
       </div>
 
       {/* Direttive */}
-      {file.direttive && <p className="text-sm text-slate-500 mb-4 pl-12">{file.direttive}</p>}
+      {file.direttive && <TestoFormattato testo={file.direttive} className="mb-4 pl-12 text-sm text-slate-500" />}
 
       {/* Select tipo export + Dropzone */}
       <div className="flex flex-col sm:flex-row gap-3">

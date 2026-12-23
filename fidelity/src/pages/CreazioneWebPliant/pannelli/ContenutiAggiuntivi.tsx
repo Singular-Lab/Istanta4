@@ -163,7 +163,7 @@ function FormContenuto({ iniziale, onChiudi }: FormContenutoProps) {
         </div>
         <div>
           <FormLabel>Descrizione</FormLabel>
-          <ClassicEditor className="sempre-chiaro rounded-md bg-white" value={descrizione} onChange={(testo) => aggiornaDettagli({ descrizione: testo })} />
+          <ClassicEditor etichetta="Descrizione" value={descrizione} onChange={(testo) => aggiornaDettagli({ descrizione: testo })} />
         </div>
         <section>
           <h3 className="title-card mb-2">Regole</h3>

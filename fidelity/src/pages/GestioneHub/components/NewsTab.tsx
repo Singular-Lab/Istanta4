@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import ElencoDati from "@/components/Base/ElencoDati";
@@ -14,6 +15,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { HUB_QUERY_KEYS, useFetchAllRuoliGDO, useFetchHubNewsAdmin } from "@/query/query";
 import { formatDataOra } from "@/utils/format";
 import { sanitizeHtml } from "@/utils/sanitizeHtml";
+import { haColoriPropri } from "@/utils/testoFormattato";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ServerCall } from "../../../../lib/server_call";
@@ -311,7 +313,11 @@ const NewsTab = () => {
 
               {/* Anteprima del contenuto */}
               <div
-                className="max-h-20 overflow-hidden px-4 pb-4 text-sm leading-relaxed text-slate-500 [&_a]:text-primary [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-4"
+                className={clsx(
+                  "testo-formattato max-h-20 overflow-hidden px-4 pb-4 text-sm leading-relaxed text-slate-500",
+                  // I colori scelti da chi scrive sono pensati per un fondo chiaro
+                  haColoriPropri(sanitizedContent) && "sempre-chiaro rounded-control bg-white"
+                )}
                 dangerouslySetInnerHTML={{ __html: sanitizedContent }}
               />
 

@@ -1,4 +1,5 @@
-import { FormField, FormInput, FormSelect, FormTextarea } from "@/components/Base/Form";
+import EditorCompatto from "@/components/Base/EditorCompatto";
+import { FormField, FormInput, FormSelect } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 
@@ -27,7 +28,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { useFetchAddestramenti, useFetchDatiNamingConventionFromIstanta, useFetchNamingConventions } from "@/query/query";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useMutation } from "@tanstack/react-query";
-import { Resolver, SubmitHandler, useForm } from "react-hook-form";
+import { Controller, Resolver, SubmitHandler, useForm } from "react-hook-form";
 import * as yup from "yup";
 import { MODALITA_TIPO_EXPORT, TIPO_LAVORAZIONE } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
@@ -55,7 +56,7 @@ const schemaFormati: yup.ObjectSchema<FormatiResponseDTO> = yup.object().shape({
   id: yup.string().optional(),
   nome: yup.string().required("Il nome è obbligatorio"),
   codice: yup.string().required("Il codice è obbligatorio"),
-  descrizione: yup.string().required("La descrizione è obbligatoria"),
+  descrizione: yup.string().required("La descrizione è obbligatoria").max(255, "Massimo 255 caratteri, formattazione compresa"),
   tipo_lavorazione: yup.number().transform(value => (isNaN(value) || value === null || value === undefined) ? undefined : Number(value)).required('Il tipo di lavorazione è obbligatorio').oneOf([1, 2], 'Seleziona un tipo di lavorazione valido'),
   updatedat: yup.date().optional(),
   createdat: yup.date().optional(),
@@ -160,7 +161,7 @@ function Main() {
     resolver: yupResolver(schematipidiexport),
   });
 
-  const { register: registerFormati, handleSubmit: handleSubmitFormati, formState: { errors: errorsFormati }, reset: resetFormati, watch: watchFormati } = useForm<FormatiResponseDTO>({
+  const { register: registerFormati, handleSubmit: handleSubmitFormati, formState: { errors: errorsFormati }, reset: resetFormati, watch: watchFormati, control: controlFormati } = useForm<FormatiResponseDTO>({
     resolver: yupResolver(schemaFormati),
   });
 
@@ -419,9 +420,15 @@ function Main() {
               <FormField etichetta="Codice" obbligatorio errore={errorsFormati.codice?.message}>
                 <FormInput placeholder="Codice" id="codice_formato" {...registerFormati("codice")} />
               </FormField>
-              <FormField className="col-span-2" etichetta="Descrizione" obbligatorio errore={errorsFormati.descrizione?.message}>
-                <FormTextarea placeholder="Descrizione" id="descrizione_formato" {...registerFormati("descrizione")} />
-              </FormField>
+              <Controller
+                control={controlFormati}
+                name="descrizione"
+                render={({ field }) => (
+                  <FormField className="col-span-2" etichetta="Descrizione" obbligatorio errore={errorsFormati.descrizione?.message}>
+                    <EditorCompatto etichetta="Descrizione" placeholder="Descrizione" id="descrizione_formato" value={field.value} onChange={field.onChange} />
+                  </FormField>
+                )}
+              />
               <FormField className="col-span-2" etichetta="Tipo di formato" obbligatorio errore={errorsFormati.tipo_lavorazione?.message}>
                 <FormSelect id="tipi_formato" defaultValue={0} {...registerFormati("tipo_lavorazione")}>
                   <option value="">Seleziona un tipo</option>

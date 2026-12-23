@@ -1999,22 +1999,6 @@
       "count": 3
     }
   },
-  "src/components/Base/Ckeditor/ClassicEditor/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 17
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/components/Base/Ckeditor/ClassicEditor/plugins/ToolbarPlugin.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/Base/Dock/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -2124,11 +2108,6 @@
     }
   },
   "src/components/ErrorPage/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/FilesKit/FilesKit.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }

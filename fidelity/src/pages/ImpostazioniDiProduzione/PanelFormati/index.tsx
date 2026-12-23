@@ -1,10 +1,12 @@
 import Badge from '@/components/Base/Badge';
 import Button from '@/components/Base/Button';
-import { FormField, FormInput, FormSelect, FormTextarea } from '@/components/Base/Form';
+import EditorCompatto from '@/components/Base/EditorCompatto';
+import { FormField, FormInput, FormSelect } from '@/components/Base/Form';
 import { Dialog } from "@/components/Base/Headless";
 import IconButton from '@/components/Base/IconButton';
 import Table from '@/components/Base/Table';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import TestoFormattato from '@/components/Base/TestoFormattato';
 import { valoreOAssente } from '@/utils/format';
 import PannelloElenco from '../PannelloElenco';
 import { useNotification } from '@/context/NotificationContext';
@@ -12,9 +14,10 @@ import { useFetchFormati } from '@/query/query';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useMutation } from '@tanstack/react-query';
 import { forwardRef, useImperativeHandle, useState } from 'react';
-import { SubmitHandler, useForm } from 'react-hook-form';
+import { Controller, SubmitHandler, useForm } from 'react-hook-form';
 import * as yup from 'yup';
 import { TIPO_LAVORAZIONE } from '../../../../lib/enums';
+import { testoInRiga } from '../../../../lib/testo/testoFormattato';
 import { ServerCall } from '../../../../lib/server_call';
 import { FormatiResponseDTO } from '../../../../server/core/dto';
 
@@ -37,7 +40,7 @@ export interface PanelFormatiRefHandle {
 const schemaFormati = yup.object().shape({
   nome: yup.string().required("Il nome è obbligatorio").max(100, "Massimo 100 caratteri"),
   codice: yup.string().required("Il codice è obbligatorio").max(50, "Massimo 50 caratteri"),
-  descrizione: yup.string().required("La descrizione è obbligatoria").max(255, "Massimo 255 caratteri"),
+  descrizione: yup.string().required("La descrizione è obbligatoria").max(255, "Massimo 255 caratteri, formattazione compresa"),
   tipo_lavorazione: yup.number().transform(value => (isNaN(value) || value === null || value === undefined) ? undefined : Number(value)).required('Il tipo di lavorazione è obbligatorio').oneOf(Object.values(TIPO_LAVORAZIONE).filter(v => typeof v === 'number') as number[], 'Seleziona un tipo di lavorazione valido'),
   id: yup.string().optional(),
   createdat: yup.date().optional(),
@@ -66,6 +69,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
     handleSubmit: handleSubmitModifica,
     formState: { errors: errorsModifica },
     reset: resetModificaForm,
+    control: controlModifica,
   } = useForm<FormatiFormData>({
     resolver: yupResolver(schemaFormati),
   });
@@ -83,7 +87,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
   const filteredFormati = formati?.filter(formato => {
     const matchesSearch = formato.nome?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       formato.codice?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      formato.descrizione?.toLowerCase().includes(searchTerm.toLowerCase());
+      testoInRiga(formato.descrizione).toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesFilter = filterTipo === '' || formato.tipo_lavorazione?.toString() === filterTipo;
 
@@ -218,9 +222,15 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
               <FormField className="col-span-12 sm:col-span-6" etichetta="Codice" obbligatorio errore={errorsModifica.codice?.message}>
                 <FormInput id="modifica-codice-formato" type="text" {...registerModifica("codice")} />
               </FormField>
-              <FormField className="col-span-12" etichetta="Descrizione" obbligatorio errore={errorsModifica.descrizione?.message}>
-                <FormTextarea id="modifica-descrizione-formato" rows={3} {...registerModifica("descrizione")} />
-              </FormField>
+              <Controller
+                control={controlModifica}
+                name="descrizione"
+                render={({ field }) => (
+                  <FormField className="col-span-12" etichetta="Descrizione" obbligatorio errore={errorsModifica.descrizione?.message}>
+                    <EditorCompatto etichetta="Descrizione" id="modifica-descrizione-formato" value={field.value} onChange={field.onChange} />
+                  </FormField>
+                )}
+              />
               <FormField className="col-span-12" etichetta="Tipo lavorazione" obbligatorio errore={errorsModifica.tipo_lavorazione?.message}>
                 <FormSelect id="modifica-tipo-lavorazione" {...registerModifica("tipo_lavorazione")}>
                   <option value="">Seleziona un tipo</option>
@@ -301,7 +311,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
             </Table.Td>
             <Table.Td>
               <div className="line-clamp-2 max-w-xs text-sm text-slate-600">
-                {valoreOAssente(formato.descrizione)}
+                {formato.descrizione ? <TestoFormattato testo={formato.descrizione} /> : valoreOAssente(formato.descrizione)}
               </div>
             </Table.Td>
             <Table.Td>

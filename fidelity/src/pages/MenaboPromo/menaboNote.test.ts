@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anteprimaNote } from "./menaboNote";
+import { anteprimaNote, notaConTesto } from "./menaboNote";
 
 describe("suggerimento della linguetta delle note (task 769e2865)", () => {
     it("una nota: il conteggio al singolare e la sua prima riga", () => {
@@ -20,5 +20,16 @@ describe("suggerimento della linguetta delle note (task 769e2865)", () => {
         const r = anteprimaNote([{ text: lunga }]);
         expect(r).toContain("...");
         expect(r.length).toBeLessThan(100);
+    });
+
+    it("di una nota formattata mostra il testo, senza i tag", () => {
+        expect(anteprimaNote([{ text: "<p><strong>Foto</strong> da cambiare</p><p>altro</p>" }])).toBe("1 nota - \"Foto da cambiare\", clicca per aprire");
+    });
+});
+
+describe("notaConTesto", () => {
+    it("scarta le note vuote, anche formattate", () => {
+        expect([{ text: " " }, { text: "<p><br></p>" }, {}, null].some(notaConTesto)).toBe(false);
+        expect(notaConTesto({ text: "<p>Foto</p>" })).toBe(true);
     });
 });

@@ -32,6 +32,16 @@ describe('testo della nota', () => {
     expect(problemaTestoNota('a'.repeat(2001))).toBe('La nota può avere al massimo 2000 caratteri.');
   });
 
+  it('la formattazione non conta fra i 2000 caratteri, ma una nota senza testo resta vuota', () => {
+    expect(problemaTestoNota(`<p><strong>${'a'.repeat(2000)}</strong></p>`)).toBeNull();
+    expect(problemaTestoNota(`<p><strong>${'a'.repeat(2001)}</strong></p>`)).toBe('La nota può avere al massimo 2000 caratteri.');
+    expect(problemaTestoNota('<p><br></p>')).toBe('Scrivi il testo della nota.');
+  });
+
+  it('rifiuta una formattazione sproporzionata', () => {
+    expect(problemaTestoNota(`<p>${'<strong></strong>'.repeat(2000)}a</p>`)).toBe('La nota ha troppa formattazione: semplificala.');
+  });
+
   it('il testo si salva senza spazi ai lati', () => {
     expect(testoNota('  Consegna anticipata al 12  ')).toBe('Consegna anticipata al 12');
   });

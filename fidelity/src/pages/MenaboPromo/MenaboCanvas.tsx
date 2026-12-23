@@ -7,7 +7,7 @@ import {
 } from "@/components/Base/ContextMenu";
 import Button from "@/components/Base/Button";
 import Dialog from "@/components/Base/Headless/Dialog";
-import { FormTextarea } from "@/components/Base/Form";
+import EditorCompatto from "@/components/Base/EditorCompatto";
 import Menu from "@/components/Base/Headless/Menu";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
@@ -19,7 +19,7 @@ import type { MenaboLayoutDivisioneSalvata, MenaboLayoutSalvato, RegoleMenabo } 
 import { useUser } from "../../context/UserContext";
 import AnteprimaReferenze, { cleanRecordText, hexToRgba, type RecordPreviewItem, type SchedaAnteprima } from "./AnteprimaReferenze";
 import { ricollegaElementiSalvati } from "./menaboChiavi";
-import { anteprimaNote } from "./menaboNote";
+import { anteprimaNote, notaConTesto } from "./menaboNote";
 import { pagineDelGruppo, referenzeDellaPagina } from "./menaboSelezione";
 import { alternaGruppoDaUnire, altrePagineDellUnione, filtraGruppiUnibili, gruppiDellUnione, normalizzaUnioni, numeroDelleUnioni, nuovoUnioneId, raggruppaPerUnione, rimandoAltrePagine, sciogliUnione, unisciGruppi } from "./menaboUnioni";
 // ── Document dimensions (A4 in points at 72 dpi) ──────────────────────────
@@ -627,7 +627,7 @@ export default function MenaboCanvas({
             const arr: PageNote[] = [];
             if (Array.isArray(page.notes)) {
                 page.notes.forEach(n => {
-                    if (n?.text?.trim()) arr.push({ id: n.id || makeNoteId(), text: n.text });
+                    if (notaConTesto(n)) arr.push({ id: n.id || makeNoteId(), text: n.text });
                 });
             } else if (typeof page.note === "string" && page.note.trim()) {
                 // Migrazione dalla vecchia singola nota.
@@ -1252,7 +1252,7 @@ export default function MenaboCanvas({
     const closeNotesPanel = useCallback((pageIndex: number) => {
         setOpenNotesPage(prev => (prev === pageIndex ? null : prev));
         setPageNotes(prev => {
-            const arr = (prev[pageIndex] ?? []).filter(n => n.text.trim().length > 0);
+            const arr = (prev[pageIndex] ?? []).filter(notaConTesto);
             const next = { ...prev };
             if (arr.length > 0) next[pageIndex] = arr;
             else delete next[pageIndex];
@@ -1311,8 +1311,9 @@ export default function MenaboCanvas({
 
     useEffect(() => {
         const fn = (e: KeyboardEvent) => {
-            const tag = (document.activeElement as HTMLElement)?.tagName;
-            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+            const attivo = document.activeElement;
+            // Anche nella barra dell'editor delle note Canc e Annulla non toccano il canvas
+            if (attivo?.closest("input, textarea, select, [contenteditable='true'], [role='toolbar']")) return;
 
             const isMod = e.metaKey || e.ctrlKey;
             const key = e.key.toLowerCase();
@@ -1361,7 +1362,7 @@ export default function MenaboCanvas({
                     referenzePerPagina: getMaxCellsForPage(pageIndex),
                     regoleLabelHidden: !!hiddenRegoleLabelPages[pageIndex],
                     notes: (() => {
-                        const valid = (pageNotes[pageIndex] ?? []).filter(n => n.text.trim().length > 0);
+                        const valid = (pageNotes[pageIndex] ?? []).filter(notaConTesto);
                         return valid.length > 0 ? valid : undefined;
                     })(),
                     label: pageLabel && labelSource
@@ -2308,20 +2309,18 @@ export default function MenaboCanvas({
                                                                                             misura="sm"
                                                                                             onClick={() => {
                                                                                                 // Una nota vuota si toglie subito: non c'è niente da perdere.
-                                                                                                if (note.text.trim() === "") removePageNote(pageIdx, note.id);
+                                                                                                if (!notaConTesto(note)) removePageNote(pageIdx, note.id);
                                                                                                 else setConfermaEliminaNota(note.id);
                                                                                             }}
                                                                                         />
                                                                                     )}
                                                                                 </div>
-                                                                                <FormTextarea
+                                                                                <EditorCompatto
+                                                                                    etichetta={`Testo della nota ${noteIdx + 1}`}
                                                                                     autoFocus={noteIdx === notes.length - 1}
-                                                                                    borderless
-                                                                                    rows={4}
                                                                                     value={note.text}
-                                                                                    onChange={e => updatePageNote(pageIdx, note.id, e.target.value)}
+                                                                                    onChange={testo => updatePageNote(pageIdx, note.id, testo)}
                                                                                     placeholder="Scrivi un promemoria..."
-                                                                                    className="min-h-[88px] resize-none bg-transparent px-1 py-0 text-xs leading-relaxed text-slate-700 shadow-none placeholder:text-slate-400 focus:ring-0"
                                                                                 />
                                                                             </div>
                                                                         ))}
