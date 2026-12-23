@@ -40,7 +40,8 @@ test("nella scheda di revisione Coop il marchio e' Brand e il tipo e' Tipo/Gusto
 //cambiare. Ogni altra differenza fra i due archivi il test la segnala ancora.
 //TASK-c4fdc17b: e le opzioni del report dell'importazione che vuole solo Edro21: la natura dello scatto, niente
 //azioni dirette e niente "Salva". Nell'ordine in cui stanno nel file.
-const SOLO_EDRO21 = ["getNaturaScattoNelReport", "nascondiAzioniDiretteReport", "getOpzioniImportazioneEscluse", "preparaRevisioniDaSalvare"];
+//IST-632: e il report con il tipo DIFF, l'ordine delle colonne e il CSV delle DIFF dalla vista Tutti.
+const SOLO_EDRO21 = ["getNaturaScattoNelReport", "getImpostazioniReport", "nascondiAzioniDiretteReport", "getOpzioniImportazioneEscluse", "preparaRevisioniDaSalvare"];
 
 //TASK-110bdfa0: le funzioni che Coop ha diverse da Edro21, o solo sue, per scelta: le colonne del report
 //dell'importazione (tema e settore al posto del segmento, senza la colonna Alterazioni).
@@ -94,7 +95,7 @@ test("TASK-110bdfa0: nel report dell'importazione Coop vede tema e settore, non 
     const coop = archivio("coopfi");
     assert.match(coop, /getParametriReport\(\) \{\n        return \["tema", "settore", "reparto", "Referenza\.Ean"\];/);
     assert.match(coop, /getColonneCoreEscluseReport\(\) \{\n        return \["Alterazioni"\];/);
-    //IST-532: Edro21 ha le sue colonne, senza segmento e Referenza.Ean.
-    assert.match(archivio("edro21"), /getParametriReport\(\) \{\n        return \["Scatto\.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto"\];/);
+    //IST-532: Edro21 ha le sue colonne, senza segmento e Referenza.Ean. IST-632: con meccanica_origine.
+    assert.match(archivio("edro21"), /getParametriReport\(\) \{\n        return \["Scatto\.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto", "meccanica_origine"\];/);
     assert.doesNotMatch(archivio("edro21"), /getColonneCoreEscluseReport/);
 });

@@ -269,7 +269,8 @@ public class ReportImportazioneTests : IDisposable
         DbConfronto Conf(string cliente) => JsonConvert.DeserializeObject<DbConfronto>(
             File.ReadAllText(DllAgenziaLibTests.TrovaFile($"Istanta/wwwroot/external_source/{cliente}/SourceConfronto.json")))!;
 
-        Assert.Equal(new[] { "Scatto.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto" }, Conf("Edro21").colonneDelReport);
+        //IST-632: anche meccanica_origine.
+        Assert.Equal(new[] { "Scatto.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto", "meccanica_origine" }, Conf("Edro21").colonneDelReport);
         Assert.Empty(Conf("Coopfi").colonneDelReport);
         Assert.Empty(JsonConvert.DeserializeObject<DbConfronto>("{\"campiDiControllo\":[]}")!.colonneDelReport);
 
