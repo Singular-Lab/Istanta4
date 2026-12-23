@@ -37,6 +37,8 @@ const MOTORE = ["confrontoBox", "confrontoBoxCompiledFieldPreAnalisi", "mappatur
     "fotoDelDatoDaConfrontare",
     //Le differenze di una foto collegata nel box: collegamento rotto, file assente, non corrispondente.
     "segnalazioniFotoCollegata",
+    //IST-642: la dicitura della foto con lo stesso nome e un file nuovo sul server, per la scheda.
+    "NUOVA_VERSIONE_SUL_SERVER",
     //I20-1124: la mappa delle versioni precedenti dei box, per il Report Integrita'.
     "mappaturaVersioniPrecedenti",
     //I20-1140: il testo dei loghi idms dichiarati dal plugin di agenzia, confrontato col dato.

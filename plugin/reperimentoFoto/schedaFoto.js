@@ -4809,7 +4809,8 @@ const schedaFoto = {
     /// Le differenze di una foto primaria o secondaria che l'operatore ha cambiato nel box: lo stesso
     /// nome con un file diverso, o una foto del box che il dato non ha. Il box e' giusto, e' il dato di
     /// Istanta che va aggiornato. Le diciture sono quelle della preanalisi (confronti.js).
-    FOTO_DEL_BOX_DA_PORTARE: ["foto non corrispondente nel box:", "foto in più nel box:"],
+    FOTO_DEL_BOX_DA_PORTARE: ["foto non corrispondente nel box:", "foto in più nel box:",
+        "è stata caricata una nuova versione di questa foto sul server:"],
 
     /// Testi dell'azione, per la finestra delle differenze e per Foto P/S.
     TESTI_FOTO_DEL_BOX: {

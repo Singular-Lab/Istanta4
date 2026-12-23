@@ -1914,10 +1914,17 @@ const confronti = {
     ///   "foto da ricollegare", con il percorso nei Links per il ricollegamento dalla finestra
     ///   della scheda (i percorsi non si mostrano: all'operatore basta sapere che va ricollegata);
     /// - collegamento rotto e file assente: foto mancante nella cartella di lavorazione;
-    /// - altrimenti la regola di sempre: link non aggiornato o hash diverso, non corrispondente.
+    /// - stesso nome e impronta diversa da quella di Istanta (tutte e due presenti): sul server c'e'
+    ///   una nuova versione della foto, e la scheda lo dice con parole sue invece del generico
+    ///   "non corrispondente" (IST-642);
+    /// - altrimenti la regola di sempre: link non aggiornato o impronta mancante, non corrispondente.
     /// Prima un collegamento rotto diventava "mancante nella cartella" anche col file nei Links, e
     /// siccome senza file l'hash e' nullo usciva anche "non corrispondente": due segnalazioni per
     /// una causa sola, e la prima sbagliata.
+    /// Prefisso della differenza "stesso nome, file diverso da quello di Istanta" (IST-642): la
+    /// usano anche schedaRef e schedaFoto per offrire gli stessi pulsanti di "non corrispondente".
+    NUOVA_VERSIONE_SUL_SERVER: "è stata caricata una nuova versione di questa foto sul server:",
+
     segnalazioniFotoCollegata(foto, esitoLink, fileNeiLinks, percorsoNeiLinks) {
         var nome = foto == null || foto.nomeFoto == null ? "" : String(foto.nomeFoto);
         var esito = esitoLink || {};
@@ -1932,6 +1939,9 @@ const confronti = {
         }
         var hashBox = esito.hash ? String(esito.hash).toUpperCase() : null;
         var hashDato = foto != null && foto.hash ? String(foto.hash).toUpperCase() : null;
+        if (hashBox != null && hashDato != null && hashDato != hashBox) {
+            return [{ label: nome, difference: confronti.NUOVA_VERSIONE_SUL_SERVER + " " + nome }];
+        }
         if (esito.mismatch || hashDato != hashBox) {
             return [{ label: nome, difference: "foto non corrispondente nel box: " + nome }];
         }
