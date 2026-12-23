@@ -306,6 +306,12 @@ class InddEvents {
                                 if (ordinePagine != null) {
                                     me.ultimoOrdinePagine = { identita: identita, ordine: ordinePagine };
                                 }
+                                //IST-629: anche i box della schermata delle segnalazioni aperta: se uno e' uscito
+                                //dal documento (svuotato, eliminato in InDesign) la schermata si rilegge.
+                                if (typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null
+                                    && typeof SchermataSegnalazioni.ricontrollaBoxSpariti === "function") {
+                                    SchermataSegnalazioni.ricontrollaBoxSpariti();
+                                }
                             }
 
 

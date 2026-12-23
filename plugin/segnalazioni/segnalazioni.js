@@ -414,7 +414,21 @@ const Segnalazioni = {
             }
         });
         if (haBollino) {
-            risultato.push({ pagina: nomePagina, box: gruppo, voci: etichettaSegnalazioni.senzaDoppioni(nuove.concat(vecchie)) });
+            const lettura = { pagina: nomePagina, box: gruppo, voci: etichettaSegnalazioni.senzaDoppioni(nuove.concat(vecchie)) };
+            //IST-629: il gruppo viene da collezione.item(i), che per InDesign e' "il gruppo in posizione i":
+            //eliminato il box, lo stesso riferimento passa al gruppo dopo, valido. L'id letto adesso dice
+            //poi se il riferimento parla ancora dello stesso box (SchermataSegnalazioni.pagineDeiBoxSpariti).
+            let idBox = null;
+            try {
+                idBox = gruppo.id;
+            }
+            catch (e) {
+                idBox = null;
+            }
+            if (idBox != null) {
+                lettura.idBox = idBox;
+            }
+            risultato.push(lettura);
         }
         if (livelliSotto > 0) {
             elenco(gruppo.groups).forEach(interno => Segnalazioni._bolliniNelGruppo(interno, nomePagina, livelliSotto - 1, risultato));

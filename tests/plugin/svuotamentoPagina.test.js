@@ -347,12 +347,16 @@ test("svuotare una pagina aspetta il server, dice se la pagina e' vuota davvero 
 test("«Svuotamento completato» solo se tutte le pagine sono state svuotate", async () => {
     const corpo = indexNew.substring(indexNew.indexOf("async function svuotaPagineConEsito("), indexNew.indexOf("/// Quando l'operatore sceglie la promo, riempie le due tendine"));
     const messaggi = [];
-    const crea = (esiti) => new Function("svuotaPaginaByPageName", "messaggioUtente", corpo + "\nreturn svuotaPagineConEsito;")(
+    //IST-629: dopo lo svuotamento le segnalazioni delle pagine si rileggono (schermata e icona).
+    const riletture = [];
+    const crea = (esiti) => new Function("svuotaPaginaByPageName", "messaggioUtente", "ricontrollaSegnalazioniDopoSvuotamento", corpo + "\nreturn svuotaPagineConEsito;")(
         async (pagina) => esiti[pagina],
-        (testo, stile) => messaggi.push({ testo, stile }));
+        (testo, stile) => messaggi.push({ testo, stile }),
+        (pagine) => riletture.push(pagine));
 
     assert.deepStrictEqual(await crea({ 11: true, 12: true })([11, 12]), []);
     assert.deepStrictEqual(messaggi.pop(), { testo: "Svuotamento completato: pagine 11, 12", stile: "success" });
+    assert.deepStrictEqual(riletture.pop(), [11, 12]);
 
     assert.deepStrictEqual(await crea({ 11: true, 12: false, 13: false })([11, 12, 13]), [12, 13]);
     const errore = messaggi.pop();

@@ -1859,3 +1859,94 @@ test("I20-1261: stesso documento e stessa cartella, la scelta viene dalla memori
         assert.strictEqual(letture, 1);
     });
 });
+
+/* ---- IST-629: box usciti dal documento ---- */
+
+test("IST-629: le pagine dei box spariti, senza doppioni; un box che non risponde conta come sparito", () => {
+    const valido = { isValid: true };
+    const sparito = { isValid: false };
+    const muto = { get isValid() { throw new Error("oggetto eliminato"); } };
+    assert.deepStrictEqual(SchermataSegnalazioni.pagineDeiBoxSpariti([
+        { pagina: "3", box: valido },
+        { pagina: "4", box: sparito },
+        { pagina: 4, box: { isValid: false } },
+        { pagina: "7", box: muto },
+        null
+    ]), ["4", "7"]);
+    assert.deepStrictEqual(SchermataSegnalazioni.pagineDeiBoxSpariti([{ pagina: "3", box: valido }]), []);
+    assert.deepStrictEqual(SchermataSegnalazioni.pagineDeiBoxSpariti(null), []);
+});
+
+/// La schermata aperta finta: elenco con le letture date, _leggi e riempi registrati.
+function conSchermataAperta({ aperta = true, lette = [], documento = "VOL.indd", attivo = "VOL.indd" } = {}, prova) {
+    const chiamate = [];
+    const dati = { lette: lette, documento: documento, pagine: null };
+    const elenco = { length: aperta ? 1 : 0, data: chiave => dati[chiave] };
+    const prima = { $: global.$, leggi: SchermataSegnalazioni._leggi, riempi: SchermataSegnalazioni.riempi, identita: SchermataSegnalazioni._identitaDocumento };
+    global.$ = sel => (sel === "#" + SchermataSegnalazioni.ID_ELENCO ? elenco : { length: 0 });
+    SchermataSegnalazioni._leggi = pagine => { chiamate.push(["leggi", pagine]); return []; };
+    SchermataSegnalazioni.riempi = e => { chiamate.push(["riempi", e === elenco]); };
+    SchermataSegnalazioni._identitaDocumento = () => attivo;
+    try {
+        prova(chiamate);
+    }
+    finally {
+        global.$ = prima.$;
+        SchermataSegnalazioni._leggi = prima.leggi;
+        SchermataSegnalazioni.riempi = prima.riempi;
+        SchermataSegnalazioni._identitaDocumento = prima.identita;
+    }
+}
+
+test("IST-629: un box della schermata aperta e' uscito dal documento: si rileggono le sue pagine e l'elenco", () => {
+    conSchermataAperta({ lette: [{ pagina: "4", box: { isValid: false } }, { pagina: "5", box: { isValid: true } }] }, chiamate => {
+        assert.strictEqual(SchermataSegnalazioni.ricontrollaBoxSpariti(), true);
+        assert.deepStrictEqual(chiamate, [["leggi", ["4"]], ["riempi", true]]);
+    });
+});
+
+test("IST-629: tutti i box al loro posto, schermata chiusa o di un altro documento: niente si rilegge", () => {
+    conSchermataAperta({ lette: [{ pagina: "5", box: { isValid: true } }] }, chiamate => {
+        assert.strictEqual(SchermataSegnalazioni.ricontrollaBoxSpariti(), false);
+        assert.deepStrictEqual(chiamate, []);
+    });
+    conSchermataAperta({ aperta: false, lette: [{ pagina: "4", box: { isValid: false } }] }, chiamate => {
+        assert.strictEqual(SchermataSegnalazioni.ricontrollaBoxSpariti(), false);
+        assert.deepStrictEqual(chiamate, []);
+    });
+    conSchermataAperta({ documento: "ALTRO.indd", lette: [{ pagina: "4", box: { isValid: false } }] }, chiamate => {
+        assert.strictEqual(SchermataSegnalazioni.ricontrollaBoxSpariti(), false);
+        assert.deepStrictEqual(chiamate, []);
+    });
+});
+
+test("IST-629: il ciclo degli eventi ricontrolla i box della schermata ogni secondo, gli svuotamenti rileggono le segnalazioni", () => {
+    const eventi = leggiFileDelPlugin("events.js").replace(/\r/g, "");
+    assert.match(eventi, /if \(Date\.now\(\) - me\.ultimaLetturaOrdinePagine >= me\.INTERVALLO_ORDINE_PAGINE\) \{[\s\S]*?SchermataSegnalazioni\.ricontrollaBoxSpariti\(\);/);
+    const index = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
+    assert.match(index, /async function svuotaPagineConEsito\(pagine\) \{[\s\S]*?ricontrollaSegnalazioniDopoSvuotamento\(pagine\);[\s\S]*?\n\}/);
+    assert.match(index, /async function svuotaMenabo\(\) \{[\s\S]*?finally \{[\s\S]*?ricontrollaSegnalazioniDopoSvuotamento\(null\);/);
+    assert.match(index, /function ricontrollaSegnalazioniDopoSvuotamento\(pagine\) \{[\s\S]*?SchermataSegnalazioni\.controllaPagine\(pagine\.map\(p => String\(p\)\)\);[\s\S]*?SchermataSegnalazioni\.controllaDocumento\(\);[\s\S]*?SchermataSegnalazioni\.ricontrollaBoxSpariti\(\);/);
+});
+
+test("IST-629: un riferimento passato a un altro box (id diverso da quello letto) conta come sparito", () => {
+    //Eliminato il BOX1 di pagina 29, il riferimento per posizione dava il BOX41, valido.
+    const passato = { isValid: true, id: 2446285 };
+    const stesso = { isValid: true, id: 2369705 };
+    assert.deepStrictEqual(SchermataSegnalazioni.pagineDeiBoxSpariti([
+        { pagina: "5", box: stesso, idBox: 2369705 },
+        { pagina: "29", box: passato, idBox: 2446695 },
+        { pagina: "13", box: { isValid: true, id: 7 } }
+    ]), ["29"]);
+});
+
+test("IST-629: la lettura dei bollini tiene l'id del box, se InDesign lo da'", () => {
+    const ovale = { label: etichetta.scrivi([{ g: "warning", c: "CSF-013", t: "conflitto" }]) };
+    const conId = { id: 2446695, ovals: [ovale], groups: [] };
+    const senzaId = { ovals: [ovale], groups: [] };
+    const documento = { pages: [{ name: "29", groups: [conId, senzaId] }] };
+    const lette = Segnalazioni.leggiDocumento(documento);
+    assert.strictEqual(lette.length, 2);
+    assert.strictEqual(lette[0].idBox, 2446695);
+    assert.ok(!("idBox" in lette[1]));
+});
