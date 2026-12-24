@@ -837,7 +837,17 @@ const ReportIntegrita = {
             }
         }
 
-        const box = this._findElemento(payload);
+        //IST-647: il percorso del Trova resta nel tracciato: quale riga, come si e' trovato il box e
+        //dove sta la selezione subito dopo. Se il box selezionato non e' quello della riga, qui si vede.
+        this._tracciaScheda("trova:richiesta", { payloadId, record: this._descriviRecord(record) });
+        const ricerca = {};
+        const box = this._findElemento(payload, ricerca);
+        this._tracciaScheda("trova:box", {
+            via: ricerca.via || null,
+            scartato: ricerca.scartato || null,
+            box: this._descriviBox(box),
+            selezione: this._idsDellaSelezione()
+        });
         if (box == null) {
             return;
         }
@@ -927,6 +937,17 @@ const ReportIntegrita = {
                 //Una selezione che non si legge non dice che l'operatore se n'e' andato.
                 return;
             }
+
+            //IST-647: alla prima vigilanza libera si scrive dove sta la selezione: se qualcuno l'ha
+            //riportata su un altro box dopo il Trova, il tracciato lo dice.
+            if (stato.selezioneTracciata !== true) {
+                stato.selezioneTracciata = true;
+                this._tracciaScheda("trova:selezioneAllaVigilanza", {
+                    sulBox,
+                    box: this._descriviBox(stato.box),
+                    selezione: this._idsDellaSelezione()
+                });
+            }
         }
 
         const esito = reportIntegritaAvvio.contoAbbandono(stato.vigilanzeFuori, sulBox, inPausa);
@@ -995,7 +1016,9 @@ const ReportIntegrita = {
             hideLoading();
 
             if (piano != null && this.reportIntegritaAperto()) {
-                await this._applicaPianoRicontrollo(piano);
+                //IST-647: con un altro Trova l'operatore va su un'altra riga: il report non lo riporta
+                //sulla riga di prima.
+                await this._applicaPianoRicontrollo(piano, { evidenzia: motivo !== "altro trova" });
             }
         }
         finally {
@@ -1004,6 +1027,149 @@ const ReportIntegrita = {
                 this._azioneReportInCorso = false;
                 this._adattaSeRimandato();
             }
+        }
+    },
+
+    /// IST-647: la riga del box seguito si ricontrolla senza lasciare il box: l'operatore resta li',
+    /// e il report continua a seguirlo. Serve quando nella scheda cambia il segnalino (una
+    /// segnalazione risolta, una differenza sistemata). Mentre il report o un altro ricontrollo
+    /// lavorano non si fa: ci pensano loro, o la vigilanza quando l'operatore lascia il box.
+    async _ricontrollaRigaSeguita(motivo) {
+        const stato = this._boxSeguito;
+        if (stato == null || stato.ricontrolloInCorso || this.azioneReportInCorso() || !this.reportIntegritaAperto()) {
+            return false;
+        }
+        stato.ricontrolloInCorso = true;
+        this._azioneReportInCorso = true;
+        showLoading("Aggiorno la referenza nel report...");
+
+        this._tracciaScheda("seguito:ricontrolloSulBox", {
+            motivo,
+            box: this._descriviBox(stato.box),
+            record: this._descriviRecord(stato.record)
+        });
+
+        try {
+            //Risolvere una segnalazione rifa' il gruppo del box: il riferimento si ritrova prima.
+            this._idDelBoxSeguito(stato);
+
+            let piano = null;
+            try {
+                piano = await this._ricontrollaReferenzaDopoScheda(stato);
+            }
+            catch (err) {
+                console.error("Ricontrollo della referenza non riuscito:", err);
+                this._tracciaScheda("seguito:eccezione", { errore: String(err), stack: err?.stack || null });
+                messaggioUtente("Code CNF-95 Ricontrollo della referenza non riuscito: il report resta com'era", "error", false, 6);
+            }
+
+            hideLoading();
+
+            if (piano != null && this.reportIntegritaAperto() && this._boxSeguito === stato) {
+                await this._applicaPianoRicontrollo(piano);
+            }
+            return piano != null;
+        }
+        finally {
+            hideLoading();
+            stato.ricontrolloInCorso = false;
+            this._azioneReportInCorso = false;
+            this._adattaSeRimandato();
+        }
+    },
+
+    /// IST-647: la scheda ref ha ridisegnato il segnalino accanto al codice (schedaRef.
+    /// aggiornaPulsanteSegnalazioni). Con il report affiancato, se la scheda e' sul box seguito e il
+    /// segnalino e' cambiato dall'ultima volta, la riga si ricontrolla subito, senza lasciare il box.
+    /// Mentre la scheda lavora il segnalino puo' passare per stati di mezzo: si ricorda, ma non conta.
+    segnalinoDellaScheda(box, dati) {
+        const stato = this._boxSeguito;
+        if (stato == null || !this.reportAffiancato() || !this._eDelBoxSeguito(stato, box)) {
+            return false;
+        }
+
+        const firma = reportIntegritaAvvio.firmaSegnalino(dati);
+        const prima = stato.firmaSegnalino;
+        stato.firmaSegnalino = firma;
+
+        if (typeof schedaRef !== "undefined" && schedaRef?.isBusy === true) {
+            return false;
+        }
+        if (!reportIntegritaAvvio.segnalinoCambiato(prima, firma)) {
+            return false;
+        }
+
+        this._tracciaScheda("seguito:segnalinoCambiato", { prima, adesso: firma, box: this._descriviBox(box) });
+        this._ricontrollaRigaSeguita("segnalino cambiato");
+        return true;
+    },
+
+    /// IST-647: se un box e' quello seguito. Non per id: risolvere una segnalazione rifa' il gruppo,
+    /// e il box nuovo ha un altro id. Si guarda il dna: codice gruppo, idRec e derivato.
+    _eDelBoxSeguito(stato, box) {
+        if (box == null) {
+            return false;
+        }
+        let dna = null;
+        try {
+            dna = Utility.getDnaOfBox(box);
+        }
+        catch (err) {
+            dna = null;
+        }
+        if (dna == null) {
+            return false;
+        }
+        return String(dna.codice_gruppo || "").trim() === String(stato.codiceGruppo || "").trim()
+            && !reportIntegritaAvvio.boxDiUnAltraRiga(
+                { codiceGruppo: dna.codice_gruppo, idRec: dna.idRec, idLavRec: DnaBox.idLavRecDi(dna) },
+                { codiceGruppo: stato.codiceGruppo, idRec: stato.idRec, idLavRec: stato.idLavRec });
+    },
+
+    /// IST-647: le azioni di una riga (Risolvi, Whitelist, Elimina, Fix) la tolgono o la rifanno: se
+    /// era la riga del box seguito, il report smette di seguirlo. Altrimenti il Trova successivo
+    /// ricontrollerebbe prima una riga che non c'e' piu', lasciando la selezione su quel box mentre
+    /// rilegge il dato, e la potrebbe rimettere nel report.
+    _lasciaBoxSeguitoDellaRiga(record, azione) {
+        const stato = this._boxSeguito;
+        const target = record?._fullReportRecord || record;
+        if (stato == null || target == null || !this._sameReportRecord(stato.record, target)) {
+            return false;
+        }
+        this._tracciaScheda("seguito:lasciatoDallAzione", { azione, record: this._descriviRecord(target) });
+        this._smettiDiSeguireBox();
+        return true;
+    },
+
+    /// IST-647: gli id degli oggetti selezionati in InDesign, solo per il tracciato: il box il report
+    /// lo tiene da se', non lo legge dalla selezione. null se non si legge.
+    _idsDellaSelezione() {
+        try {
+            return this._idsDegliOggetti(app.selection);
+        }
+        catch (err) {
+            return null;
+        }
+    },
+
+    _idsDegliOggetti(selezione) {
+        try {
+            if (selezione == null) {
+                return [];
+            }
+            const ids = [];
+            for (let i = 0; i < selezione.length; i++) {
+                try {
+                    ids.push(selezione[i].id);
+                }
+                catch (err) {
+                    ids.push(null);
+                }
+            }
+            return ids;
+        }
+        catch (err) {
+            return null;
         }
     },
 
@@ -1388,7 +1554,7 @@ const ReportIntegrita = {
     /// Il piano del ricontrollo di una referenza, applicato al report aperto: si vede andare via
     /// quello che e' stato risolto, e solo dopo lo stato cambia. I20-1121: lo usano la chiusura
     /// della scheda dal report e il ricontrollo del box seguito accanto al report.
-    async _applicaPianoRicontrollo(piano) {
+    async _applicaPianoRicontrollo(piano, opzioni = {}) {
         try {
             await this._mostraSegnalazioniRisolte(piano);
             const prima = this._dimensioniReport();
@@ -1406,7 +1572,7 @@ const ReportIntegrita = {
             //finita fuori dallo schermo, e una riga che non si vede sembra sparita. Se il record
             //e' ancora in un elenco visibile, lo si riporta sotto gli occhi e lo si evidenzia.
             const categoriaFinale = this._categoriaDelRecord(piano.record);
-            if (categoriaFinale === "recordCambiati" || categoriaFinale === "recordUsciti") {
+            if (opzioni.evidenzia !== false && (categoriaFinale === "recordCambiati" || categoriaFinale === "recordUsciti")) {
                 this._evidenziaRigaDelRecord(piano.record);
             }
         }
@@ -3450,6 +3616,7 @@ const ReportIntegrita = {
         const recordRisolto = payload.record;
         const duplicateInfo = this._getDuplicateInfo(recordRisolto);
 
+        this._lasciaBoxSeguitoDellaRiga(recordRisolto, "risolvi");
         await this._dissolviRiga(payloadId);
 
         this._removeRecordFromArray(state.report?.[key], recordRisolto);
@@ -3472,6 +3639,7 @@ const ReportIntegrita = {
         const state = this._confrontoReportState;
         if (!state) return;
 
+        this._lasciaBoxSeguitoDellaRiga(payload?.record, "whitelist");
         await this._dissolviRiga(payloadId);
 
         const key = this._getReportCategoryFromTipo(payload?.tipo);
@@ -3534,9 +3702,9 @@ const ReportIntegrita = {
         return true;
     },
 
-    _findElemento(payload) {
+    _findElemento(payload, ricerca = null) {
         const record = payload?.record;
-        const box = this._resolveBoxFromRecord(record);
+        const box = this._resolveBoxFromRecord(record, ricerca);
 
         if (!box) {
             messaggioUtente("Impossibile trovare l'elemento nel documento il riferimento potrebbe essere stato perso", "warning", false, 5);
@@ -3556,18 +3724,56 @@ const ReportIntegrita = {
         return box;
     },
 
-    _resolveBoxFromRecord(record) {
+    /// ricerca, se c'e', dice come si e' trovato il box: via "id" o "codiceGruppo", e scartato
+    /// l'id del box trovato per id ma di un'altra riga.
+    _resolveBoxFromRecord(record, ricerca = null) {
+        const esito = ricerca || {};
         const isDuplicato = !!this._getDuplicateInfo(record);
-        const boxById = this._resolveBoxByInddId(record);
+        let boxById = this._resolveBoxByInddId(record);
+
+        //IST-647: l'id che la riga ricorda puo' essere rimasto quello di un altro box (i box si rifanno
+        //e cambiano id). Un box per id con il dna di un'altra riga non e' il suo: si cerca per codice
+        //gruppo, e il Trova non porta mai sul box di un'altra referenza.
+        if (boxById && this._boxDiUnAltraRiga(boxById, record)) {
+            try {
+                esito.scartato = boxById.id;
+            }
+            catch (err) {
+                esito.scartato = "?";
+            }
+            boxById = null;
+        }
+
         if (boxById) {
+            esito.via = "id";
             return boxById;
         }
 
-        if (isDuplicato) {
+        if (isDuplicato && esito.scartato == null) {
             messaggioUtente("Il riferimento InDesign dell'istanza duplicata non è più valido. La ricerca proverà a selezionare la prima istanza trovata per codice gruppo.", "warning", false, 5, false, true);
         }
 
-        return this._resolveBoxByCodiceGruppo(record);
+        const box = this._resolveBoxByCodiceGruppo(record);
+        esito.via = box != null ? "codiceGruppo" : null;
+        return box;
+    },
+
+    /// IST-647: se il box ha il dna di un'altra riga del report (reportIntegritaAvvio.boxDiUnAltraRiga).
+    /// Senza dna leggibile non si scarta.
+    _boxDiUnAltraRiga(box, record) {
+        let dna = null;
+        try {
+            dna = Utility.getDnaOfBox(box);
+        }
+        catch (err) {
+            dna = null;
+        }
+        if (dna == null) {
+            return false;
+        }
+        return reportIntegritaAvvio.boxDiUnAltraRiga(
+            { codiceGruppo: dna.codice_gruppo, idRec: dna.idRec, idLavRec: DnaBox.idLavRecDi(dna) },
+            { codiceGruppo: this._getRecordCodiceGruppo(record), idRec: this._getRecordIdRec(record), idLavRec: this._idLavRecDelRecord(record) });
     },
 
     _resolveBoxByInddId(record) {
@@ -3763,6 +3969,7 @@ const ReportIntegrita = {
                 return;
             }
 
+            this._lasciaBoxSeguitoDellaRiga(record, "elimina");
             box.remove();
 
             await this._dissolviRiga(payloadId);
@@ -3850,6 +4057,8 @@ const ReportIntegrita = {
         if (!ok) return;
 
         const record = payload?.record;
+        //IST-647: il Fix rifa' il box e ricontrolla la riga da se'.
+        this._lasciaBoxSeguitoDellaRiga(record, "fix");
         const schedaRecords = record?.schedaRef?.records;
         const numeroPagina = record?.numeroPagina;
         const elementoPaginaMappa = record?.elementoPaginaMappa;

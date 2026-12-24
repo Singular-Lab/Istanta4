@@ -389,3 +389,36 @@ test('un report di piu\' di due ore risulta fatto ma vecchio, anche oltre le qua
     const dueOre = new Date(adesso.getTime() - 2 * 60 * 60 * 1000).toISOString();
     assert.strictEqual(avvio.statoReportPrimaDiCorreggo(dueOre, adesso).vecchio, false);
 });
+
+/* ---- IST-647: Trova sul box della riga e segnalino della scheda ---- */
+
+test('IST-647: un box con il dna di un\'altra riga si riconosce, quello della riga no', () => {
+    const riga = { codiceGruppo: '1078545', idRec: 12, idLavRec: 0 };
+
+    assert.strictEqual(avvio.boxDiUnAltraRiga({ codiceGruppo: '1078545', idRec: '12', idLavRec: 0 }, riga), false);
+    //Un altro codice gruppo, un altro idRec, il derivato al posto dell'originale: un'altra riga.
+    assert.strictEqual(avvio.boxDiUnAltraRiga({ codiceGruppo: '2000001', idRec: 12, idLavRec: 0 }, riga), true);
+    assert.strictEqual(avvio.boxDiUnAltraRiga({ codiceGruppo: '1078545', idRec: 13, idLavRec: 0 }, riga), true);
+    assert.strictEqual(avvio.boxDiUnAltraRiga({ codiceGruppo: '1078545', idRec: 12, idLavRec: 5 }, riga), true);
+});
+
+test('IST-647: quello che uno dei due non dice non fa scartare il box', () => {
+    //Riga senza idRec, box senza codice gruppo, nessun dna: non si sa di chi e', e il box resta.
+    assert.strictEqual(avvio.boxDiUnAltraRiga({ codiceGruppo: '1078545', idRec: 12, idLavRec: 0 }, { codiceGruppo: '1078545', idRec: null, idLavRec: 0 }), false);
+    assert.strictEqual(avvio.boxDiUnAltraRiga({ codiceGruppo: '', idRec: 12, idLavRec: 0 }, { codiceGruppo: '1078545', idRec: 12, idLavRec: 0 }), false);
+    assert.strictEqual(avvio.boxDiUnAltraRiga(null, { codiceGruppo: '1078545' }), false);
+});
+
+test('IST-647: il segnalino cambia quando cambiano numero o colore, non alla prima lettura', () => {
+    const due = avvio.firmaSegnalino({ testo: '2', colore: '#d7373f', suggerimento: 'a' });
+    const dueAltroSuggerimento = avvio.firmaSegnalino({ testo: '2', colore: '#d7373f', suggerimento: 'b' });
+    const uno = avvio.firmaSegnalino({ testo: '1', colore: '#d7373f' });
+    const nessuno = avvio.firmaSegnalino(null);
+
+    assert.strictEqual(nessuno, '');
+    assert.strictEqual(avvio.segnalinoCambiato(undefined, due), false);
+    assert.strictEqual(avvio.segnalinoCambiato(due, dueAltroSuggerimento), false);
+    assert.strictEqual(avvio.segnalinoCambiato(due, uno), true);
+    //Risolta l'ultima, il segnalino sparisce: e' un cambio.
+    assert.strictEqual(avvio.segnalinoCambiato(uno, nessuno), true);
+});

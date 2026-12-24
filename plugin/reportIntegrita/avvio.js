@@ -583,6 +583,52 @@ function eRecordVersionePrecedente(record) {
     return record != null && record.versionePrecedente === true;
 }
 
+/// IST-647: se un box e' di un'altra riga del report. Si confronta soltanto quello che tutti e due
+/// dicono: il codice gruppo, l'idRec e l'idLavRec (0 = l'originale, non il derivato). Un'identita'
+/// mancante (un box senza dna leggibile) non dice di chi e', e il box non si scarta.
+/// delBox e riga: { codiceGruppo, idRec, idLavRec }.
+function boxDiUnAltraRiga(delBox, riga) {
+    if (delBox == null || riga == null) {
+        return false;
+    }
+
+    const codiceBox = String(delBox.codiceGruppo == null ? "" : delBox.codiceGruppo).trim();
+    const codiceRiga = String(riga.codiceGruppo == null ? "" : riga.codiceGruppo).trim();
+    if (codiceBox !== "" && codiceRiga !== "" && codiceBox !== codiceRiga) {
+        return true;
+    }
+
+    const numero = (valore) => {
+        const n = parseInt(valore, 10);
+        return Number.isNaN(n) ? null : n;
+    };
+
+    const idRecBox = numero(delBox.idRec);
+    const idRecRiga = numero(riga.idRec);
+    if (idRecBox != null && idRecRiga != null && idRecBox !== idRecRiga) {
+        return true;
+    }
+
+    const idLavRecBox = numero(delBox.idLavRec);
+    const idLavRecRiga = numero(riga.idLavRec);
+    return idLavRecBox != null && idLavRecRiga != null && idLavRecBox !== idLavRecRiga;
+}
+
+/// IST-647: il segnalino accanto al codice nella scheda ref, ridotto a cio' che l'operatore vede:
+/// il numero e il colore. null (nessun segnalino) e' la firma vuota.
+function firmaSegnalino(dati) {
+    if (dati == null) {
+        return "";
+    }
+    return String(dati.testo == null ? "" : dati.testo) + "|" + String(dati.colore == null ? "" : dati.colore);
+}
+
+/// IST-647: se il segnalino e' cambiato dall'ultima volta che lo si e' visto. La prima volta
+/// (prima undefined) non e' un cambio: e' la scheda che si apre sul box.
+function segnalinoCambiato(prima, adesso) {
+    return prima !== undefined && prima !== adesso;
+}
+
 module.exports = {
     gruppoGiaNellaMappa,
     chiavePresenza,
@@ -594,6 +640,9 @@ module.exports = {
     DIFFERENZA_VERSIONE_PRECEDENTE,
     recordVersionePrecedente,
     eRecordVersionePrecedente,
+    boxDiUnAltraRiga,
+    firmaSegnalino,
+    segnalinoCambiato,
     MINUTI_LISTA_RECENTE,
     VIGILANZE_DESELEZIONE,
     contoDeselezione,
