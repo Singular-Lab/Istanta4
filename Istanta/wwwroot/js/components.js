@@ -404,7 +404,7 @@
                 htmlItem.find("#Um").val(revisionato.um);
 
                 if (agenzia.aggiungiCampiExtra != null) {
-                    agenzia.aggiungiCampiExtra(htmlItem, revisionato.extra, obj.isGruppo);
+                    agenzia.aggiungiCampiExtra(htmlItem, revisionato.extra, obj.isGruppo, obj);
                 }
 
                 if (mostraDescrizioneIndd) {
@@ -509,7 +509,7 @@
                     templateArch.find("#Peso").val(rappresenteDecimaleInCulturaItaliana(revRegionale.peso));
                     templateArch.find("#Um").val(revRegionale.um);
                     if (agenzia.aggiungiCampiExtra != null) {
-                        agenzia.aggiungiCampiExtra(templateArch, revRegionale.extra, obj.isGruppo);
+                        agenzia.aggiungiCampiExtra(templateArch, revRegionale.extra, obj.isGruppo, obj);
                     }
 
                     if (mostraDescrizioneIndd) {

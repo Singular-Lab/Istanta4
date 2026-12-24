@@ -739,6 +739,94 @@ namespace AgenziaLib
         }
     }
 
+    /// IST-614: le caratteristiche del prodotto (Conad le chiede nel Benessity per parafarmaci e integratori).
+    /// Si scrivono nel campo Caratteristiche del revisore, che sta nell'Extra della descrizione come la nota
+    /// esempio, ed escono in fondo alla descrizione, su una riga nuova dopo l'esempio o la grammatura, solo se
+    /// la mappa stili ha uno stile per descr_caratteristiche nella meccanica del box (format nuovo e vecchio).
+    /// Vale il campo del gruppo; una referenza singola e' un gruppo di una sola referenza, quindi vale il suo.
+    /// Il campo delle referenze di un gruppo resta nella loro scheda e non entra nella descrizione del gruppo.
+    public static class CaratteristicheEdro21
+    {
+        public const string Chiave = "caratteristiche";
+        public const string CampoMappa = "descr_caratteristiche";
+
+        /// Il testo delle caratteristiche da stampare: quello dell'Extra della descrizione di gruppo per una
+        /// referenza di un gruppo, quello dell'Extra della referenza per una singola. Vuoto se manca o e'
+        /// fatto solo di spazi.
+        public static string Testo(object? extraDelGruppo, object? extraDellaReferenza, bool singola)
+        {
+            var testo = Contenuto(singola ? extraDellaReferenza : extraDelGruppo);
+            return string.IsNullOrWhiteSpace(testo) ? "" : testo;
+        }
+
+        /// Il pezzo da aggiungere in fondo alla descrizione, o "" se il testo o lo stile mancano.
+        public static string Segmento(string? stile, string? testo, string? descrizioneFinora)
+        {
+            if (string.IsNullOrWhiteSpace(stile) || string.IsNullOrWhiteSpace(testo))
+            {
+                return "";
+            }
+            var aCapo = string.IsNullOrEmpty(descrizioneFinora) ? "" : "\n";
+            return "<" + stile + ">" + aCapo + testo + "</" + stile + ">";
+        }
+
+        /// Lo stile del format vecchio: solo la riga esatta della mappa per la meccanica (con _SC prima, nel
+        /// canale SC), senza i ripieghi di GetStileForField, che altrove darebbero uno stile anche senza riga.
+        /// "xxx" vale come riga mancante.
+        public static string StileFormatVecchio(IEnumerable<Stili>? righe, string combinazione, string canale)
+        {
+            if (righe == null)
+            {
+                return "";
+            }
+            var meccaniche = canale == "SC" ? new[] { combinazione + "_SC", combinazione } : new[] { combinazione };
+            foreach (var meccanica in meccaniche)
+            {
+                var riga = righe.FirstOrDefault(r => r.meccanica == meccanica && r.nome_campo == CampoMappa);
+                var stile = (riga?.stile ?? "").Trim();
+                if (stile == "" || string.Equals(stile, "xxx", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                return stile.EndsWith("_SC") ? "A." + stile : stile;
+            }
+            return "";
+        }
+
+        private static string Contenuto(object? extra)
+        {
+            JObject? oggetto = extra switch
+            {
+                JObject j => j,
+                string s when !string.IsNullOrWhiteSpace(s) => ProvaJson(s),
+                null => null,
+                _ => JObject.FromObject(extra),
+            };
+            var voce = oggetto?[Chiave];
+            if (voce == null)
+            {
+                return "";
+            }
+            if (voce.Type == JTokenType.Object)
+            {
+                return voce["content"]?.ToString() ?? "";
+            }
+            return voce.Type == JTokenType.String ? voce.ToString() : "";
+        }
+
+        private static JObject? ProvaJson(string testo)
+        {
+            try
+            {
+                return JObject.Parse(testo);
+            }
+            catch (Newtonsoft.Json.JsonException)
+            {
+                return null;
+            }
+        }
+    }
+
     /// I20-1127: la resa "sconto linea" delle meccaniche % MM ALL e % FID ALL (nomi tradotti
     /// PERCENTO_MM_ALL e PERCENTO_FID_ALL): niente prezzo barrato ne' prezzo offerta, solo lo sconto.
     /// Esce da sola per il reparto 9, cura persona, senza prezzo offerta; l'operatore la forza con
@@ -5400,6 +5488,16 @@ descrizioneEsempio.EndsWith("\r\n");
                                 }
                             }
 
+                            //IST-614: le caratteristiche in fondo, su una riga nuova dopo l'esempio o la grammatura,
+                            //solo se la mappa stili ha lo stile per la meccanica del box.
+                            descrizione += CaratteristicheEdro21.Segmento(stiliDescrizione.Caratteristiche?.Invoke(),
+                                CaratteristicheEdro21.Testo(
+                                    recItem.TryGetValue("descrizione_gruppo", out var descrizioneDelGruppo) && descrizioneDelGruppo is Dictionary<string, object> dgCaratteristiche
+                                        && dgCaratteristiche.TryGetValue("Descrizioni.Extra", out var extraDelGruppo) ? extraDelGruppo : null,
+                                    recItem.TryGetValue("Descrizioni.Extra", out var extraDellaReferenza) ? extraDellaReferenza : null,
+                                    codice_gruppo == codice_referenza),
+                                descrizione);
+
                             //I20-522: se la dicitura e' gia' nelle descrizioni scritte dall'operatore,
                             //aggiungerla qui la stamperebbe due volte sul box.
                             if (isTakeway && !contieneDicituraTakeAway(descrizione))
@@ -6117,6 +6215,8 @@ descrizioneEsempio.EndsWith("\r\n");
             public Func<string> Esempio;
             public Func<string> AlKg;
             public Func<string> TakeAway;
+            /// IST-614: lo stile delle caratteristiche, "" se la mappa non lo prevede per la meccanica.
+            public Func<string> Caratteristiche;
             /// Vero se la stringa dell'etto non entra mai nella descrizione.
             public bool SenzaStringaEtto;
         }
@@ -6130,6 +6230,7 @@ descrizioneEsempio.EndsWith("\r\n");
                 Esempio = () => getStileEsempio(recItem, canale, codiceBox),
                 AlKg = () => getStileKg(recItem, canale),
                 TakeAway = () => getStileTakeAway(recItem, canale),
+                Caratteristiche = () => CaratteristicheEdro21.StileFormatVecchio(mappaStili?.stileList, combinazione, canale),
                 SenzaStringaEtto = false,
             };
         }
@@ -6147,6 +6248,11 @@ descrizioneEsempio.EndsWith("\r\n");
                 Esempio = () => BoxBenessity.EBoxBenessity(codiceBox) ? BoxBenessity.StileDescrEsempio : StileDescrEsempioFormatNuovo,
                 AlKg = () => BoxBenessity.EBoxBenessity(codiceBox) ? BoxBenessity.StileDescrAlKg : StileDescrAlKgFormatNuovo,
                 TakeAway = () => StileTakeAwayFormatNuovo,
+                Caratteristiche = () =>
+                {
+                    var stile = StileFormatNuovo(mappa, chiave, CaratteristicheEdro21.CampoMappa);
+                    return ENonPrevistoFormatNuovo(stile) ? "" : stile;
+                },
                 // La stringa dell'etto ha il suo riquadro (campo_offerta_KgL_sconto): la descrizione tiene la grammatura.
                 SenzaStringaEtto = true,
             };

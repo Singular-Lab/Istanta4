@@ -41,13 +41,15 @@ test("nella scheda di revisione Coop il marchio e' Brand e il tipo e' Tipo/Gusto
 //TASK-c4fdc17b: e le opzioni del report dell'importazione che vuole solo Edro21: la natura dello scatto, niente
 //azioni dirette e niente "Salva". Nell'ordine in cui stanno nel file.
 //IST-632: e il report con il tipo DIFF, l'ordine delle colonne e il CSV delle DIFF dalla vista Tutti.
-const SOLO_EDRO21 = ["getNaturaScattoNelReport", "getImpostazioniReport", "nascondiAzioniDiretteReport", "getOpzioniImportazioneEscluse", "preparaRevisioniDaSalvare"];
+//IST-614: e il campo Caratteristiche del revisore e della Scheda articolo, chiesto per il Benessity.
+const SOLO_EDRO21 = ["rigaCaratteristiche", "caratteristicheInSolaLettura", "getNaturaScattoNelReport", "getImpostazioniReport", "nascondiAzioniDiretteReport", "getOpzioniImportazioneEscluse", "preparaRevisioniDaSalvare"];
 
 //TASK-110bdfa0: le funzioni che Coop ha diverse da Edro21, o solo sue, per scelta: le colonne del report
 //dell'importazione (tema e settore al posto del segmento, senza la colonna Alterazioni).
 //I20-1239: e il filtro Tracciato/Promo della sincronizzazione foto, che Coop vede e Edro21 no.
 //I20-1292: e i campi osservati fra le aree nel revisore: Edro21 osserva anche la meccanica, Coop no.
-const DIVERSE_IN_COOP = ["getParametriReport", "getColonneCoreEscluseReport", "nascondiFiltroTracciatiInSyncFoto", "getCampiToCheckMismatch"];
+//IST-614: e i campi extra del revisore e della Scheda articolo, dove Edro21 ha anche Caratteristiche.
+const DIVERSE_IN_COOP = ["getParametriReport", "getColonneCoreEscluseReport", "nascondiFiltroTracciatiInSyncFoto", "getCampiToCheckMismatch", "aggiungiCampiExtra", "aggiungiCampiExtraSchedaArticolo"];
 
 /// Il testo senza le funzioni che ha solo Edro21, commento di testa compreso.
 function senzaLeFunzioniSoloDiEdro21(testo) {
