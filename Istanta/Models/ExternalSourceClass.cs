@@ -4123,6 +4123,13 @@ namespace Istanta.Models
         /// </summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public bool? stringiTesti { get; set; } = null;
+
+        /// <summary>
+        /// IST-641: le etichette (anche con *) degli elementi che non contano per gli angoli arrotondati della
+        /// base: evitano la traccia solo sui lati. Null: tutti gli elementi contano; non si scrive quando manca.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? esclusiDagliAngoli { get; set; } = null;
     }
     public class Condizione : ConChiaviSconosciute
     {
