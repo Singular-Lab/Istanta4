@@ -190,6 +190,10 @@ builder.Services.Configure<AntlrOptions>(
 builder.Services.Configure<AuthADOptions>(
     builder.Configuration.GetSection("auth_ad_options"));
 
+//TASK-115c02c7: chiave JWT del pre-staging (PrestagingSync__ChiaveFirma). Senza, la chiamata non esiste.
+builder.Services.Configure<PrestagingSyncOpzioni>(
+    builder.Configuration.GetSection("PrestagingSync"));
+
 
 builder.Services.AddSingleton(_ => builder.Configuration);
 
