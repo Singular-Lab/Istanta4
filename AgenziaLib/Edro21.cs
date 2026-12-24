@@ -845,6 +845,21 @@ namespace AgenziaLib
         /// e' il livello piu' basso di Campi_DX_sconto_linea: lasciato li', teneva lo sconto lontano dal fondo.
         public static readonly IReadOnlyList<string> CampiSenzaPrezzi = new[] { "prezzo_offerta_gruppo", "campo_offerta", "campo_offerta_KgL_sconto" };
 
+        /// IST-635: se un campo compilato e' un prezzo: prezzo offerta, barrato, al kg, al litro o all'etto,
+        /// anche con l'euro davanti (prezzo_*, campo_offerta*, stringa_etto).
+        public static bool EPrezzo(string? etichetta)
+        {
+            var e = etichetta ?? "";
+            return e.StartsWith("prezzo_", StringComparison.Ordinal) || e.StartsWith("campo_offerta", StringComparison.Ordinal) || e == "stringa_etto";
+        }
+
+        /// IST-635: i campi che un box del format vecchio a sconto linea non porta: quelli di CampiSenzaPrezzi
+        /// e ogni prezzo fra le etichette compilate. Lo sconto linea mostra sempre e solo lo sconto.
+        public static List<string> CampiDaTogliere(IEnumerable<string>? etichetteCompilate)
+        {
+            return CampiSenzaPrezzi.Concat((etichetteCompilate ?? Enumerable.Empty<string>()).Where(EPrezzo)).Distinct().ToList();
+        }
+
         /// Se il record porta la forzatura: true come booleano o come testo, in qualunque maiuscola.
         public static bool Forzato(IDictionary<string, object>? record)
         {
@@ -3529,8 +3544,11 @@ namespace AgenziaLib
                         var val_stringa_etto = stringa_etto;
                         StiliDescrizione stiliDescrizione;
 
+                        //IST-635: serve anche in fondo, alla pulizia dei prezzi dello sconto linea dei box vecchi.
+                        var boxFormatNuovo = false;
                         if (EFormatNuovo(codiceBox))
                         {
+                            boxFormatNuovo = true;
                             //TASK-ce622978: la strada del format nuovo, senza dichiarazione dei box ne' parseMeccanica.
                             //TASK-fd0583fd, lotto 2: le 2xTP hanno il bollino dei pezzi come il BIS.
                             if (EMeccanica2xTP(recItem[key_combinazioneAssegnata]))
@@ -5234,8 +5252,11 @@ namespace AgenziaLib
 
                         //I20-1127: la ref forzata a sconto linea, fuori dal reparto EXTRA, esce senza esempio:
                         //la sua descrizione e' revisionata e cambia insieme al box. Per EXTRA resta com'e'.
-                        if (ScontoLineaEdro21.EsempioEscluso(ScontoLineaEdro21.Forzato(recItem),
-                            recItem.ContainsKey(GLOBAL_VARIABLES.keySiglaReparto) ? recItem[GLOBAL_VARIABLES.keySiglaReparto]?.ToString() : null))
+                        //IST-635: lo stesso per lo sconto linea chiesto dal RUOLO nel Benessity.
+                        var esempioEsclusoScontoLinea = ScontoLineaEdro21.EsempioEscluso(
+                            ScontoLineaEdro21.Forzato(recItem) || BoxBenessity.ScontoLineaDalRuolo(recItem, combinazioneAssegnata),
+                            recItem.ContainsKey(GLOBAL_VARIABLES.keySiglaReparto) ? recItem[GLOBAL_VARIABLES.keySiglaReparto]?.ToString() : null);
+                        if (esempioEsclusoScontoLinea)
                         {
                             desEsempio = false;
                         }
@@ -5252,8 +5273,7 @@ namespace AgenziaLib
                         var esempioSenzaTesto = EsempioEdro21.SenzaTesto(recItem["nota_esempio"]?.ToString(), descrizioneEsempio,
                             codice_gruppo != codice_referenza,
                             recItem.TryGetValue("StatoSelezione", out var statoSelezioneEsempio) && statoSelezioneEsempio != null && Convert.ToByte(statoSelezioneEsempio) == (byte)1,
-                            isTakeway || ScontoLineaEdro21.EsempioEscluso(ScontoLineaEdro21.Forzato(recItem),
-                                recItem.ContainsKey(GLOBAL_VARIABLES.keySiglaReparto) ? recItem[GLOBAL_VARIABLES.keySiglaReparto]?.ToString() : null));
+                            isTakeway || esempioEsclusoScontoLinea);
                         if (esempioSenzaTesto != null)
                         {
                             recItem[EsempioEdro21.ChiaveSenzaTesto] = esempioSenzaTesto;
@@ -5542,6 +5562,19 @@ descrizioneEsempio.EndsWith("\r\n");
                         //    interprete.removeCompiledField("immagine");
                         //    interprete.removeCompiledField("sfondo");
                         //}
+
+                        //IST-635: nei box del format vecchio lo sconto linea porta il solo sconto. Il prezzo al kg con
+                        //l'euro davanti (SC, Bassi e Fissi) e i prezzi all'etto del boxetto si assegnano in rami diversi,
+                        //alcuni dopo la pulizia di CampiSenzaPrezzi: qui, a campi finiti, si tolgono tutti i prezzi.
+                        //Il format nuovo ha la sua regola (SenzaPrezziFormatNuovo).
+                        if (!boxFormatNuovo &&
+                            ScontoLineaEdro21.SenzaPrezzi(meccanica_tradotta, recItem["numero_reparto"].ToString(), recItem["prezzo_offerta"].ToString(), ScontoLineaEdro21.Forzato(recItem)))
+                        {
+                            foreach (var campo in ScontoLineaEdro21.CampiDaTogliere(interprete.etichetteCompilate()))
+                            {
+                                interprete.removeCompiledField(campo);
+                            }
+                        }
 
                         interprete.finalizeFields();
                         var fields = interprete.getFields();
@@ -6601,9 +6634,20 @@ descrizioneEsempio.EndsWith("\r\n");
                 {
                     return false;
                 }
-                var ruolo = record.TryGetValue(Edro21Context.Meta.ruolo, out var valore) ? valore?.ToString() ?? "" : "";
                 var senzaPrezzoOfferta = record.TryGetValue("prezzo_offerta", out var prezzo) && string.IsNullOrWhiteSpace(prezzo?.ToString());
-                return ScontoLineaEdro21.Forzato(record) || senzaPrezzoOfferta || ruolo.IndexOf(RuoloScontoLinea, StringComparison.OrdinalIgnoreCase) >= 0;
+                return ScontoLineaEdro21.Forzato(record) || senzaPrezzoOfferta || ScontoLineaDalRuolo(record, meccanica);
+            }
+
+            /// IST-635: se lo sconto linea lo chiede il RUOLO ("sconto linea") di una ref del Benessity con
+            /// meccanica % ALL. Toglie anche l'esempio dalla descrizione, come la forzatura.
+            public static bool ScontoLineaDalRuolo(Dictionary<string, object> record, string meccanica)
+            {
+                if (!Riconosce(record) || !ScontoLineaEdro21.MeccanicaAll(meccanica))
+                {
+                    return false;
+                }
+                var ruolo = record.TryGetValue(Edro21Context.Meta.ruolo, out var valore) ? valore?.ToString() ?? "" : "";
+                return ruolo.IndexOf(RuoloScontoLinea, StringComparison.OrdinalIgnoreCase) >= 0;
             }
 
             /// La chiave delle righe _BY. Se la mappa non ha la meccanica con _boxetto o _ofalkg si usa quella senza.
