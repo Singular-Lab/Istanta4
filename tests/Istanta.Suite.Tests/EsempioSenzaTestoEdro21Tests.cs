@@ -74,4 +74,50 @@ public class EsempioSenzaTestoEdro21Tests
         Assert.False(ScontoLineaEdro21.EsempioEscluso(true, "EX"));
         Assert.Equal("gemelli esempio", EsempioEdro21.SenzaTesto("gemelli<br>esempio", "", true, true, ScontoLineaEdro21.EsempioEscluso(true, "EX")));
     }
+
+    /// IST-657: le referenze del reparto EXTRA non hanno le descrizioni revisionate: niente avviso.
+    [Theory]
+    [InlineData("EX", true)]
+    [InlineData(" ex ", true)]
+    [InlineData("LS", false)]
+    [InlineData("CP", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Il_reparto_EXTRA_si_riconosce_dalla_sigla(string? sigla, bool atteso)
+    {
+        Assert.Equal(atteso, EsempioEdro21.RepartoExtra(sigla));
+    }
+
+    private static EsportazioneEdro21BoxVecchiTests.Caso GruppoSenzaTesto(string reparto) => new()
+    {
+        Id = "esempio-senza-testo-" + reparto, Box = "BOX1", Combinazione = "TP_MM", NotaEsempio = "gemelli<br>esempio",
+        PrezzoSecondoMembro = "1,39", Reparto = reparto
+    };
+
+    private static List<string?> AvvisiDelGruppo(EsportazioneEdro21BoxVecchiTests.Caso caso)
+    {
+        var uscita = EsportazioneEdro21BoxVecchiTests.Esegui(caso);
+        Assert.Equal("", uscita["errors"]!.ToString());
+        var records = ((Newtonsoft.Json.Linq.JArray)uscita["records"]!).OfType<Newtonsoft.Json.Linq.JObject>().ToList();
+        Assert.NotEmpty(records);
+        return records.Select(r => r[EsempioEdro21.ChiaveSenzaTesto]?.ToString()).ToList();
+    }
+
+    [Fact]
+    public void Nell_esportazione_il_gruppo_EXTRA_esce_senza_avviso()
+    {
+        //Un reparto fuori dall'elenco delle sigle prende EX, come le ref EXTRA in produzione.
+        var caso = GruppoSenzaTesto("99");
+        var uscita = EsportazioneEdro21BoxVecchiTests.Esegui(caso);
+        var records = ((Newtonsoft.Json.Linq.JArray)uscita["records"]!).OfType<Newtonsoft.Json.Linq.JObject>().ToList();
+        Assert.All(records, r => Assert.Equal("EX", r[AgenziaLib.Tipi.GLOBAL_VARIABLES.keySiglaReparto]?.ToString()));
+
+        Assert.All(AvvisiDelGruppo(caso), Assert.Null);
+    }
+
+    [Fact]
+    public void Nell_esportazione_lo_stesso_gruppo_di_un_altro_reparto_porta_l_avviso()
+    {
+        Assert.Contains("gemelli esempio", AvvisiDelGruppo(GruppoSenzaTesto("24")));
+    }
 }
