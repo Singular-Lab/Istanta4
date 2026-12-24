@@ -561,6 +561,11 @@ const pannelli = {
     },
 
     async _confirmReportAction(kind, message) {
+        //IST-646: un'azione sui selezionati ha gia' chiesto una conferma sola per tutte le righe.
+        if (this._azioneSuSelezionatiInCorso === true && (kind === "fixSingle" || kind === "resolve")) {
+            return true;
+        }
+
         const state = this._confrontoReportState;
         const prefs = state?.uiPrefs || {};
 
@@ -638,12 +643,40 @@ const pannelli = {
         const panel = this._crPanel();
         this._stylePanelForReportListMode(panel);
         const topbar = this._crTabTopbar();
+        //IST-646: su un pannello stretto Seleziona tutte va a capo invece di uscire a destra.
+        topbar.style.flexWrap = "wrap";
+        topbar.style.rowGap = "6px";
+        topbar.style.padding = "8px 4px";
+        topbar.style.borderBottom = "1px solid #d6d6d6";
         const content = this._crScrollableContent();
 
         //I20-981: via "Fix all", come "Fix massivo" dietro non aveva nulla. Il fix per singola
         //segnalazione resta, ed e' l'unico che abbia mai davvero sistemato qualcosa.
         const picker = this._crReportListPicker();
         topbar.appendChild(picker);
+
+        //IST-646: nella vista Segnalazioni le righe si selezionano. A destra della barra c'e'
+        //Seleziona tutte; con una selezione, fra la barra e l'elenco compare la fascia con il
+        //numero dei selezionati e i pulsanti per tutte le selezionate, fuori dalla parte che scorre.
+        const conSelezione = this._confrontoReportState?.activeList !== "whitelist";
+        const selezioneTenuta = [];
+        const righeSelezionabili = [];
+        this._righeSelezionabiliCambiati = righeSelezionabili;
+        let fascia = null;
+        let selezionaTutte = null;
+        if (conSelezione) {
+            selezionaTutte = this._crSelezionaTutteCambiati();
+            topbar.appendChild(selezionaTutte);
+            fascia = this._crBarraSelezioneCambiati();
+        }
+        else {
+            this._barraSelezioneCambiati = null;
+            this._casellaTutteCambiati = null;
+            this._conteggioSelezioneCambiati = null;
+        }
+        //IST-646: un po' d'aria fra le righe e dai bordi del pannello.
+        content.style.gap = "8px";
+        content.style.padding = "8px 4px";
 
         const grouped = this._groupByPage(records);
 
@@ -681,18 +714,31 @@ const pannelli = {
                         if (duplicateInfo.key) {
                             row.dataset.duplicateKey = duplicateInfo.key;
                         }
-                        this._styleDuplicateRow(row);
                     }
+                    //IST-646: fondo chiaro, bordo leggero e il colore dello stato a sinistra; il
+                    //duplicato e la riga selezionata li scrive la stessa funzione, cosi' togliere
+                    //la spunta rimette la riga esattamente com'era.
+                    this._stileRigaCambiati(row, { duplicato: !!duplicateInfo, selezionato: false });
+                    //IST-646: la riga e' una colonna. In cima casella, codice e pulsanti su una riga
+                    //sola; sotto, a tutta larghezza, le segnalazioni.
+                    row.style.flexDirection = "column";
+                    row.style.alignItems = "stretch";
+                    row.style.gap = "6px";
+                    const conCasella = conSelezione && item?.versionePrecedente !== true;
 
                     const left = document.createElement("div");
                     left.style.display = "flex";
                     left.style.flexDirection = "column";
-                    left.style.flex = "1 1 auto";
                     left.style.minWidth = "0";
-                    left.style.overflow = "hidden";
                     left.style.gap = "4px";
+                    //Allineate al codice, non alla casella.
+                    left.style.paddingLeft = conCasella ? "22px" : "0";
+                    left.dataset.corpoRiga = "true";
 
                     const codice = this._crCodiceGruppo(item.codiceGruppo);
+                    codice.style.fontSize = "13px";
+                    codice.style.fontWeight = "700";
+                    codice.style.color = "#1f1f1f";
                     if (item?.versionePrecedente === true) {
                         codice.appendChild(this._crContrassegnoClone());
                     }
@@ -700,7 +746,8 @@ const pannelli = {
                     const diffList = document.createElement("div");
                     diffList.style.display = "flex";
                     diffList.style.flexDirection = "column";
-                    diffList.style.gap = "2px";
+                    //IST-646: un po' di spazio fra una segnalazione e l'altra.
+                    diffList.style.gap = "4px";
                     diffList.style.minWidth = "0";
                     diffList.style.width = "100%";
 
@@ -745,8 +792,9 @@ const pannelli = {
                             //La chiave della segnalazione resta attaccata alla riga: serve per
                             //far vedere quale se ne sta andando dopo un ricontrollo.
                             diffRow.dataset.segnalazioneKey = this._getSegnalazioneKey(diff);
-                            diffRow.style.fontSize = "11px";
-                            diffRow.style.lineHeight = "1.3";
+                            diffRow.style.fontSize = "12px";
+                            diffRow.style.color = "#333";
+                            diffRow.style.lineHeight = "1.35";
                             diffRow.style.whiteSpace = "normal";
                             diffRow.style.wordBreak = "break-word";
                             diffRow.style.overflowWrap = "anywhere";
@@ -780,23 +828,28 @@ const pannelli = {
                     }
 
                     const duplicateControl = this._crDuplicateControl(item, "recordCambiati");
-                    left.appendChild(this._conSegnalazioniImpaginazione(codice, item));
+                    //IST-646: il codice sta nella prima riga e, se manca spazio, si accorcia lui
+                    //con i puntini; il testo intero resta nel suggerimento.
+                    const zonaCodice = document.createElement("div");
+                    zonaCodice.style.display = "flex";
+                    zonaCodice.style.alignItems = "center";
+                    zonaCodice.style.flex = "1 1 auto";
+                    zonaCodice.style.minWidth = "0";
+                    zonaCodice.style.overflow = "hidden";
+                    zonaCodice.appendChild(this._conSegnalazioniImpaginazione(codice, item));
                     if (duplicateControl) {
                         left.appendChild(duplicateControl);
                     }
                     left.appendChild(diffList);
 
+                    //IST-646: i pulsanti stanno tutti sulla prima riga e non vanno mai a capo.
                     const actions = document.createElement("div");
                     actions.style.display = "flex";
-                    actions.style.flexShrink = "0";
-                    //Su un pannello stretto i pulsanti vanno a capo invece di ridurre il testo
-                    //della riga a due lettere.
-                    actions.style.flexWrap = "wrap";
+                    actions.style.flex = "0 0 auto";
+                    actions.style.flexWrap = "nowrap";
                     actions.style.justifyContent = "flex-end";
-                    actions.style.maxWidth = "50%";
-                    actions.style.alignItems = "flex-start";
-                    actions.style.alignSelf = "flex-start";
-                    actions.style.gap = "6px";
+                    actions.style.alignItems = "center";
+                    actions.style.gap = "4px";
 
                     //I20-1124: il Fix e' un Reimpagina, con la sua icona.
                     const btnFix = this._crIconButton("Reimpagina box", "images/reimpaginaFix.png");
@@ -806,6 +859,9 @@ const pannelli = {
                         : this._crIconButton("Manda in whitelist", "images/whitelist.png");
                     const btnFind = this._crIconButton("Trova", "images/leggiLog.png");
                     const btnInfo = this._crIconButton("Info", "images/info.png");
+
+                    //IST-646: pulsanti di riga piu' piccoli e leggeri, allineati.
+                    [btnFix, btnResolve, btnWhitelist, btnFind, btnInfo].forEach(pulsante => this._compattaPulsanteRiga(pulsante));
 
                     btnFix.dataset.payloadId = payloadId;
                     btnResolve.dataset.payloadId = payloadId;
@@ -824,6 +880,8 @@ const pannelli = {
                         //Trova (seleziona e basta), Torna in pagina, Elimina.
                         const btnTorna = this._crIconButton("Torna in pagina", "images/ImpaginaRef.png");
                         const btnEliminaVersione = this._crIconButton("Elimina", "images/icon_small_cestino.png");
+                        this._compattaPulsanteRiga(btnTorna);
+                        this._compattaPulsanteRiga(btnEliminaVersione);
                         btnTorna.dataset.payloadId = payloadId;
                         btnEliminaVersione.dataset.payloadId = payloadId;
                         btnTorna.addEventListener("click", (ev) => this._onConfrontoAction(ev, "tornaInPagina"));
@@ -847,18 +905,287 @@ const pannelli = {
                         actions.appendChild(btnInfo);
                     }
 
+                    //IST-646: la prima riga della riga: casella, codice, pulsanti.
+                    const testata = document.createElement("div");
+                    testata.style.display = "flex";
+                    testata.style.alignItems = "center";
+                    testata.style.gap = "8px";
+                    testata.style.minWidth = "0";
+                    testata.dataset.testataRiga = "true";
+
+                    //IST-646: la casella di selezione, sulle righe che hanno Risolvi segnalazione.
+                    if (conCasella) {
+                        const casella = this._crCasellaSelezioneCambiati(item);
+                        const voce = { record: item, casella, row, duplicato: !!duplicateInfo };
+                        righeSelezionabili.push(voce);
+                        if (casella.checked) {
+                            selezioneTenuta.push(item);
+                            this._stileRigaCambiati(row, { duplicato: voce.duplicato, selezionato: true });
+                        }
+                        testata.appendChild(casella);
+                    }
+
+                    testata.appendChild(zonaCodice);
+                    testata.appendChild(actions);
+                    row.appendChild(testata);
                     row.appendChild(left);
-                    row.appendChild(actions);
                     content.appendChild(row);
                 });
             });
         }
 
+        //IST-646: la selezione tiene solo le righe che ci sono ancora.
+        this._selezioneCambiati = selezioneTenuta;
+        if (selezionaTutte && righeSelezionabili.length === 0) {
+            selezionaTutte.style.display = "none";
+        }
+        this._aggiornaBarraSelezioneCambiati();
+
         this._confrontoCambiatiContent = content;
 
         panel.appendChild(topbar);
+        if (fascia) {
+            panel.appendChild(fascia);
+        }
         panel.appendChild(content);
         return panel;
+    },
+
+    /* ---------- IST-646: la selezione multipla dei Cambiati ---------- */
+
+    /// I record delle righe selezionate nei Cambiati. Non si salva col report: e' una scelta del
+    /// momento, e si svuota finita l'azione.
+    _selezioneCambiati: [],
+
+    /// La fascia della selezione, il suo conteggio e la casella Seleziona tutte del pannello
+    /// disegnato per ultimo; null nella vista Whitelist.
+    _barraSelezioneCambiati: null,
+
+    _conteggioSelezioneCambiati: null,
+
+    _casellaTutteCambiati: null,
+
+    /// Le righe con la casella del pannello disegnato per ultimo: { record, casella, row, duplicato }.
+    /// Servono a Seleziona tutte e a colorare la riga senza ridisegnare l'elenco.
+    _righeSelezionabiliCambiati: [],
+
+    /// I colori della riga selezionata: si vede anche scorrendo veloce.
+    COLORI_SELEZIONE: { fondo: "#e8f0fe", bordo: "#1565c0", testo: "#0d47a1" },
+
+    _eSelezionatoNeiCambiati(record) {
+        return Array.isArray(this._selezioneCambiati)
+            && this._selezioneCambiati.some(selezionato => selezionato === record || this._sameReportRecord(selezionato, record));
+    },
+
+    _cambiaSelezioneCambiati(record, selezionato) {
+        const altri = (Array.isArray(this._selezioneCambiati) ? this._selezioneCambiati : [])
+            .filter(voce => voce !== record && !this._sameReportRecord(voce, record));
+        this._selezioneCambiati = selezionato ? altri.concat([record]) : altri;
+        (Array.isArray(this._righeSelezionabiliCambiati) ? this._righeSelezionabiliCambiati : [])
+            .filter(voce => voce.record === record)
+            .forEach(voce => {
+                voce.casella.checked = selezionato;
+                this._stileRigaCambiati(voce.row, { duplicato: voce.duplicato, selezionato });
+            });
+        this._aggiornaBarraSelezioneCambiati();
+    },
+
+    /// Seleziona tutte le righe con la casella, o nessuna, senza ridisegnare l'elenco.
+    _selezionaTutteCambiati(selezionato) {
+        const righe = Array.isArray(this._righeSelezionabiliCambiati) ? this._righeSelezionabiliCambiati : [];
+        this._selezioneCambiati = selezionato ? righe.map(voce => voce.record) : [];
+        righe.forEach(voce => {
+            voce.casella.checked = selezionato;
+            this._stileRigaCambiati(voce.row, { duplicato: voce.duplicato, selezionato });
+        });
+        this._aggiornaBarraSelezioneCambiati();
+    },
+
+    /// Lo stile della riga dei Cambiati, sempre scritto per intero: base, duplicato o selezionata.
+    /// Niente letture di stile, che in UXP falliscono senza dire niente.
+    _stileRigaCambiati(row, { duplicato = false, selezionato = false } = {}) {
+        if (!row) return;
+        row.style.color = "#222";
+        row.style.borderRadius = "6px";
+        row.style.padding = "8px 10px";
+        if (selezionato) {
+            row.style.border = "2px solid " + this.COLORI_SELEZIONE.bordo;
+            row.style.borderLeft = "6px solid " + this.COLORI_SELEZIONE.bordo;
+            row.style.backgroundColor = this.COLORI_SELEZIONE.fondo;
+            row.style.boxShadow = "none";
+            return;
+        }
+        if (duplicato) {
+            this._styleDuplicateRow(row);
+            //Il bordo sinistro scritto per intero: senza, dopo la selezione dipenderebbe dalla
+            //scorciatoia border, che lo riscrive solo se il motore la applica per esteso.
+            row.style.borderLeft = "2px solid #d66a00";
+            return;
+        }
+        row.style.border = "1px solid #d6d6d6";
+        row.style.borderLeft = "4px solid " + (this.COLORI_STATO.cambiato || "#444");
+        row.style.backgroundColor = "#ffffff";
+        row.style.boxShadow = "none";
+    },
+
+    /// I pulsanti della riga dei Cambiati: piu' piccoli, con il bordo chiaro.
+    _compattaPulsanteRiga(pulsante) {
+        if (!pulsante) return pulsante;
+        pulsante.style.height = "20px";
+        pulsante.style.padding = "3px";
+        pulsante.style.border = "1px solid #c8c8c8";
+        pulsante.style.borderRadius = "4px";
+        pulsante.style.backgroundColor = "#ffffff";
+        return pulsante;
+    },
+
+    /// La casella a sinistra della riga: spuntarla colora la riga e mostra la fascia, senza
+    /// ridisegnare l'elenco.
+    _crCasellaSelezioneCambiati(record) {
+        const casella = document.createElement("input");
+        casella.type = "checkbox";
+        casella.checked = this._eSelezionatoNeiCambiati(record);
+        casella.style.flex = "0 0 auto";
+        casella.style.margin = "0";
+        casella.style.cursor = "pointer";
+        Tooltip.impostaTooltip(casella, "Seleziona per agire su più box insieme");
+        casella.addEventListener("change", () => this._cambiaSelezioneCambiati(record, casella.checked === true));
+        return casella;
+    },
+
+    /// Seleziona tutte, a destra della barra del pannello.
+    _crSelezionaTutteCambiati() {
+        const contenitore = document.createElement("div");
+        contenitore.style.display = "flex";
+        contenitore.style.alignItems = "center";
+        contenitore.style.gap = "6px";
+        contenitore.style.marginLeft = "auto";
+        contenitore.style.flexShrink = "0";
+
+        const casella = document.createElement("input");
+        casella.type = "checkbox";
+        casella.style.margin = "0";
+        casella.style.cursor = "pointer";
+        casella.addEventListener("change", () => this._selezionaTutteCambiati(casella.checked === true));
+
+        const testo = document.createElement("span");
+        testo.textContent = "Seleziona tutte";
+        testo.style.fontSize = "12px";
+        testo.style.cursor = "pointer";
+        testo.style.whiteSpace = "nowrap";
+        testo.addEventListener("click", () => {
+            casella.checked = casella.checked !== true;
+            this._selezionaTutteCambiati(casella.checked);
+        });
+
+        contenitore.appendChild(casella);
+        contenitore.appendChild(testo);
+        this._casellaTutteCambiati = casella;
+        return contenitore;
+    },
+
+    /// La fascia della selezione: il numero dei selezionati, Reimpagina, Risolvi e Whitelist con
+    /// icona e testo, Deseleziona. Sta fra la barra e l'elenco, quindi non scorre via; senza
+    /// selezione non si vede.
+    _crBarraSelezioneCambiati() {
+        const colori = this.COLORI_SELEZIONE;
+        const barra = document.createElement("div");
+        barra.style.display = "none";
+        barra.style.flexWrap = "wrap";
+        barra.style.alignItems = "center";
+        barra.style.gap = "8px";
+        barra.style.padding = "6px 8px";
+        barra.style.marginTop = "6px";
+        barra.style.border = "1px solid " + colori.bordo;
+        barra.style.borderRadius = "6px";
+        barra.style.backgroundColor = colori.fondo;
+        barra.style.flexShrink = "0";
+        barra.style.boxSizing = "border-box";
+
+        const conteggio = document.createElement("span");
+        conteggio.style.fontWeight = "700";
+        conteggio.style.fontSize = "12px";
+        conteggio.style.color = colori.testo;
+        conteggio.style.whiteSpace = "nowrap";
+        barra.appendChild(conteggio);
+        this._conteggioSelezioneCambiati = conteggio;
+
+        [["fix", "Reimpagina", "Reimpagina i box selezionati", "images/reimpaginaFix.png"],
+         ["resolve", "Risolvi", "Risolvi le segnalazioni dei box selezionati", "images/risolviSegnalazioni.png"],
+         ["whitelist", "Whitelist", "Manda in whitelist i box selezionati", "images/whitelist.png"]].forEach(([azione, etichetta, spiegazione, icona]) => {
+            const pulsante = this._crPulsanteSelezione(etichetta, spiegazione, icona);
+            pulsante.dataset.azioneSelezionati = azione;
+            pulsante.addEventListener("click", () => this._azioneSuSelezionati(azione));
+            barra.appendChild(pulsante);
+        });
+
+        const deseleziona = document.createElement("span");
+        deseleziona.textContent = "Deseleziona";
+        deseleziona.dataset.azioneSelezionati = "deseleziona";
+        deseleziona.style.marginLeft = "auto";
+        deseleziona.style.fontSize = "12px";
+        deseleziona.style.color = colori.bordo;
+        deseleziona.style.textDecoration = "underline";
+        deseleziona.style.cursor = "pointer";
+        deseleziona.style.whiteSpace = "nowrap";
+        deseleziona.addEventListener("click", () => this._selezionaTutteCambiati(false));
+        barra.appendChild(deseleziona);
+
+        this._barraSelezioneCambiati = barra;
+        return barra;
+    },
+
+    /// Un pulsante della fascia: icona e testo, fondo bianco e bordo blu.
+    _crPulsanteSelezione(etichetta, spiegazione, icona) {
+        const colori = this.COLORI_SELEZIONE;
+        const pulsante = document.createElement("div");
+        pulsante.style.display = "flex";
+        pulsante.style.alignItems = "center";
+        pulsante.style.gap = "5px";
+        pulsante.style.padding = "3px 9px";
+        pulsante.style.border = "1px solid " + colori.bordo;
+        pulsante.style.borderRadius = "4px";
+        pulsante.style.backgroundColor = "#ffffff";
+        pulsante.style.color = colori.testo;
+        pulsante.style.fontSize = "12px";
+        pulsante.style.fontWeight = "600";
+        pulsante.style.cursor = "pointer";
+        pulsante.style.userSelect = "none";
+        pulsante.style.whiteSpace = "nowrap";
+        Tooltip.impostaTooltip(pulsante, spiegazione);
+
+        const img = document.createElement("img");
+        img.src = icona;
+        img.alt = etichetta;
+        img.style.height = "16px";
+        img.style.width = "auto";
+        img.style.display = "block";
+        img.onerror = () => {
+            if (icona.indexOf("risolviSegnalazioni.png") >= 0) img.src = "images/check.png";
+            else if (icona.indexOf("whitelist.png") >= 0) img.src = "images/wake.png";
+        };
+
+        const testo = document.createElement("span");
+        testo.textContent = etichetta;
+
+        pulsante.appendChild(img);
+        pulsante.appendChild(testo);
+        return pulsante;
+    },
+
+    _aggiornaBarraSelezioneCambiati() {
+        const quanti = Array.isArray(this._selezioneCambiati) ? this._selezioneCambiati.length : 0;
+        const barra = this._barraSelezioneCambiati;
+        if (barra != null) {
+            barra.style.display = quanti > 0 ? "flex" : "none";
+        }
+        if (this._conteggioSelezioneCambiati != null) {
+            this._conteggioSelezioneCambiati.textContent = quanti === 1 ? "1 selezionato" : quanti + " selezionati";
+        }
+        if (this._casellaTutteCambiati != null) {
+            const selezionabili = Array.isArray(this._righeSelezionabiliCambiati) ? this._righeSelezionabiliCambiati.length : 0;
+            this._casellaTutteCambiati.checked = selezionabili > 0 && quanti >= selezionabili;
+        }
     },
 
     _buildPanelEliminati(records) {
@@ -1455,12 +1782,15 @@ const pannelli = {
         //I20-981: quattro linguette con il conteggio non stanno su una riga sola in un pannello
         //stretto: vanno a capo invece di uscire.
         header.style.flexWrap = "wrap";
-        header.style.rowGap = "4px";
-        header.style.gap = "6px";
-        header.style.padding = "0 0 8px 0";
+        //IST-646: una striscia di linguette su fondo grigio-azzurro, chiusa da un filo sotto.
+        header.style.rowGap = "2px";
+        header.style.gap = "2px";
+        header.style.padding = "6px 6px 0 6px";
         header.style.flexShrink = "0";
         header.style.boxSizing = "border-box";
-        header.style.backgroundColor = "#e0eef4";
+        header.style.backgroundColor = "#eef3f6";
+        header.style.borderBottom = "1px solid #c8d3da";
+        header.style.borderRadius = "6px 6px 0 0";
 
 
         const content = document.createElement("div");
@@ -1480,18 +1810,59 @@ const pannelli = {
 
     //Il nome semplice serve al suggerimento: sull'etichetta c'e' anche il conteggio, e
     //"Mostra cambiati (12)" si leggerebbe male.
+    //IST-646: una linguetta e non un pulsante nativo, che in UXP ha la sua pillola scura e col
+    //bordo sopra sembrava doppio. Resta un elemento di solo testo: chi aggiorna il conteggio
+    //riscrive textContent.
     _crTabButton(label, active = false, nomeSemplice = null) {
-        const btn = document.createElement("button");
+        const btn = document.createElement("div");
         btn.textContent = label;
-        btn.type = "button";
+        btn.dataset.linguetta = "true";
         Tooltip.impostaTooltip(btn, "Mostra " + String(nomeSemplice || label || "").toLowerCase());
-        btn.style.padding = "6px 10px";
-        btn.style.border = "1px solid #666";
-        btn.style.borderRadius = "4px";
+        btn.style.padding = "6px 12px 4px 12px";
+        btn.style.fontSize = "12px";
+        btn.style.borderRadius = "6px 6px 0 0";
         btn.style.cursor = "pointer";
-        btn.style.opacity = active ? "1" : "0.7";
-        btn.style.fontWeight = active ? "700" : "400";
+        btn.style.userSelect = "none";
+        btn.style.whiteSpace = "nowrap";
+        btn.style.boxSizing = "border-box";
+        this._stileLinguetta(btn, active);
         return btn;
+    },
+
+    /// IST-646: lo stile della linguetta attiva (bianca, testo blu, riga blu sotto) o no (testo
+    /// grigio, niente fondo). Sempre scritto per intero, mai letto.
+    _stileLinguetta(linguetta, attiva) {
+        if (!linguetta) return;
+        linguetta.style.backgroundColor = attiva ? "#ffffff" : "transparent";
+        linguetta.style.color = attiva ? "#0d47a1" : "#555555";
+        linguetta.style.fontWeight = attiva ? "700" : "400";
+        linguetta.style.borderBottom = "3px solid " + (attiva ? "#1565c0" : "transparent");
+        linguetta.style.opacity = "1";
+    },
+
+    /// IST-646: Scarica CSV e la cartella dei csv nella testata: chiari col bordo blu, come i
+    /// pulsanti della fascia della selezione.
+    _stilePulsanteTestata(pulsante, stretto = false) {
+        if (!pulsante) return;
+        pulsante.style.display = "flex";
+        pulsante.style.alignItems = "center";
+        pulsante.style.justifyContent = "center";
+        pulsante.style.height = "25px";
+        pulsante.style.boxSizing = "border-box";
+        pulsante.style.padding = stretto ? "0" : "0 10px";
+        if (stretto) {
+            pulsante.style.width = "26px";
+        }
+        pulsante.style.border = "1px solid #1565c0";
+        pulsante.style.borderRadius = "4px";
+        pulsante.style.backgroundColor = "#ffffff";
+        pulsante.style.color = "#0d47a1";
+        pulsante.style.fontSize = "12px";
+        pulsante.style.fontWeight = "600";
+        pulsante.style.cursor = "pointer";
+        pulsante.style.userSelect = "none";
+        pulsante.style.whiteSpace = "nowrap";
+        pulsante.style.marginRight = "8px";
     },
 
     _crPanel() {

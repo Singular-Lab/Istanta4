@@ -307,3 +307,255 @@ test("la data del report va in rosso solo oltre le due ore", () => {
     assert.match(recente, /<span style="color:#111;">23\/12\/2026, 15:40:12<\/span>/);
     assert.match(vecchio, /<span style="color:#b00020;font-weight:700;">23\/12\/2026, 15:40:12<\/span>/);
 });
+
+/* ---- IST-646: le azioni sui box selezionati dei Cambiati ---- */
+
+const CON_SEGNALAZIONE = (codice) => ({ codiceGruppo: codice, idRec: 1, preAnalisi: { differenze: [{ label: "x", difference: "foto extraAuto mancante nel box: x" }] } });
+const SOLO_OSSERVATI = (codice) => ({ codiceGruppo: codice, idRec: 1, preAnalisi: { differenze: [{ label: "pagina", origine: "confronto" }] } });
+
+//Il report vero, con conferma, righe e azioni finte: si registra cosa succede. "presenti" sono i
+//record che hanno ancora una riga nel report.
+function reportConSelezione(selezionati, risposta, presenti = selezionati) {
+    const { ReportIntegrita } = caricaConStub();
+    const fatti = { conferme: [], azioni: [], ridisegni: 0, avvisi: [] };
+    const report = Object.create(ReportIntegrita);
+    report._selezioneCambiati = selezionati.slice();
+    report._azioneReportInCorso = false;
+    report._conEventiFermi = async (lavoro) => lavoro();
+    report._payloadIdDelRecord = (record) => presenti.includes(record) ? "riga_" + record.codiceGruppo : null;
+    report._getConfrontoPayload = (id) => ({ id, record: presenti.find(r => "riga_" + r.codiceGruppo === id) });
+    report._eseguiAzioneConfronto = async (azione, payloadId, payload) => {
+        //L'azione lavora senza la conferma della riga.
+        fatti.azioni.push(azione + ":" + payload.record.codiceGruppo + ":" + (await report._confirmReportAction(azione === "fix" ? "fixSingle" : "resolve", "riga?")));
+    };
+    report._refreshConfrontoReportUi = () => { fatti.ridisegni++; };
+    const globali = {
+        Modali: { confirm: async (testo) => { fatti.conferme.push(testo); return risposta; } },
+        messaggioUtente: (testo) => fatti.avvisi.push(testo)
+    };
+    return { report, fatti, globali };
+}
+
+async function conGlobaliDelReport(globali, prova) {
+    const salvate = {};
+    Object.keys(globali).forEach(k => { salvate[k] = global[k]; global[k] = globali[k]; });
+    try {
+        return await prova();
+    }
+    finally {
+        Object.keys(salvate).forEach(k => { if (salvate[k] === undefined) { delete global[k]; } else { global[k] = salvate[k]; } });
+    }
+}
+
+test("Risolvi sui selezionati chiede una conferma sola e risolve ogni riga senza la sua conferma", async () => {
+    const righe = [CON_SEGNALAZIONE("5612157"), CON_SEGNALAZIONE("3865507"), SOLO_OSSERVATI("2421798")];
+    const { report, fatti, globali } = reportConSelezione(righe, true);
+    await conGlobaliDelReport(globali, () => report._azioneSuSelezionati("resolve"));
+    assert.deepStrictEqual(fatti.conferme, ["Risolvere le segnalazioni dei 3 box selezionati?"]);
+    assert.deepStrictEqual(fatti.azioni, ["resolve:5612157:true", "resolve:3865507:true", "resolve:2421798:true"]);
+    assert.deepStrictEqual(report._selezioneCambiati, []);
+    assert.strictEqual(report._azioneReportInCorso, false);
+    assert.notStrictEqual(report._azioneSuSelezionatiInCorso, true);
+    assert.strictEqual(fatti.ridisegni, 1);
+});
+
+test("Reimpagina sui selezionati salta le righe senza Fix e lo dice nella conferma", async () => {
+    const righe = [CON_SEGNALAZIONE("5612157"), SOLO_OSSERVATI("2421798"), CON_SEGNALAZIONE("3865507")];
+    const { report, fatti, globali } = reportConSelezione(righe, true);
+    await conGlobaliDelReport(globali, () => report._azioneSuSelezionati("fix"));
+    assert.strictEqual(fatti.conferme.length, 1);
+    assert.match(fatti.conferme[0], /^Reimpaginare i 2 box selezionati\?/);
+    assert.match(fatti.conferme[0], /1 box resta com'era: non ha segnalazioni da sistemare con il Fix\./);
+    assert.deepStrictEqual(fatti.azioni, ["fix:5612157:true", "fix:3865507:true"]);
+});
+
+test("una riga selezionata che non c'e' piu' nel report si salta", async () => {
+    const righe = [CON_SEGNALAZIONE("5612157"), CON_SEGNALAZIONE("3865507")];
+    const { report, fatti, globali } = reportConSelezione(righe, true, [righe[1]]);
+    await conGlobaliDelReport(globali, () => report._azioneSuSelezionati("whitelist"));
+    assert.deepStrictEqual(fatti.conferme, ["Mandare in whitelist i 2 box selezionati?"]);
+    assert.deepStrictEqual(fatti.azioni, ["whitelist:3865507:true"]);
+});
+
+test("annullando la conferma non cambia niente e la selezione resta", async () => {
+    const righe = [CON_SEGNALAZIONE("5612157"), CON_SEGNALAZIONE("3865507")];
+    const { report, fatti, globali } = reportConSelezione(righe, false);
+    await conGlobaliDelReport(globali, () => report._azioneSuSelezionati("whitelist"));
+    assert.deepStrictEqual(fatti.azioni, []);
+    assert.strictEqual(report._selezioneCambiati.length, 2);
+    assert.strictEqual(fatti.ridisegni, 0);
+});
+
+test("senza righe che accettano l'azione non si chiede niente e si avvisa", async () => {
+    const { report, fatti, globali } = reportConSelezione([SOLO_OSSERVATI("2421798")], true);
+    await conGlobaliDelReport(globali, () => report._azioneSuSelezionati("fix"));
+    assert.deepStrictEqual(fatti.conferme, []);
+    assert.deepStrictEqual(fatti.azioni, []);
+    assert.match(fatti.avvisi[0], /^Code IDX-219 Nessuno dei box selezionati ammette questa azione/);
+});
+
+test("con un'azione del report in corso i pulsanti della selezione non partono", async () => {
+    const { report, fatti, globali } = reportConSelezione([CON_SEGNALAZIONE("5612157")], true);
+    report._azioneReportInCorso = true;
+    await conGlobaliDelReport(globali, () => report._azioneSuSelezionati("resolve"));
+    assert.deepStrictEqual(fatti.conferme, []);
+    assert.deepStrictEqual(fatti.azioni, []);
+});
+
+test("la casella aggiunge e toglie il record e i pulsanti compaiono solo con una selezione", () => {
+    const { ReportIntegrita } = caricaConStub();
+    const report = Object.create(ReportIntegrita);
+    report._selezioneCambiati = [];
+    report._barraSelezioneCambiati = { style: { display: "none" } };
+    const riga = CON_SEGNALAZIONE("5612157");
+
+    report._cambiaSelezioneCambiati(riga, true);
+    assert.strictEqual(report._eSelezionatoNeiCambiati(riga), true);
+    assert.strictEqual(report._barraSelezioneCambiati.style.display, "flex");
+    //Due volte la stessa riga resta una sola.
+    report._cambiaSelezioneCambiati(riga, true);
+    assert.strictEqual(report._selezioneCambiati.length, 1);
+
+    report._cambiaSelezioneCambiati(riga, false);
+    assert.strictEqual(report._eSelezionatoNeiCambiati(riga), false);
+    assert.strictEqual(report._barraSelezioneCambiati.style.display, "none");
+});
+
+//Un elemento finto che tiene solo gli stili scritti, e una casella.
+function elementoFinto() {
+    return { style: {}, checked: false, textContent: "" };
+}
+
+function reportConRighe(quante) {
+    const { ReportIntegrita } = caricaConStub();
+    const report = Object.create(ReportIntegrita);
+    report._selezioneCambiati = [];
+    report._barraSelezioneCambiati = elementoFinto();
+    report._conteggioSelezioneCambiati = elementoFinto();
+    report._casellaTutteCambiati = elementoFinto();
+    report._righeSelezionabiliCambiati = Array.from({ length: quante }, (_, i) => ({
+        record: CON_SEGNALAZIONE("56121" + i), casella: elementoFinto(), row: elementoFinto(), duplicato: false
+    }));
+    report._righeSelezionabiliCambiati.forEach(voce => report._stileRigaCambiati(voce.row, { duplicato: false, selezionato: false }));
+    return report;
+}
+
+test("spuntata, la riga diventa azzurra col bordo blu e torna com'era togliendo la spunta", () => {
+    const report = reportConRighe(2);
+    const voce = report._righeSelezionabiliCambiati[0];
+    const prima = { ...voce.row.style };
+    assert.strictEqual(prima.backgroundColor, "#ffffff");
+    assert.strictEqual(prima.borderLeft, "4px solid " + report.COLORI_STATO.cambiato);
+
+    report._cambiaSelezioneCambiati(voce.record, true);
+    assert.strictEqual(voce.row.style.backgroundColor, "#e8f0fe");
+    assert.strictEqual(voce.row.style.border, "2px solid #1565c0");
+    assert.strictEqual(voce.row.style.borderLeft, "6px solid #1565c0");
+    //L'altra riga non cambia.
+    assert.strictEqual(report._righeSelezionabiliCambiati[1].row.style.backgroundColor, "#ffffff");
+
+    report._cambiaSelezioneCambiati(voce.record, false);
+    assert.deepStrictEqual(voce.row.style, prima);
+});
+
+test("un duplicato selezionato torna arancione togliendo la spunta", () => {
+    const report = reportConRighe(1);
+    const voce = report._righeSelezionabiliCambiati[0];
+    voce.duplicato = true;
+    report._stileRigaCambiati(voce.row, { duplicato: true, selezionato: false });
+    const prima = { ...voce.row.style };
+    assert.strictEqual(prima.border, "2px solid #d66a00");
+
+    report._cambiaSelezioneCambiati(voce.record, true);
+    assert.strictEqual(voce.row.style.boxShadow, "none");
+    report._cambiaSelezioneCambiati(voce.record, false);
+    assert.deepStrictEqual(voce.row.style, prima);
+});
+
+test("la fascia conta i selezionati e si nasconde senza selezione", () => {
+    const report = reportConRighe(3);
+    const [a, b] = report._righeSelezionabiliCambiati;
+    report._cambiaSelezioneCambiati(a.record, true);
+    assert.strictEqual(report._barraSelezioneCambiati.style.display, "flex");
+    assert.strictEqual(report._conteggioSelezioneCambiati.textContent, "1 selezionato");
+    report._cambiaSelezioneCambiati(b.record, true);
+    assert.strictEqual(report._conteggioSelezioneCambiati.textContent, "2 selezionati");
+    assert.strictEqual(report._casellaTutteCambiati.checked, false);
+    report._cambiaSelezioneCambiati(a.record, false);
+    report._cambiaSelezioneCambiati(b.record, false);
+    assert.strictEqual(report._barraSelezioneCambiati.style.display, "none");
+});
+
+test("Seleziona tutte spunta e colora tutte le righe con la casella, Deseleziona le libera", () => {
+    const report = reportConRighe(3);
+    report._selezionaTutteCambiati(true);
+    assert.strictEqual(report._selezioneCambiati.length, 3);
+    assert.strictEqual(report._conteggioSelezioneCambiati.textContent, "3 selezionati");
+    assert.strictEqual(report._casellaTutteCambiati.checked, true);
+    report._righeSelezionabiliCambiati.forEach(voce => {
+        assert.strictEqual(voce.casella.checked, true);
+        assert.strictEqual(voce.row.style.backgroundColor, "#e8f0fe");
+    });
+
+    report._selezionaTutteCambiati(false);
+    assert.deepStrictEqual(report._selezioneCambiati, []);
+    assert.strictEqual(report._barraSelezioneCambiati.style.display, "none");
+    assert.strictEqual(report._casellaTutteCambiati.checked, false);
+    report._righeSelezionabiliCambiati.forEach(voce => {
+        assert.strictEqual(voce.casella.checked, false);
+        assert.strictEqual(voce.row.style.backgroundColor, "#ffffff");
+    });
+});
+
+test("senza righe con la casella Seleziona tutte non resta spuntata", () => {
+    const report = reportConRighe(0);
+    report._selezionaTutteCambiati(true);
+    assert.deepStrictEqual(report._selezioneCambiati, []);
+    assert.strictEqual(report._casellaTutteCambiati.checked, false);
+    assert.strictEqual(report._barraSelezioneCambiati.style.display, "none");
+});
+
+test("la linguetta attiva e' bianca col testo blu e la riga blu sotto, le altre grigie senza fondo", () => {
+    const { ReportIntegrita } = caricaConStub();
+    const report = Object.create(ReportIntegrita);
+    const linguetta = elementoFinto();
+    report._stileLinguetta(linguetta, true);
+    assert.strictEqual(linguetta.style.backgroundColor, "#ffffff");
+    assert.strictEqual(linguetta.style.color, "#0d47a1");
+    assert.strictEqual(linguetta.style.fontWeight, "700");
+    assert.strictEqual(linguetta.style.borderBottom, "3px solid #1565c0");
+
+    report._stileLinguetta(linguetta, false);
+    assert.strictEqual(linguetta.style.backgroundColor, "transparent");
+    assert.strictEqual(linguetta.style.color, "#555555");
+    assert.strictEqual(linguetta.style.fontWeight, "400");
+    assert.strictEqual(linguetta.style.borderBottom, "3px solid transparent");
+    //Niente piu' linguette sbiadite.
+    assert.strictEqual(linguetta.style.opacity, "1");
+});
+
+test("Scarica CSV e la cartella dei csv sono chiari col bordo blu, la cartella stretta", () => {
+    const { ReportIntegrita } = caricaConStub();
+    const report = Object.create(ReportIntegrita);
+    const csv = elementoFinto();
+    const cartella = elementoFinto();
+    report._stilePulsanteTestata(csv);
+    report._stilePulsanteTestata(cartella, true);
+    assert.strictEqual(csv.style.backgroundColor, "#ffffff");
+    assert.strictEqual(csv.style.border, "1px solid #1565c0");
+    assert.strictEqual(csv.style.height, "25px");
+    assert.strictEqual(csv.style.width, undefined);
+    assert.strictEqual(cartella.style.width, "26px");
+    assert.strictEqual(cartella.style.padding, "0");
+});
+
+test("fuori da un'azione sui selezionati le conferme delle righe restano", async () => {
+    const { ReportIntegrita } = caricaConStub();
+    const report = Object.create(ReportIntegrita);
+    report._confrontoReportState = { uiPrefs: {} };
+    report._confirmConNonChiedere = async () => ({ result: false, dontAsk: false });
+    assert.strictEqual(await report._confirmReportAction("resolve", "Risolvi questa segnalazione?"), false);
+    report._azioneSuSelezionatiInCorso = true;
+    assert.strictEqual(await report._confirmReportAction("resolve", "Risolvi questa segnalazione?"), true);
+    assert.strictEqual(await report._confirmReportAction("fixSingle", "Fix?"), true);
+});

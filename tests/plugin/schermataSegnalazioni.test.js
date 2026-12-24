@@ -772,7 +772,8 @@ test("Vai a segnalazioni apre il menabo' e poi la schermata con la lettura gia' 
 });
 
 test("il numero si vede accanto al codice dei Cambiati e degli Eliminati, e si rilegge chiudendo la scheda", () => {
-    assert.strictEqual((pannelliReport.match(/left\.appendChild\(this\._conSegnalazioniImpaginazione\(codice, item\)\);/g) || []).length, 2);
+    //IST-646: nei Cambiati il codice sta nella prima riga della riga (zonaCodice).
+    assert.strictEqual((pannelliReport.match(/(?:left|zonaCodice)\.appendChild\(this\._conSegnalazioniImpaginazione\(codice, item\)\);/g) || []).length, 2);
     assert.match(pannelliReport, /numero\.style\.backgroundColor = SchermataSegnalazioni\.coloreCss\(riepilogo\.gravita\);/);
     //Il ricontrollo dopo la scheda rilegge il box prima di chiedere il dato al server.
     const ricontrollo = flussoReport.substring(flussoReport.indexOf("async _ricontrollaReferenzaDopoScheda("));

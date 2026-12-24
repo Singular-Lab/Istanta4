@@ -1142,3 +1142,82 @@ test('l\'export Correggo chiede del Report Integrità prima di scaricare la list
     //E' l'unica domanda: chiamata una volta sola in tutto il Plugin, da qui.
     assert.strictEqual(senzaCommenti(indexNew).split('chiediReportPrimaDiCorreggo(').length - 1, 1);
 });
+
+//IST-646: le caselle dei Cambiati e la fascia della selezione.
+test('nei Cambiati le caselle stanno solo nella vista Segnalazioni e mai sulle versioni precedenti', () => {
+    const cambiati = corpoFunzione(confronti, '_buildPanelCambiati(records) {');
+    assert.match(cambiati, /const conSelezione = this\._confrontoReportState\?\.activeList !== "whitelist";/);
+    assert.match(cambiati, /if \(conSelezione\) \{\s*selezionaTutte = this\._crSelezionaTutteCambiati\(\);\s*topbar\.appendChild\(selezionaTutte\);\s*fascia = this\._crBarraSelezioneCambiati\(\);/);
+    assert.match(cambiati, /const conCasella = conSelezione && item\?\.versionePrecedente !== true;/);
+    assert.match(cambiati, /if \(conCasella\) \{[\s\S]*?testata\.appendChild\(casella\);/);
+    //La selezione tiene solo le righe disegnate, e la fascia segue la selezione.
+    assert.match(cambiati, /this\._selezioneCambiati = selezioneTenuta;[\s\S]*?this\._aggiornaBarraSelezioneCambiati\(\);/);
+    //Gli altri pannelli non hanno caselle.
+    assert.doesNotMatch(corpoFunzione(confronti, '_buildPanelEliminati(records) {'), /_crCasellaSelezioneCambiati/);
+});
+
+test('la fascia della selezione sta fra la barra e l\'elenco, fuori dalla parte che scorre', () => {
+    const cambiati = corpoFunzione(confronti, '_buildPanelCambiati(records) {');
+    assert.match(cambiati, /panel\.appendChild\(topbar\);\s*if \(fascia\) \{\s*panel\.appendChild\(fascia\);\s*\}\s*panel\.appendChild\(content\);/);
+    //Nessuna fascia dentro l'elenco che scorre.
+    assert.doesNotMatch(cambiati, /content\.appendChild\(fascia\)/);
+});
+
+test('la fascia ha Reimpagina, Risolvi e Whitelist con icona e testo, e Deseleziona', () => {
+    const barra = corpoFunzione(confronti, '_crBarraSelezioneCambiati() {');
+    assert.match(barra, /barra\.style\.display = "none";/);
+    assert.match(barra, /\["fix", "Reimpagina", "Reimpagina i box selezionati", "images\/reimpaginaFix\.png"\]/);
+    assert.match(barra, /\["resolve", "Risolvi", "Risolvi le segnalazioni dei box selezionati", "images\/risolviSegnalazioni\.png"\]/);
+    assert.match(barra, /\["whitelist", "Whitelist", "Manda in whitelist i box selezionati", "images\/whitelist\.png"\]/);
+    assert.match(barra, /this\._azioneSuSelezionati\(azione\)/);
+    assert.match(barra, /deseleziona\.textContent = "Deseleziona";[\s\S]*?this\._selezionaTutteCambiati\(false\)/);
+});
+
+test('le linguette del Report non sono pulsanti nativi e il cambio di scheda ne scrive lo stile', () => {
+    const linguetta = corpoFunzione(confronti, '_crTabButton(label, active = false, nomeSemplice = null) {');
+    assert.match(linguetta, /document\.createElement\("div"\)/);
+    assert.doesNotMatch(linguetta, /createElement\("button"\)/);
+    assert.match(linguetta, /this\._stileLinguetta\(btn, active\);/);
+    assert.match(confronti, /entry\.button\.classList\.toggle\("is-active", isActive\);\s*this\._stileLinguetta\(entry\.button, isActive\);/);
+    //Scarica CSV e la cartella non sono piu' pulsanti nativi e prendono lo stile chiaro.
+    assert.match(confronti, /btnScaricaCsv = document\.createElement\("div"\);/);
+    assert.match(confronti, /btnCartellaCsv = document\.createElement\("div"\);/);
+    assert.match(confronti, /this\._stilePulsanteTestata\(btnScaricaCsv\);/);
+    assert.match(confronti, /this\._stilePulsanteTestata\(btnCartellaCsv, true\);/);
+});
+
+test('la barra dei Cambiati va a capo, cosi\' Seleziona tutte non esce dal pannello', () => {
+    const cambiati = corpoFunzione(confronti, '_buildPanelCambiati(records) {');
+    assert.match(cambiati, /const topbar = this\._crTabTopbar\(\);\s*\/\/[^\n]*\n\s*topbar\.style\.flexWrap = "wrap";/);
+});
+
+test('nella riga dei Cambiati casella, codice e pulsanti stanno sulla prima riga e le segnalazioni sotto', () => {
+    const cambiati = corpoFunzione(confronti, '_buildPanelCambiati(records) {');
+    //La riga e' una colonna: prima la testata, poi il corpo.
+    assert.match(cambiati, /row\.style\.flexDirection = "column";/);
+    assert.match(cambiati, /testata\.appendChild\(zonaCodice\);\s*testata\.appendChild\(actions\);\s*row\.appendChild\(testata\);\s*row\.appendChild\(left\);/);
+    //I pulsanti non vanno a capo e non sono piu' limitati a meta' riga.
+    assert.match(cambiati, /actions\.style\.flexWrap = "nowrap";/);
+    assert.doesNotMatch(cambiati, /actions\.style\.flexWrap = "wrap";/);
+    assert.doesNotMatch(cambiati, /actions\.style\.maxWidth = "50%";/);
+    //Il codice si accorcia lui quando manca spazio.
+    assert.match(cambiati, /zonaCodice\.style\.flex = "1 1 auto";\s*zonaCodice\.style\.minWidth = "0";/);
+    //Le segnalazioni partono allineate al codice quando c'e' la casella.
+    assert.match(cambiati, /left\.style\.paddingLeft = conCasella \? "22px" : "0";/);
+});
+
+test('la casella della riga non e\' piu\' centrata a meta\' del testo', () => {
+    const casella = corpoFunzione(confronti, '_crCasellaSelezioneCambiati(record) {');
+    assert.doesNotMatch(casella, /alignSelf/);
+});
+
+test('la selezione dei Cambiati scrive gli stili e non li legge, senza effetti al passaggio del mouse', () => {
+    const membri = ['_buildPanelCambiati(records) {', '_stileRigaCambiati(row, { duplicato = false, selezionato = false } = {}) {',
+        '_crBarraSelezioneCambiati() {', '_crPulsanteSelezione(etichetta, spiegazione, icona) {', '_crSelezionaTutteCambiati() {',
+        '_aggiornaBarraSelezioneCambiati() {', '_selezionaTutteCambiati(selezionato) {', '_cambiaSelezioneCambiati(record, selezionato) {',
+        '_crTabButton(label, active = false, nomeSemplice = null) {', '_stileLinguetta(linguetta, attiva) {', '_stilePulsanteTestata(pulsante, stretto = false) {'];
+    membri.forEach(intestazione => {
+        const corpo = corpoFunzione(confronti, intestazione);
+        assert.doesNotMatch(corpo, /getComputedStyle|\.css\(|\.hide\(|\.show\(|\.toggle\(|mouseleave|mouseenter|mouseover/, intestazione);
+    });
+});
