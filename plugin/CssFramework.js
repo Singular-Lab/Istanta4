@@ -185,7 +185,65 @@ const CssFramework =
             console.log(err);
         }
 
+        //IST-654: l'angolo da cui si misurano i bounds relativi, legato alla base (angoloDiRiferimento).
+        this.fissaRiferimentoMappa(mappaElementi, box);
+
         return mappaElementi;
+    },
+
+    /// IST-654: i bounds della mappa sono relativi all'angolo in alto a sinistra del box al momento
+    /// della mappatura. L'angolo del box pero' e' quello dell'ingombro di tutti i suoi elementi: se uno
+    /// sporgeva dalla base (le parentesi del BOX41, l'LBL_Reparto del BOX6) e il rientro in griglia lo
+    /// riporta dentro, l'angolo cambia senza che la base si sia mossa, e chi si rimette al suo posto
+    /// dalla mappa (lo sfondo di FIX_sfondo) slitta di quanto l'elemento sporgeva.
+    /// Si ricordano quindi l'angolo, la base e dove stava la base: l'angolo segue la base. Se si sposta
+    /// tutto il box la base si sposta con lui, e l'angolo anche.
+    /// Non enumerabile: la mappa si scorre con for...in e Object.keys, e non deve sembrare un elemento.
+    fissaRiferimentoMappa(mappa, box) {
+        if (mappa == null || box == null) {
+            return;
+        }
+        try {
+            //la base come la cerca il fix foto: la ricerca sta in un punto solo
+            var base = SistemazioneFoto.trovaBase(box);
+            if (base == null) {
+                return;
+            }
+            var angoloBox = box.geometricBounds;
+            var misureBase = base.geometricBounds;
+            Object.defineProperty(mappa, "riferimentoBox", {
+                value: {
+                    angolo: [angoloBox[0], angoloBox[1]],
+                    base: base,
+                    angoloBase: [misureBase[0], misureBase[1]]
+                },
+                enumerable: false,
+                configurable: true,
+                writable: true
+            });
+        } catch (err) {
+            console.log(err);
+        }
+    },
+
+    /// IST-654: l'angolo [y, x] a cui si sommano i bounds relativi della mappa: quello della mappatura,
+    /// spostato di quanto si e' spostata la base. Senza riferimento (box senza base, base non piu' valida,
+    /// mappa costruita a mano) e' l'angolo attuale del box, come prima.
+    angoloDiRiferimento(box, mappa) {
+        var riferimento = mappa != null ? mappa.riferimentoBox : null;
+        try {
+            if (riferimento != null && riferimento.base != null && riferimento.base.isValid !== false) {
+                var misureBase = riferimento.base.geometricBounds;
+                return [
+                    riferimento.angolo[0] + misureBase[0] - riferimento.angoloBase[0],
+                    riferimento.angolo[1] + misureBase[1] - riferimento.angoloBase[1]
+                ];
+            }
+        } catch (err) {
+            //base illeggibile: l'angolo del box, come prima
+        }
+        var misureBox = box.geometricBounds;
+        return [misureBox[0], misureBox[1]];
     },
 
     /// Non ricostruisce niente: marca eliminato quello che InDesign non considera piu' valido.
@@ -241,7 +299,8 @@ const CssFramework =
 
                 var misure = item.geometricBounds;
                 if (misureBox == null) {
-                    misureBox = box.geometricBounds;
+                    //IST-654: lo stesso angolo degli altri elementi della mappa
+                    misureBox = this.angoloDiRiferimento(box, mappaBoxOriginale);
                 }
                 var relativeBounds = [
                     misure[0] - misureBox[0],
@@ -3776,7 +3835,9 @@ const CssFramework =
         let me = this;
         //ordiniamo gli elementi in ordinamento per valore di Livello
         ordinamento.sort((a, b) => a.livello - b.livello);
-        let angoloTopLeft = [box.geometricBounds[0], box.geometricBounds[1]]; //y,x
+        //IST-654: l'angolo della mappatura, che segue la base: non quello dell'ingombro attuale del box,
+        //che cambia quando un elemento che sporgeva rientra in griglia.
+        let angoloTopLeft = this.angoloDiRiferimento(box, mappaBoxOriginale); //y,x
         //i bounds in gruppoElementiOriginal sono relativi al box, creiamo quindi un gruppoElementi con bounds assoluti
         let gruppoElementi = gruppoElementiOriginal.map(el => {
             return {
