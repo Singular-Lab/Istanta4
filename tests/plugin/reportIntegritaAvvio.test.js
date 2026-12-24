@@ -422,3 +422,31 @@ test('IST-647: il segnalino cambia quando cambiano numero o colore, non alla pri
     //Risolta l'ultima, il segnalino sparisce: e' un cambio.
     assert.strictEqual(avvio.segnalinoCambiato(uno, nessuno), true);
 });
+
+/* ---- IST-646: quali righe dei Cambiati accettano le azioni della selezione multipla ---- */
+
+test('le versioni precedenti non accettano nessuna azione della selezione', () => {
+    const versione = { versionePrecedente: true, preAnalisi: { differenze: [{ label: 'x', difference: 'contenuto' }] } };
+    for (const azione of ['fix', 'resolve', 'whitelist']) {
+        assert.strictEqual(avvio.azioneMultiplaVale(azione, versione), false, azione);
+    }
+    assert.strictEqual(avvio.azioneMultiplaVale('resolve', null), false);
+});
+
+test('il Fix della selezione vuole almeno una segnalazione di integrita\'', () => {
+    const integrita = { preAnalisi: { differenze: [{ label: 'x', difference: 'contenuto' }] } };
+    const soloOsservati = { preAnalisi: { differenze: [{ label: 'pagina', origine: 'confronto' }, { label: 'descrizione', origine: 'meta' }] } };
+    const misti = { preAnalisi: { differenze: [{ label: 'pagina', origine: 'confronto' }, { label: 'x', difference: 'foto mancante nel box: x' }] } };
+    assert.strictEqual(avvio.azioneMultiplaVale('fix', integrita), true);
+    assert.strictEqual(avvio.azioneMultiplaVale('fix', misti), true);
+    assert.strictEqual(avvio.azioneMultiplaVale('fix', soloOsservati), false);
+    assert.strictEqual(avvio.azioneMultiplaVale('fix', {}), false);
+});
+
+test('Risolvi e whitelist della selezione valgono per ogni altra riga, le altre azioni per nessuna', () => {
+    const soloOsservati = { preAnalisi: { differenze: [{ label: 'pagina', origine: 'confronto' }] } };
+    assert.strictEqual(avvio.azioneMultiplaVale('resolve', soloOsservati), true);
+    assert.strictEqual(avvio.azioneMultiplaVale('whitelist', soloOsservati), true);
+    assert.strictEqual(avvio.azioneMultiplaVale('delete', soloOsservati), false);
+    assert.strictEqual(avvio.azioneMultiplaVale('find', soloOsservati), false);
+});

@@ -2100,14 +2100,11 @@ const ReportIntegrita = {
             const idScaricaCsv = affiancato ? "scaricaReportConfrontoCsvColonna" : "scaricaReportConfrontoCsv";
             let btnScaricaCsv = document.getElementById(idScaricaCsv);
             if (!btnScaricaCsv) {
-                btnScaricaCsv = document.createElement("button");
+                //IST-646: un elemento del Plugin e non un pulsante nativo, per lo stile chiaro.
+                btnScaricaCsv = document.createElement("div");
                 btnScaricaCsv.id = idScaricaCsv;
-                btnScaricaCsv.type = "button";
                 btnScaricaCsv.textContent = "Scarica CSV";
                 Tooltip.impostaTooltip(btnScaricaCsv, "Scarica il report confronto in formato CSV");
-                btnScaricaCsv.style.height = "25px";
-                btnScaricaCsv.style.cursor = "pointer";
-                btnScaricaCsv.style.marginRight = "8px";
 
                 const closeButton = affiancato ? null : document.getElementById("closeModalConfronto");
                 if (closeButton) {
@@ -2118,6 +2115,7 @@ const ReportIntegrita = {
             }
 
             Tooltip.impostaTooltip(btnScaricaCsv, "Scarica il report confronto in formato CSV");
+            this._stilePulsanteTestata(btnScaricaCsv);
             btnScaricaCsv.onclick = async () => await this.scaricaReportConfrontoCsv(this._confrontoReportState?.report || reportData);
 
             //I20-981: il pulsantino accanto cambia la cartella dei csv. Il title dice dove
@@ -2125,19 +2123,14 @@ const ReportIntegrita = {
             const idCartellaCsv = affiancato ? "cartellaReportConfrontoCsvColonna" : "cartellaReportConfrontoCsv";
             let btnCartellaCsv = document.getElementById(idCartellaCsv);
             if (!btnCartellaCsv) {
-                btnCartellaCsv = document.createElement("button");
+                btnCartellaCsv = document.createElement("div");
                 btnCartellaCsv.id = idCartellaCsv;
-                btnCartellaCsv.type = "button";
                 btnCartellaCsv.textContent = "...";
-                btnCartellaCsv.style.height = "25px";
-                btnCartellaCsv.style.width = "26px";
-                btnCartellaCsv.style.padding = "0";
-                btnCartellaCsv.style.cursor = "pointer";
-                btnCartellaCsv.style.marginRight = "8px";
 
                 btnScaricaCsv.parentNode.insertBefore(btnCartellaCsv, btnScaricaCsv.nextSibling);
             }
 
+            this._stilePulsanteTestata(btnCartellaCsv, true);
             btnCartellaCsv.onclick = async () => await this.scegliCartellaCsvReport();
             this._aggiornaTitoloCartellaCsv();
         }
@@ -2172,9 +2165,11 @@ const ReportIntegrita = {
         const metaBar = document.createElement("div");
         metaBar.textContent = "Report creato il " + (this._confrontoReportState.createdAtLabel || this._formatReportDate(this._confrontoReportState.createdAt));
         metaBar.style.flexShrink = "0";
-        metaBar.style.fontSize = "12px";
-        metaBar.style.fontWeight = "600";
-        metaBar.style.padding = "0 0 6px 0";
+        //IST-646: la data in piccolo e in grigio, per non competere con le linguette.
+        metaBar.style.fontSize = "11px";
+        metaBar.style.fontWeight = "400";
+        metaBar.style.color = "#555555";
+        metaBar.style.padding = "0 2px 6px 2px";
 
         const tabsRoot = this._crTabRoot();
 
@@ -2236,8 +2231,7 @@ const ReportIntegrita = {
             panels.forEach((entry, index) => {
                 const isActive = index === activeIndex;
                 entry.button.classList.toggle("is-active", isActive);
-                entry.button.style.opacity = isActive ? "1" : "0.7";
-                entry.button.style.fontWeight = isActive ? "700" : "400";
+                this._stileLinguetta(entry.button, isActive);
                 entry.panel.style.display = isActive ? "flex" : "none";
             });
         };
@@ -3605,6 +3599,80 @@ const ReportIntegrita = {
         }
     },
 
+    /// IST-646: i pulsanti della selezione multipla dei Cambiati. Una conferma sola, poi l'azione
+    /// della riga su ogni riga selezionata che la accetta (reportIntegritaAvvio.azioneMultiplaVale),
+    /// una dopo l'altra e senza le conferme di ogni riga. Dopo ogni azione l'elenco si ridisegna e
+    /// gli identificativi delle righe ricominciano: la riga si ritrova ogni volta dal record. Una
+    /// riga che non c'e' piu' si salta. Finita l'azione la selezione si svuota; con Annulla resta.
+    async _azioneSuSelezionati(azione) {
+        if (this.azioneReportInCorso()) {
+            return;
+        }
+
+        const selezionati = Array.isArray(this._selezioneCambiati) ? this._selezioneCambiati.slice() : [];
+        const validi = selezionati.filter(record => reportIntegritaAvvio.azioneMultiplaVale(azione, record));
+        if (validi.length === 0) {
+            messaggioUtente("Code IDX-219 Nessuno dei box selezionati ammette questa azione", "warning", false, 5);
+            return;
+        }
+
+        const ok = await Modali.confirm(this.testoConfermaSelezionati(azione, validi.length, selezionati.length));
+        if (!ok) {
+            return;
+        }
+
+        let fatti = 0;
+        this._azioneReportInCorso = true;
+        this._azioneSuSelezionatiInCorso = true;
+        try {
+            await this._conEventiFermi(async () => {
+                for (const record of validi) {
+                    const payloadId = this._payloadIdDelRecord(record);
+                    const payload = payloadId != null ? this._getConfrontoPayload(payloadId) : null;
+                    if (payload == null) {
+                        continue;
+                    }
+                    try {
+                        await this._eseguiAzioneConfronto(azione, payloadId, payload);
+                        fatti++;
+                    }
+                    catch (err) {
+                        console.error("Azione " + azione + " sul box selezionato non riuscita:", err);
+                    }
+                }
+            });
+        }
+        finally {
+            this._azioneSuSelezionatiInCorso = false;
+            this._azioneReportInCorso = false;
+            this._selezioneCambiati = [];
+            this._refreshConfrontoReportUi();
+        }
+        console.log("Report integrità: " + azione + " su " + fatti + " dei " + validi.length + " box selezionati");
+    },
+
+    /// IST-646: la conferma dei pulsanti della selezione, con il numero dei box. Reimpagina dice anche
+    /// quanti selezionati restano com'erano perche' non offrono il Fix.
+    testoConfermaSelezionati(azione, validi, selezionati) {
+        const box = validi === 1 ? "il box selezionato" : "i " + validi + " box selezionati";
+        let testo;
+        if (azione === "fix") {
+            testo = "Reimpaginare " + box + "?";
+            const esclusi = selezionati - validi;
+            if (esclusi > 0) {
+                testo += "<br><span style=\"font-weight:normal;\">" + (esclusi === 1 ? "1 box resta com'era" : esclusi + " box restano com'erano")
+                    + ": non ha" + (esclusi === 1 ? "" : "nno") + " segnalazioni da sistemare con il Fix.</span>";
+            }
+        }
+        else if (azione === "resolve") {
+            testo = "Risolvere le segnalazioni " + (validi === 1 ? "del box selezionato" : "dei " + validi + " box selezionati") + "?";
+        }
+        else {
+            testo = "Mandare in whitelist " + box + "?";
+        }
+        return testo;
+    },
+
     async _resolveSegnalazione(payloadId, payload) {
         const ok = await this._confirmReportAction("resolve", "Risolvi questa segnalazione?");
         if (!ok) return;
@@ -3624,7 +3692,8 @@ const ReportIntegrita = {
         this._saveCurrentReportAndWhitelist();
         this._refreshConfrontoReportUi();
 
-        if (duplicateInfo) {
+        //IST-646: durante un'azione sui selezionati non si salta da un duplicato all'altro.
+        if (duplicateInfo && this._azioneSuSelezionatiInCorso !== true) {
             const altreIstanze = this._getDuplicateActiveRecords(duplicateInfo.key, { includeWhitelist: false });
             if (altreIstanze.length > 0) {
                 const vaiAllaProssima = await Modali.confirm("Ci sono altre istanze non risolte di questo box duplicato. Vuoi andare alla prossima?");
