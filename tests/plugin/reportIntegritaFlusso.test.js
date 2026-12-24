@@ -1127,3 +1127,18 @@ test('il Fix di un box copiato da un\'altra area lo ritrova con l\'idRec della l
     //La versione precedente ha nel DNA l'idRec di prima.
     assert.match(fix, /this\._aggiungiVersionePrecedenteTenuta\(codiceGruppo, idRecDelBox, this\._idLavRecDelRecord\(record\)\)/);
 });
+
+//IST-648: esportando per Correggo il Plugin chiede prima se e' stato fatto il Report Integrita'.
+test('l\'export Correggo chiede del Report Integrità prima di scaricare la lista, gli altri no', () => {
+    const esporta = corpoFunzione(indexNew, 'async function esportaMateriale(sender)');
+    const domanda = esporta.indexOf('prosegui = await ReportIntegrita.chiediReportPrimaDiCorreggo(idKitLavorazione);');
+    const ramo = esporta.indexOf('if (ficoProcess.eExportCorreggo(itemTipoExport)) {');
+    const scarica = esporta.indexOf('scaricaContenutoKit(idKitLavorazione');
+    assert.ok(ramo > 0 && domanda > ramo && scarica > domanda, 'la domanda sta nel ramo Correggo, prima dello scaricamento');
+    //Senza risposta positiva non si esporta.
+    assert.match(esporta, /if \(!prosegui\) \{\s*return;\s*\}/);
+    //Se la domanda si rompe l'export prosegue con l'avviso.
+    assert.match(esporta, /catch \(e\) \{[\s\S]*?Code IDX-218 Report Integrità non controllato: l'esportazione prosegue/);
+    //E' l'unica domanda: chiamata una volta sola in tutto il Plugin, da qui.
+    assert.strictEqual(senzaCommenti(indexNew).split('chiediReportPrimaDiCorreggo(').length - 1, 1);
+});

@@ -12875,6 +12875,22 @@ async function esportaMateriale(sender)
         let guidExport=$("#cmbTipiDiExport").val();
         let itemTipoExport = ficoProcess.sourceTipiExport.content.find(te=>te.guidID==guidExport);
 
+        //IST-648: per Correggo, prima di scaricare la lista e preparare l'export, la domanda se e' stato
+        //fatto il Report Integrita'. Se la domanda stessa si rompe l'export prosegue: non deve bloccare.
+        if (ficoProcess.eExportCorreggo(itemTipoExport)) {
+            let prosegui = true;
+            try {
+                prosegui = await ReportIntegrita.chiediReportPrimaDiCorreggo(idKitLavorazione);
+            }
+            catch (e) {
+                console.error("Domanda del Report Integrità prima di Correggo non riuscita:", e);
+                messaggioUtente("Code IDX-218 Report Integrità non controllato: l'esportazione prosegue", "warning", false, 6);
+            }
+            if (!prosegui) {
+                return;
+            }
+        }
+
         scaricaContenutoKit(idKitLavorazione, true, async function () {
             setTimeout(function(){showLoading("Esportazione in corso...");},200);
             //TASK-7761b5e1: Correggo si riconosce dal titolo del tipo di export, non dal codice (nome della joboption).

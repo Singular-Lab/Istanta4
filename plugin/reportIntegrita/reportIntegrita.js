@@ -5191,6 +5191,42 @@ const ReportIntegrita = {
         return { azione, lette };
     },
 
+    /// IST-648: prima di esportare verso Correggo, la domanda se e' stato fatto il Report Integrita',
+    /// con la data dell'ultimo report salvato della lavorazione o la sua assenza. "Vai al Report
+    /// Integrita'" non esporta e avvia il report come dal suo pulsante, con le sue domande; "Esporta
+    /// comunque" lascia proseguire l'export; "Annulla" non fa partire niente.
+    /// Restituisce vero se l'esportazione deve proseguire.
+    async chiediReportPrimaDiCorreggo(idKit = null) {
+        const reportLocale = this.leggiReportIntegritaLocale(idKit);
+        const stato = reportIntegritaAvvio.statoReportPrimaDiCorreggo(reportLocale?.createdAt || reportLocale?.createdAtLabel);
+        const azione = await this._confirmTreAzioniReport(this.testoReportPrimaDiCorreggo(stato), [
+            { value: "vai", label: "Vai al Report Integrità", color: "#007bff", tooltip: "Non esporta e avvia il Report Integrità della lavorazione" },
+            { value: "esporta", label: "Esporta comunque", color: "#6c757d", tooltip: "Esporta per Correggo senza fare il Report Integrità" },
+            { value: "annulla", label: "Annulla", color: "#dc3545" }
+        ]);
+
+        if (azione === "vai") {
+            await this.avviaReportIntegrita(idKit);
+            return false;
+        }
+        return azione === "esporta";
+    },
+
+    /// IST-648: il testo della domanda, da statoReportPrimaDiCorreggo. La data va in rosso se il report
+    /// ha piu' di due ore, come nella riapertura del report; l'assenza del report sempre.
+    testoReportPrimaDiCorreggo(stato) {
+        const domanda = "Prima di esportare per Correggo, hai fatto il Report Integrità?";
+        let riga;
+        if (stato != null && stato.fatto) {
+            const stile = stato.vecchio ? "color:#b00020;font-weight:700;" : "color:#111;";
+            riga = "Ultimo report di questa lavorazione: <span style=\"" + stile + "\">" + this._formatReportDate(stato.data) + "</span>";
+        }
+        else {
+            riga = "<span style=\"color:#b00020;font-weight:700;\">Per questa lavorazione non c'è un Report Integrità salvato.</span>";
+        }
+        return domanda + "<br><span style=\"font-weight:normal;\">" + riga + "</span>";
+    },
+
     /// I20-1056, lotto 5: "Vai a segnalazioni" dall'avviso: il report non parte, si apre il menabo'
     /// come dal suo pulsante e poi la schermata di tutto il documento, con la lettura appena fatta.
     /// I filtri del menabo' si aspettano: hanno un loro caricamento, che coprirebbe la schermata.

@@ -99,6 +99,27 @@ function decidiReportEsistente(createdAt, adesso = new Date()) {
     return { chiedi: true, vecchio: ore > ORE_REPORT_VECCHIO, data: data };
 }
 
+/// IST-648: lo stato del Report Integrita' salvato della lavorazione, per la domanda che precede
+/// l'esportazione verso Correggo.
+///  - fatto: c'e' un report salvato con una data leggibile;
+///  - data: la sua data di creazione, null se non c'e';
+///  - vecchio: ha piu' di ORE_REPORT_VECCHIO ore, la stessa soglia per cui la riapertura del
+///    report mette la data in evidenza.
+/// Un report con la data illeggibile vale come assente: non si sa che documento descrive.
+function statoReportPrimaDiCorreggo(createdAt, adesso = new Date()) {
+    if (createdAt == null || createdAt === "") {
+        return { fatto: false, data: null, vecchio: false };
+    }
+
+    const data = new Date(createdAt);
+    if (isNaN(data.getTime())) {
+        return { fatto: false, data: null, vecchio: false };
+    }
+
+    const ore = (adesso.getTime() - data.getTime()) / (1000 * 60 * 60);
+    return { fatto: true, data: data, vecchio: ore > ORE_REPORT_VECCHIO };
+}
+
 /// Il range di pagine da mappare, nel formato che vuole mappaturaImpaginato ("1,2,3").
 /// Le pagine con nome non numerico (copertine, pagine di servizio) restano fuori, come prima.
 function componiRangePagine(nomiPagine) {
@@ -583,6 +604,7 @@ module.exports = {
     leggiDataItaliana,
     listaERecente,
     decidiReportEsistente,
+    statoReportPrimaDiCorreggo,
     componiRangePagine,
     deveChiudereReport,
     categoriaRecordRicontrollato,
