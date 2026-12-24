@@ -87,9 +87,14 @@ public class FiltriSegnalazioniTests
     {
         var agenzia = JsonConvert.DeserializeObject<AgenziaCustomPlugin>(File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json")));
 
-        Assert.Equal(new[] { "Solo foto", "Note category" }, agenzia!.filtriSegnalazioni.Select(f => f.nome));
+        // TASK-4ea3000e: e quello delle note per impaginato, dopo Note category.
+        Assert.Equal(new[] { "Solo foto", "Note category", "Note per impaginato" }, agenzia!.filtriSegnalazioni.Select(f => f.nome));
         var condizione = Assert.Single(agenzia.filtriSegnalazioni[1].condizioni);
         Assert.Equal("NCT-01", condizione.codice);
         Assert.Equal("", condizione.testoContiene);
+
+        var note = Assert.Single(agenzia.filtriSegnalazioni[2].condizioni);
+        Assert.Equal("NIM-01", note.codice);
+        Assert.Equal("", note.testoContiene);
     }
 }

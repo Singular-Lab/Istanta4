@@ -123,6 +123,25 @@ test("TASK-026b7179: Edro21 segnala l'esempio richiesto senza testo, con la nota
     assert.strictEqual(edro21.segnalazioniPersonalizzate("note_category", "NO FOTO AMBIENTATA").length, 1);
 });
 
+test("TASK-4ea3000e: Edro21 segnala le note per impaginato compilate, con il valore, come avviso", () => {
+    //noteImpaginato e' il campo "Note per impaginato" del revisore, nel dato del tracciato: svuotato, la chiave sparisce.
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("noteImpaginato", "foto grande a sinistra"), [
+        { testo: "Code NIM-01 Ci sono note per impaginato: foto grande a sinistra", gravita: "warning" }
+    ]);
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("noteImpaginato", ""), []);
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("noteImpaginato", "  \n "), []);
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("noteImpaginato", null), []);
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("noteImpaginato", undefined), []);
+    //Le altre regole non cambiano.
+    assert.strictEqual(edro21.segnalazioniPersonalizzate("note_category", "NO FOTO AMBIENTATA").length, 1);
+});
+
+test("TASK-4ea3000e: Edro21 dichiara il filtro Note per impaginato con NIM-01, dopo Note category", () => {
+    const filtri = middlewareFiltri(customEdro21).getFiltriSegnalazioni();
+    assert.deepStrictEqual(filtri.map(f => f.nome), ["Solo foto", "Note category", "Note per impaginato"]);
+    assert.deepStrictEqual(filtri[2].condizioni, [{ codice: "NIM-01", testoContiene: "" }]);
+});
+
 test("I20-1248: quando compilato non vuole deveContenere; ogni altro quando vale non contiene", () => {
     const me = middleware({
         segnalazioniPersonalizzate: [
@@ -170,8 +189,8 @@ function middlewareFiltri(configurazione, custom = null) {
 test("I20-1211: Edro21 dichiara il filtro Solo foto, con CSF-013 e CSF-008 solo sulle foto e la FNF-01 (I20-1263)", () => {
     const filtri = middlewareFiltri(customEdro21).getFiltriSegnalazioni();
 
-    //I20-1248: dopo Solo foto c'e' Note category.
-    assert.strictEqual(filtri.length, 2);
+    //I20-1248: dopo Solo foto c'e' Note category. TASK-4ea3000e: e poi Note per impaginato.
+    assert.strictEqual(filtri.length, 3);
     assert.strictEqual(filtri[0].nome, "Solo foto");
     assert.deepStrictEqual(filtri[0].condizioni, [
         { codice: "PSD-01", testoContiene: "" },

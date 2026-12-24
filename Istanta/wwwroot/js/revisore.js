@@ -3907,17 +3907,53 @@
 
         let idPromo = parseInt($("#Promo").val());
         let isGruppo = codice.includes(",");
+        //TASK-4ea3000e: nella vista Sottogruppi la scheda porta il codice del sottogruppo: il server lo
+        //cerca anche nel dato dei record, e qui si aggiornano i record di quel sottogruppo.
+        let vistaSottogruppi = isGruppo && typeof revInstance !== "undefined" && revInstance != null && revInstance.modalitaSottogruppi == true;
+        if (vistaSottogruppi) {
+            valori.push("sottogruppo");
+        }
         Call.do("Revisore", "salvaCampoInDatoTracciato/" + IdTracciato + "/" + idPromo, "PUT", { stringhe : valori }, this, function (result, sender) {
             console.log(result);
             //I20-1069: prima il campo si aggiornava nella pagina anche se il salvataggio era fallito.
             if (Revisore.mostraErroreDellaChiamata(result, "Campo non salvato")) return;
-            var records = sender.List.filter(f => !f.isGruppo && (isGruppo ? f.recordInTracciato[keyScattoCodiceGruppo] == codice : f.recordInTracciato[keyRefCodice] == codice));
+            var records = sender.List.filter(f => !f.isGruppo && (isGruppo
+                ? f.recordInTracciato[keyScattoCodiceGruppo] == codice || (vistaSottogruppi && f.recordInTracciato[keyScattoCodiceSottogruppo] == codice)
+                : f.recordInTracciato[keyRefCodice] == codice));
 
             records.forEach(item => {
                 item.recordInTracciato[key] = value;
             });
+            //TASK-4ea3000e: il campo salvato non e' piu' una modifica: via il bordo rosso, e la spunta
+            //del salvataggio di gruppo se nella scheda non resta altro.
+            sender.rivalutaCampoSalvato(key, codice, isGruppo);
             hideLoading();
         });
+    }
+
+    /// TASK-4ea3000e: dopo un salvataggio riuscito di un campo del dato del tracciato, rivaluta quel
+    /// campo nelle schede del codice salvato (la scheda del gruppo o quella della referenza), come
+    /// quando l'operatore scrive: il record ha gia' il valore nuovo, quindi il bordo rosso si toglie.
+    /// Prima il bordo restava fino al ridisegno della pagina. Non lancia: il salvataggio e' riuscito.
+    rivalutaCampoSalvato(key, codice, isGruppo) {
+        var me = this;
+        try {
+            $(".record-revisione").each(function () {
+                var scheda = $(this);
+                var delCodice = isGruppo
+                    ? scheda.attr("is_gruppo") == "true" && scheda.attr("codice_gruppo") == codice
+                    : scheda.attr("is_gruppo") != "true" && scheda.attr("referenzaCodice") == codice;
+                if (!delCodice) {
+                    return;
+                }
+                scheda.find('[campoTracciato="' + key + '"]').each(function () {
+                    me.controlChangeText($(this));
+                });
+            });
+        }
+        catch (e) {
+            console.error("Campo " + key + " salvato, ma la scheda non e' stata aggiornata:", e);
+        }
     }
 
 

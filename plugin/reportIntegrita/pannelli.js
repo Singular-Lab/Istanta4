@@ -2922,6 +2922,10 @@ const pannelli = {
 
         btnImpaginaTutti.addEventListener("click", async () => {
             try {
+                //IST-636: senza griglia scelta non si chiede nemmeno la conferma.
+                if (!this._grigliaNuoviScelta()) {
+                    return;
+                }
                 const ok = await this._confirmReportAction("massive", "Impaginare tutti i nuovi elementi in coda al documento?");
                 if (ok) {
                     //I20-1121: affiancato, gli eventi si fermano finche' si impagina.
@@ -3066,6 +3070,7 @@ const pannelli = {
             state.libreriaCorrente = libreria;
 
             const nomiBaseUnici = new Set();
+            const vociGriglie = [];
             let foundAny = false;
 
             for (let i = 0; i < libreria.assets.length; i++) {
@@ -3085,13 +3090,7 @@ const pannelli = {
                 const item = document.createElement("sp-menu-item");
                 item.value = nomeBase;
                 item.textContent = nomeBase;
-
-                if (nomiBaseUnici.size === 1) {
-                    item.setAttribute("selected", "selected");
-                    state.selectedLibraryItemName = nomeBase;
-                }
-
-                menu.appendChild(item);
+                vociGriglie.push(item);
             }
 
             if (!foundAny) {
@@ -3106,7 +3105,14 @@ const pannelli = {
                 return;
             }
 
-            picker.value = state.selectedLibraryItemName || "";
+            //IST-636: nessuna griglia preselezionata. Prima si prendeva la prima della libreria,
+            //che poteva essere quella sbagliata, e l'operatore impaginava in coda senza
+            //accorgersene: ora la tendina parte da "Scegli griglia" e la griglia la sceglie lui,
+            //a ogni apertura e a ogni aggiornamento della libreria.
+            this._appendPickerPlaceholder(menu, "Scegli griglia");
+            vociGriglie.forEach(item => menu.appendChild(item));
+
+            picker.value = "";
 
         } catch (err) {
             console.error("Errore durante il refresh della libreria:", err);
