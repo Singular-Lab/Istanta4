@@ -58,6 +58,7 @@ import type {
   TracciatoWidgetScoreboardRow,
   TracciatoWidgetTable,
 } from "../../../lib/types";
+import { CHIAVE_TEMA, haVariazioniPerTema, raggruppaPerTema, SENZA_TEMA, type IntestazioneTema } from "../../../lib/variazioniPerTema";
 import Button from "../../components/Base/Button";
 
 // ── Toni dei KPI: stessi colori di StatusBadge e StatCard ─────────────────────
@@ -702,11 +703,14 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
   const [searchCodice, setSearchCodice] = useState("");
   const normalizedSearch = searchCodice.trim().toLowerCase();
   const extraColumns = useMemo(() => getPriceDiffExtraColumns(widget), [widget]);
-  const mainColumnCount = 5 + extraColumns.length;
+  const perTema = haVariazioniPerTema(widget);
+  // Con i gruppi il tema sta nell'intestazione: la colonna ripeterebbe lo stesso valore
+  const visibleExtraColumns = perTema ? extraColumns.filter((column) => column.key !== CHIAVE_TEMA) : extraColumns;
+  const mainColumnCount = 5 + visibleExtraColumns.length;
 
-  const filteredRows = useMemo(
-    () =>
-      widget.rows
+  const filteredRows = useMemo<{ row: TracciatoWidgetPriceDiff["rows"][number]; index: number; intestazione?: IntestazioneTema }[]>(
+    () => {
+      const trovate = widget.rows
         .map((row, index) => ({ row, index }))
         .filter(({ row }) => {
           if (normalizedSearch.length === 0) return true;
@@ -719,8 +723,10 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
           ].filter(Boolean).join(" ").toLowerCase();
 
           return searchableText.includes(normalizedSearch);
-        }),
-    [widget.rows, normalizedSearch, extraColumns],
+        });
+      return perTema ? raggruppaPerTema(trovate) : trovate;
+    },
+    [widget.rows, normalizedSearch, extraColumns, perTema],
   );
 
   const allExpanded =
@@ -777,7 +783,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
         >
           <CampoRicerca
             etichetta="Cerca per codice referenza"
-            placeholder="Codice, reparto o descrizione"
+            placeholder={perTema ? "Codice, reparto, descrizione o tema" : "Codice, reparto o descrizione"}
             value={searchCodice}
             onChange={setSearchCodice}
           />
@@ -791,7 +797,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
               <Table.Th className="sticky top-0 z-10 w-8">
                 <span className="sr-only">Dettaglio</span>
               </Table.Th>
-              {["Codice", "Reparto", "Tipo", ...extraColumns.map((column) => column.label), "Campi modificati"].map(
+              {["Codice", "Reparto", "Tipo", ...visibleExtraColumns.map((column) => column.label), "Campi modificati"].map(
                 (label, i) => (
                   <Table.Th key={i} className="sticky top-0 z-10">
                     {label}
@@ -808,10 +814,24 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                 titolo={normalizedSearch ? "Nessuna referenza trovata per questo codice" : "Nessuna variazione rilevata"}
               />
             ) : (
-              filteredRows.map(({ row, index }, visibleIndex) => {
+              filteredRows.map(({ row, index, intestazione }, visibleIndex) => {
                 const isExpanded = expandedRows.has(index);
                 return (
                   <Fragment key={index}>
+                    {intestazione && (
+                      <tr>
+                        <Table.Td colSpan={mainColumnCount} className="bg-slate-50 py-2">
+                          <div className="group/copy flex items-center gap-2">
+                            <h3 className="title-card">{intestazione.tema}</h3>
+                            <span className="text-xs tabular-nums text-slate-400">({formatNumero(intestazione.conteggio)})</span>
+                            {intestazione.tema !== SENZA_TEMA && (
+                              <PulsanteCopia testo={intestazione.tema} etichetta="Copia tema" className={COPIA_AL_PASSAGGIO} />
+                            )}
+                          </div>
+                        </Table.Td>
+                      </tr>
+                    )}
+
                     {/* Main row */}
                     <motion.tr
                       initial={{ opacity: 0, x: -8 }}
@@ -851,7 +871,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                       <Table.Td className="py-2.5">
                         <BadgeTipo tipo={row.tipo}>{row.tipo === "singolo" ? "Singolo" : "Gruppo"}</BadgeTipo>
                       </Table.Td>
-                      {extraColumns.map((column) => {
+                      {visibleExtraColumns.map((column) => {
                         const value = formatPriceDiffExtraValue(getPriceDiffExtraValue(row, column.key));
                         const isCopyable = PRICE_DIFF_COPYABLE_COLUMNS.has(column.key) && value !== "-";
                         return (
