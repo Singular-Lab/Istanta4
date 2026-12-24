@@ -31,8 +31,8 @@ const GDOs = sequelize.define<GDO>("gdo", {
     type: DataTypes.STRING,
     allowNull: false
   },
-  // Il codice: per la GDO del cliente e' il CLIENT_ID dell'installazione, che sceglie la libreria
-  // agenzia. Fidelity riconosce la GDO del cliente da qui, non dal nome (configPerGdo.idGdoCliente).
+  // Non piu' usato: nessuno lo legge ne' lo scrive. La GDO del cliente e' quella gia' presente
+  // (configPerGdo.trovaGdoCliente). La colonna resta per poter tornare alla versione precedente.
   codice_gdo: {
     type: DataTypes.STRING,
     allowNull: true

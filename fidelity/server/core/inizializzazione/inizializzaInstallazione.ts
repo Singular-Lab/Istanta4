@@ -40,7 +40,7 @@ export interface AmministratoreIniziale {
 export interface OpzioniInizializzazione {
   /** Da FIDELITY_ADMIN_* del deploy; null se mancano email o password. */
   amministratore: AmministratoreIniziale | null;
-  /** CLIENT_ID: il codice della GDO dell'installazione ("default" o vuoto = nessun cliente). */
+  /** CLIENT_ID: la libreria agenzia, e il nome della prima GDO ("default" o vuoto = nessun cliente). */
   clientId: string;
 }
 
@@ -173,10 +173,10 @@ export async function inizializzaInstallazione(opzioni: OpzioniInizializzazione)
   await passo('gdo del cliente', async () => {
     if (!cliente || cliente.toLowerCase() === 'default')
       return { esito: 'saltato', dettaglio: "CLIENT_ID vuoto o 'default'" };
-    // Dal codice, non dal nome: il nome si cambia dalle Impostazioni GDO e non deve far nascere un'altra GDO
-    gdo = await trovaGdoCliente(cliente);
+    // Una GDO nasce solo se non ce n'e' nessuna: quella gia' presente vale con qualsiasi nome o codice
+    gdo = await trovaGdoCliente();
     if (gdo) return { esito: 'invariato', dettaglio: gdo.nome_gdo };
-    gdo = await GDO.create({ nome_gdo: cliente, codice_gdo: cliente, createdat: new Date(), updatedat: new Date() } as any);
+    gdo = await GDO.create({ nome_gdo: cliente, createdat: new Date(), updatedat: new Date() } as any);
     return { esito: 'creato', dettaglio: cliente };
   });
 

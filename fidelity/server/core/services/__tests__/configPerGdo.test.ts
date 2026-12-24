@@ -2,39 +2,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Righe della tabella config, gia' nell'ordine della piu' vecchia
 type Riga = { id: string; id_gdo_config: string | null; funzionalita?: any; update?: any; webpliant?: unknown; color?: string };
-type RigaGdo = { id_gdo: string; nome_gdo: string; codice_gdo: string | null };
+type RigaGdo = { id_gdo: string; nome_gdo: string; codice_gdo?: string | null };
 const stato = vi.hoisted(() => ({ righe: [] as Riga[], gdo: [] as RigaGdo[] }));
 
 const modello = vi.hoisted(() => ({
   findOne: vi.fn(async (opzioni: any = {}) => {
     const where = opzioni.where ?? {};
-    const trovate = stato.righe.filter((r) => !('id_gdo_config' in where) || r.id_gdo_config === where.id_gdo_config);
+    // id_gdo_config: un valore (o null), oppure { [Op.ne]: null } per le sole righe collegate a una GDO
+    const richiesta = where.id_gdo_config;
+    const soloCollegate = typeof richiesta === 'object' && richiesta !== null;
+    const trovate = stato.righe.filter((r) =>
+      !('id_gdo_config' in where) || (soloCollegate ? r.id_gdo_config !== null : r.id_gdo_config === richiesta));
     return trovate[0] ?? null;
   }),
   create: vi.fn(async (valori: any) => valori),
 }));
 vi.mock('../../models/config', () => ({ Config: modello }));
 
+// Le GDO gia' nell'ordine della piu' vecchia
 vi.mock('../../models/gdo', () => ({
   GDO: {
-    // where: { colonna, valore } (vedi sequelize.where qui sotto), oppure { [Op.and]: [...] } con anche
-    // { codice_gdo: null }. Conta la colonna che la ricerca usa davvero.
-    findOne: vi.fn(async (opzioni: any) => {
-      const condizioni: Array<Record<string, unknown>> = opzioni.where[Symbol.for('and')] ?? [opzioni.where];
-      const soddisfa = (g: RigaGdo, c: Record<string, unknown>) =>
-        'colonna' in c
-          ? String(g[c.colonna as keyof RigaGdo] ?? '').toLowerCase() === c.valore
-          : Object.entries(c).every(([k, v]) => (g[k as keyof RigaGdo] ?? null) === v);
-      return stato.gdo.find((g) => condizioni.every((c) => soddisfa(g, c))) ?? null;
-    }),
-  },
-}));
-
-vi.mock('../../db/SequelizeConnector', () => ({
-  sequelize: {
-    where: (colonna: unknown, valore: string) => ({ colonna, valore }),
-    fn: (_funzione: string, colonna: unknown) => colonna,
-    col: (nome: string) => nome,
+    findAll: vi.fn(async (opzioni: { limit?: number }) => stato.gdo.slice(0, opzioni.limit)),
+    findOne: vi.fn(async (opzioni: any) => stato.gdo.find((g) => g.id_gdo === opzioni.where.id_gdo) ?? null),
   },
 }));
 
@@ -58,38 +47,50 @@ import {
 beforeEach(() => {
   dimenticaGdoCliente();
   modello.create.mockClear();
-  stato.gdo = [{ id_gdo: 'gdo-firenze', nome_gdo: 'Coop Firenze', codice_gdo: 'coop firenze' }];
+  stato.gdo = [{ id_gdo: 'gdo-firenze', nome_gdo: 'Coop Firenze' }];
   stato.righe = [];
 });
 
-// Spec impostazioni-gdo, "Nome della GDO distinto dal codice": la GDO del cliente e' quella con il
-// codice uguale a CLIENT_ID, qualunque sia il suo nome.
+// Spec installazione-iniziale: la GDO del cliente e' quella gia' presente, senza guardare nome e codice.
 describe('idGdoCliente', () => {
-  it('trova dal codice la GDO del cliente anche dopo che il nome e\' cambiato', async () => {
-    stato.gdo = [{ id_gdo: 'gdo-firenze', nome_gdo: 'Unicoop Firenze', codice_gdo: 'COOP FIRENZE' }];
+  it('con una sola GDO e\' quella del cliente, anche con nome e codice diversi da CLIENT_ID', async () => {
+    stato.gdo = [{ id_gdo: 'gdo-unica', nome_gdo: 'Un altro nome', codice_gdo: 'altro-codice' }];
 
-    expect(await idGdoCliente()).toBe('gdo-firenze');
+    expect(await idGdoCliente()).toBe('gdo-unica');
   });
 
-  it('una GDO con il nome uguale a CLIENT_ID ma un altro codice non e\' quella del cliente', async () => {
-    stato.gdo = [{ id_gdo: 'gdo-omonima', nome_gdo: 'Coop Firenze', codice_gdo: 'altra' }];
-
-    expect(await idGdoCliente()).toBeNull();
-  });
-
-  it('una GDO senza codice con il nome di CLIENT_ID (creata a mano) e\' ancora quella del cliente', async () => {
-    stato.gdo = [{ id_gdo: 'gdo-a-mano', nome_gdo: 'COOP FIRENZE', codice_gdo: null }];
-
-    expect(await idGdoCliente()).toBe('gdo-a-mano');
-  });
-
-  it('il codice vince su una GDO senza codice con il nome di CLIENT_ID', async () => {
+  it('con piu\' GDO vale quella collegata alla configurazione piu\' vecchia, non quella con il codice di CLIENT_ID', async () => {
     stato.gdo = [
-      { id_gdo: 'gdo-a-mano', nome_gdo: 'Coop Firenze', codice_gdo: null },
-      { id_gdo: 'gdo-firenze', nome_gdo: 'Unicoop Firenze', codice_gdo: 'coop firenze' },
+      { id_gdo: 'gdo-vecchia', nome_gdo: 'Vecchia' },
+      { id_gdo: 'gdo-firenze', nome_gdo: 'Coop Firenze', codice_gdo: 'coop firenze' },
+      { id_gdo: 'gdo-lazio', nome_gdo: 'Lazio' },
+    ];
+    stato.righe = [
+      { id: 'senza-gdo', id_gdo_config: null },
+      { id: 'lazio', id_gdo_config: 'gdo-lazio' },
+      { id: 'firenze', id_gdo_config: 'gdo-firenze' },
     ];
 
-    expect(await idGdoCliente()).toBe('gdo-firenze');
+    expect(await idGdoCliente()).toBe('gdo-lazio');
+  });
+
+  it('con piu\' GDO vale la piu\' vecchia se nessuna configurazione e\' collegata, o se la GDO collegata non esiste', async () => {
+    stato.gdo = [{ id_gdo: 'gdo-vecchia', nome_gdo: 'Vecchia' }, { id_gdo: 'gdo-nuova', nome_gdo: 'Nuova' }];
+
+    stato.righe = [{ id: 'senza-gdo', id_gdo_config: null }];
+    expect(await idGdoCliente()).toBe('gdo-vecchia');
+
+    dimenticaGdoCliente();
+    stato.righe = [{ id: 'orfana', id_gdo_config: 'gdo-eliminata' }];
+    expect(await idGdoCliente()).toBe('gdo-vecchia');
+  });
+
+  it('nessuna GDO: null, e la GDO creata dopo viene trovata', async () => {
+    stato.gdo = [];
+    expect(await idGdoCliente()).toBeNull();
+
+    stato.gdo = [{ id_gdo: 'gdo-nata-dopo', nome_gdo: 'Coop Firenze' }];
+    expect(await idGdoCliente()).toBe('gdo-nata-dopo');
   });
 
   it('CLIENT_ID vuoto o default: nessuna GDO del cliente', async () => {

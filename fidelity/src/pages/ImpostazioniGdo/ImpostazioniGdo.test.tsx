@@ -39,7 +39,7 @@ vi.mock("@monaco-editor/react", () => ({
 import ImpostazioniGdo from ".";
 
 const IMPOSTAZIONI: Impostazioni = {
-  gdo: { id: "gdo-1", nome: "Conad Nord Ovest", codice: "conadcno", haIcona: false },
+  gdo: { id: "gdo-1", nome: "Conad Nord Ovest", haIcona: false },
   identita: { colore: "#c62828" },
   reparti: [
     { codice: "01", nomeDati: "DROGHERIA ALIMENTARE", nomeMarketing: "Dispensa", colore: "#2563eb", referenze: 84, daNominare: false, suggerimento: null },
@@ -411,16 +411,13 @@ describe("Impostazioni GDO", () => {
     expect(chiamatePut()).toEqual(["/impostazioni-gdo/identita"]);
   });
 
-  // Spec impostazioni-gdo, "Nome della GDO distinto dal codice"
-  it("il nome si cambia e si salva, il codice resta in sola lettura", async () => {
+  it("il nome si cambia e si salva, e l'identità non mostra nessun codice", async () => {
     const utente = userEvent.setup();
     apri();
     const identita = await sezione("Identità della GDO");
     const salva = within(identita).getByRole("button", { name: "Salva identità" });
 
-    const codice = within(identita).getByRole("textbox", { name: "Codice" });
-    expect(codice).toHaveValue("conadcno");
-    expect(codice).toHaveAttribute("readonly");
+    expect(within(identita).queryByRole("textbox", { name: "Codice" })).not.toBeInTheDocument();
 
     const nome = within(identita).getByRole("textbox", { name: "Nome" });
     expect(nome).not.toHaveAttribute("readonly");

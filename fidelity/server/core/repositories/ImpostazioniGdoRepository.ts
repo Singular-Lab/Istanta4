@@ -28,8 +28,6 @@ export interface ImpostazioniGdoSalvate {
 export interface GdoDelleImpostazioni {
   id: string;
   nome: string;
-  /** Per la GDO del cliente e' CLIENT_ID; null se la GDO non ha un codice. */
-  codice: string | null;
   haIcona: boolean;
 }
 
@@ -42,7 +40,7 @@ export interface PercorsiReparto {
 export interface IImpostazioniGdoRepository extends FonteRepartiGdo {
   trova(idGdo: string): Promise<ImpostazioniGdoSalvate | null>;
   gdo(idGdo: string): Promise<GdoDelleImpostazioni | null>;
-  /** Cambia soltanto il nome della GDO: il codice, che riconosce la GDO del cliente, resta com'e'. */
+  /** Cambia soltanto il nome della GDO. */
   salvaNome(idGdo: string, nome: string): Promise<void>;
   salvaReparti(idGdo: string, reparti: readonly RepartoSalvato[]): Promise<void>;
   salvaRegoleMenabo(idGdo: string, regole: readonly RegolaMenabo[]): Promise<void>;
@@ -195,12 +193,12 @@ export class ImpostazioniGdoRepository implements IImpostazioniGdoRepository {
   }
 
   async gdo(idGdo: string): Promise<GdoDelleImpostazioni | null> {
-    const [riga] = await this.seleziona<{ id: string; nome: string | null; codice: string | null; ha_icona: boolean }>(
-      `SELECT g.id_gdo::text AS id, g.nome_gdo AS nome, g.codice_gdo AS codice, (g.icona_gdo IS NOT NULL) AS ha_icona
+    const [riga] = await this.seleziona<{ id: string; nome: string | null; ha_icona: boolean }>(
+      `SELECT g.id_gdo::text AS id, g.nome_gdo AS nome, (g.icona_gdo IS NOT NULL) AS ha_icona
        FROM gdo g WHERE g.id_gdo = :idGdo`,
       { idGdo }
     );
-    return riga ? { id: riga.id, nome: riga.nome ?? '', codice: riga.codice || null, haIcona: riga.ha_icona === true } : null;
+    return riga ? { id: riga.id, nome: riga.nome ?? '', haIcona: riga.ha_icona === true } : null;
   }
 
   async salvaNome(idGdo: string, nome: string): Promise<void> {

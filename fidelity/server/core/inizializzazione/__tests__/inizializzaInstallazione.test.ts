@@ -1,11 +1,11 @@
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
-import { Op } from 'sequelize';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMESSI } from '../../../../lib/accessi/catalogo';
 import { RUOLO_UTENTE_GDO, TIPO_UTENTI } from '../../../../lib/enums';
 import { sequelize } from '../../db/SequelizeConnector';
 import { AuthProvider } from '../../models/auth_provider';
+import { Config } from '../../models/config';
 import { GDO } from '../../models/gdo';
 import { HubService } from '../../models/hub_service';
 import { MenuItem } from '../../models/menu_item';
@@ -67,19 +67,9 @@ beforeEach(() => {
     return u;
   });
 
-  // GDO.findOne riceve un sequelize.where(lower(<colonna>), valore), oppure { [Op.and]: [...] } con anche
-  // { codice_gdo: null }: si confronta senza maiuscole sulla colonna indicata, cosi' il test si accorge
-  // se la ricerca torna a usare il nome.
-  vi.spyOn(GDO, 'findOne').mockImplementation(async (o: any) => {
-    const condizioni: Array<Record<string, unknown>> = o.where[Op.and] ?? [o.where];
-    const soddisfa = (g: Record<string, unknown>, c: Record<string, unknown>) => {
-      const attributo = c.attribute as { args?: Array<{ col?: string }> } | undefined;
-      if (!attributo) return corrisponde(g, c);
-      const colonna = String(attributo.args?.[0]?.col ?? '');
-      return String(g[colonna] ?? '').toLowerCase() === String(c.logic ?? '').toLowerCase();
-    };
-    return stato.gdo.find(g => condizioni.every(c => soddisfa(g, c))) ?? null;
-  });
+  // Le GDO gia' nell'ordine della piu' vecchia; nessuna configurazione collegata
+  vi.spyOn(GDO, 'findAll').mockImplementation(async (o: any) => stato.gdo.slice(0, o.limit));
+  vi.spyOn(Config, 'findOne').mockResolvedValue(null);
   vi.spyOn(GDO, 'create').mockImplementation(async (d: any) => {
     const g = { ...d, id_gdo: `g${stato.gdo.length + 1}` };
     stato.gdo.push(g);
@@ -127,7 +117,8 @@ describe('inizializzazione di un database vuoto', () => {
     expect(admin.privatekey_utenti).toBe('');
     expect(await bcrypt.compare(ADMIN.password, admin.password_utenti)).toBe(true);
 
-    expect(stato.gdo.map(g => [g.codice_gdo, g.nome_gdo])).toEqual([['Coop Prova', 'Coop Prova']]);
+    expect(stato.gdo.map(g => g.nome_gdo)).toEqual(['Coop Prova']);
+    expect(stato.gdo[0]).not.toHaveProperty('codice_gdo');
     expect(stato.utentiGdo).toEqual([
       expect.objectContaining({ id_utente_utentegdo: admin.id_utenti, id_gdo_utentegdo: 'g1', id_ruolo_utente_gdo: 'ruolo-admin' }),
     ]);
@@ -193,44 +184,19 @@ describe('inizializzazione ripetuta e installazioni gia in uso', () => {
     expect(esito(esiti, 'amministratore collegato alla gdo')).toBe('invariato');
   });
 
-  it('riconosce la GDO del cliente senza badare alle maiuscole', async () => {
-    stato.gdo.push({ id_gdo: 'g-esistente', codice_gdo: 'COOP PROVA', nome_gdo: 'COOP PROVA' });
-
-    await inizializzaInstallazione(OPZIONI);
-
-    expect(stato.gdo).toHaveLength(1);
-    expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe('g-esistente');
-  });
-
-  // Spec installazione-iniziale, scenario "GDO rinominata": la GDO del cliente si riconosce dal codice.
-  it('riconosce dal codice la GDO del cliente rinominata, senza crearne un\'altra', async () => {
-    stato.gdo.push({ id_gdo: 'g-esistente', codice_gdo: 'coop prova', nome_gdo: 'Coop Prova Toscana' });
+  // Spec installazione-iniziale: la GDO del cliente nasce solo se non ce n'e' nessuna.
+  it.each([
+    ['un altro codice', { codice_gdo: 'altro-codice', nome_gdo: 'Coop Prova' }],
+    ['un altro nome e un altro codice', { codice_gdo: 'altro-codice', nome_gdo: 'Un altro nome' }],
+    ['nessun codice', { codice_gdo: null, nome_gdo: 'Un altro nome' }],
+  ])('usa la GDO gia presente con %s, senza crearne un\'altra ne\' cambiarla', async (_caso, dati) => {
+    stato.gdo.push({ id_gdo: 'g-esistente', ...dati });
 
     const esiti = await inizializzaInstallazione(OPZIONI);
 
-    expect(stato.gdo).toEqual([{ id_gdo: 'g-esistente', codice_gdo: 'coop prova', nome_gdo: 'Coop Prova Toscana' }]);
+    expect(stato.gdo).toEqual([{ id_gdo: 'g-esistente', ...dati }]);
     expect(esito(esiti, 'gdo del cliente')).toBe('invariato');
     expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe('g-esistente');
-  });
-
-  it('adotta una GDO senza codice con il nome di CLIENT_ID (creata a mano), senza crearne un\'altra', async () => {
-    stato.gdo.push({ id_gdo: 'g-a-mano', codice_gdo: null, nome_gdo: 'coop prova' });
-
-    const esiti = await inizializzaInstallazione(OPZIONI);
-
-    expect(stato.gdo).toHaveLength(1);
-    expect(esito(esiti, 'gdo del cliente')).toBe('invariato');
-    expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe('g-a-mano');
-  });
-
-  it('una GDO con il nome di CLIENT_ID ma un altro codice non e\' quella del cliente', async () => {
-    stato.gdo.push({ id_gdo: 'g-altra', codice_gdo: 'altra', nome_gdo: 'Coop Prova' });
-
-    await inizializzaInstallazione(OPZIONI);
-
-    expect(stato.gdo).toHaveLength(2);
-    expect(stato.gdo[1]).toEqual(expect.objectContaining({ codice_gdo: 'Coop Prova', nome_gdo: 'Coop Prova' }));
-    expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe(stato.gdo[1].id_gdo);
   });
 
   it('non tocca il menu del Superadmin gia presente', async () => {
