@@ -16,12 +16,14 @@ function conteggio(elenco) {
     return Array.isArray(elenco) ? elenco.length : 0;
 }
 
-/// I tre conteggi delle linguette, dalle liste che i pannelli stanno mostrando.
-function conteggiVisibili(cambiati, usciti, nuovi) {
+/// I conteggi delle linguette, dalle liste che i pannelli stanno mostrando. IST-640: anche i
+/// Risolti, le righe sistemate dopo la nascita del report.
+function conteggiVisibili(cambiati, usciti, nuovi, risolti) {
     return {
         cambiati: conteggio(cambiati),
         eliminati: conteggio(usciti),
-        nuovi: conteggio(nuovi)
+        nuovi: conteggio(nuovi),
+        risolti: conteggio(risolti)
     };
 }
 

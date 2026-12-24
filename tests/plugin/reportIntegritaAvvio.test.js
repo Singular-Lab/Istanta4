@@ -450,3 +450,59 @@ test('Risolvi e whitelist della selezione valgono per ogni altra riga, le altre 
     assert.strictEqual(avvio.azioneMultiplaVale('delete', soloOsservati), false);
     assert.strictEqual(avvio.azioneMultiplaVale('find', soloOsservati), false);
 });
+
+/* ---- IST-640: i Risolti e i box rifatti fuori dal report ---- */
+
+test("IST-640: una riga ricontrollata senza piu' niente da dire va fra i Risolti, se aveva qualcosa da dire", () => {
+    assert.strictEqual(avvio.categoriaDopoRicontrollo("recordCambiati", "recordGiusti"), "recordRisolti");
+    assert.strictEqual(avvio.categoriaDopoRicontrollo("recordConErrori", "recordGiusti"), "recordRisolti");
+    assert.strictEqual(avvio.categoriaDopoRicontrollo("recordUsciti", "recordGiusti"), "recordRisolti");
+    //Gia' risolta, ci resta.
+    assert.strictEqual(avvio.categoriaDopoRicontrollo("recordRisolti", "recordGiusti"), "recordRisolti");
+    //A posto gia' alla nascita del report: resta fra i Giusti, come una riga fuori dal report.
+    assert.strictEqual(avvio.categoriaDopoRicontrollo("recordGiusti", "recordGiusti"), "recordGiusti");
+    assert.strictEqual(avvio.categoriaDopoRicontrollo(null, "recordGiusti"), "recordGiusti");
+    //Con qualcosa da dire la categoria non cambia.
+    assert.strictEqual(avvio.categoriaDopoRicontrollo("recordRisolti", "recordCambiati"), "recordCambiati");
+    assert.strictEqual(avvio.categoriaDopoRicontrollo("recordCambiati", "recordConErrori"), "recordConErrori");
+});
+
+test("IST-640: la voce dei Risolti tiene come, quando e le segnalazioni di prima ridotte a nome e testo", () => {
+    const voce = avvio.voceRisolta(avvio.COME_RISOLTA.reimpaginaPagina, "2026-12-24T10:00:00.000Z", [
+        { label: "foto", difference: "foto extra in piu' nel box originale: Logo_BDP.psd", valori: { box: "a" }, origine: "integrita" },
+        null,
+        { label: "", difference: "" },
+        { difference: "solo testo" }
+    ]);
+    assert.deepStrictEqual(voce, {
+        come: "Reimpagina dalla pagina",
+        quando: "2026-12-24T10:00:00.000Z",
+        segnalazioni: [
+            { label: "foto", difference: "foto extra in piu' nel box originale: Logo_BDP.psd" },
+            { label: "", difference: "solo testo" }
+        ]
+    });
+    //Senza come e' la scheda; senza segnalazioni l'elenco e' vuoto.
+    assert.deepStrictEqual(avvio.voceRisolta("", null, null), { come: "Scheda", quando: null, segnalazioni: [] });
+});
+
+test("IST-640: la riga di un box rifatto si trova dal dna, mai su un clone, e col duplicato vince la pagina del box", () => {
+    const riga = (record, codiceGruppo, idRec, pagina, altro = {}) => Object.assign({ record, codiceGruppo, idRec, idLavRec: 0, pagina }, altro);
+    const righe = [
+        riga("clone", "5612157", 11, "2", { versionePrecedente: true }),
+        riga("altroIdRec", "5612157", 99, "2"),
+        riga("derivato", "5612157", 11, "2", { idLavRec: 7 }),
+        riga("pagina3", "5612157", 11, "3"),
+        riga("pagina2", "5612157", 11, "2"),
+        riga("altroCodice", "3865507", 11, "2")
+    ];
+    assert.strictEqual(avvio.rigaDelBoxRifatto(righe, { codiceGruppo: "5612157", idRec: "11", idLavRec: 0, pagina: "2" }), "pagina2");
+    assert.strictEqual(avvio.rigaDelBoxRifatto(righe, { codiceGruppo: "5612157", idRec: "11", idLavRec: 0, pagina: "3" }), "pagina3");
+    //Su una pagina senza righe del gruppo, la prima che corrisponde.
+    assert.strictEqual(avvio.rigaDelBoxRifatto(righe, { codiceGruppo: "5612157", idRec: "11", idLavRec: 0, pagina: "8" }), "pagina3");
+    assert.strictEqual(avvio.rigaDelBoxRifatto(righe, { codiceGruppo: "5612157", idRec: "11", idLavRec: 7, pagina: "2" }), "derivato");
+    assert.strictEqual(avvio.rigaDelBoxRifatto(righe, { codiceGruppo: "1111111", idRec: "11", pagina: "2" }), null);
+    assert.strictEqual(avvio.rigaDelBoxRifatto(righe, { codiceGruppo: " ", idRec: "11" }), null);
+    assert.strictEqual(avvio.rigaDelBoxRifatto(righe, null), null);
+    assert.strictEqual(avvio.rigaDelBoxRifatto([riga("clone", "5612157", 11, "2", { versionePrecedente: true })], { codiceGruppo: "5612157", idRec: "11", pagina: "2" }), null);
+});

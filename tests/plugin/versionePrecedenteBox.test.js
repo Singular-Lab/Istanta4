@@ -387,7 +387,7 @@ test("nel report i cloni hanno il contrassegno e le tre sole azioni, Trova selez
 
     const fix = corpoMembro(report, "    async _fixElemento(payloadId, payload) {");
     assert.match(fix, /VersionePrecedente\.boxInPaginaPer\(docInLavorazione, codiceGruppo, idRec, Utility\.getDnaOfBox, this\._idLavRecDelRecord\(record\)\)/);
-    assert.match(fix, /await this\._ricontrollaReferenzaDopoScheda\(\{ record, box: boxNuovo, codiceGruppo, idRec, payloadId \}\)/);
+    assert.match(fix, /await this\._ricontrollaReferenzaDopoScheda\(\{ record, box: boxNuovo, codiceGruppo, idRec, payloadId(, come: reportIntegritaAvvio\.COME_RISOLTA\.fix)? \}\)/);
     assert.match(fix, /this\._aggiungiVersionePrecedenteTenuta\(codiceGruppo, idRecDelBox, this\._idLavRecDelRecord\(record\)\)/);
     assert.match(fix, /await this\._riscriviCsvDelReport\(\)/);
 

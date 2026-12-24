@@ -1355,6 +1355,8 @@ const schedaRef = {
         const boxes = (me.boxSelezioneMultipla || []).slice();
         const esiti = [];
         const finali = [];
+        //IST-640: i box rifatti davvero, per il Report Integrita'.
+        const rifatti = [];
 
         try {
             for (let i = 0; i < boxes.length; i++) {
@@ -1368,6 +1370,7 @@ const schedaRef = {
                     const esito = await me.cambioStrutturaleSulBox(params, b.dettaglio, null, saltaConfronto);
                     if (esito.box != null) {
                         finali.push(esito.box);
+                        rifatti.push(esito.box);
                     }
                     esiti.push({ voce: voce, ok: true });
                 }
@@ -1385,6 +1388,7 @@ const schedaRef = {
 
         const riepilogo = me.riepilogoSelezioneMultipla("Azioni sul box applicate", esiti);
         messaggioUtente("Code SRF-139 " + riepilogo.testo, riepilogo.tipo, false, 8);
+        await me.avvisaReportDeiBoxRifatti(rifatti, "azioneSulBox");
         me.selezionaBoxDellaSelezioneMultipla(finali);
     },
 
@@ -1519,6 +1523,7 @@ const schedaRef = {
 
         const riepilogo = me.riepilogoSelezioneMultipla("Box reimpaginati", esiti);
         messaggioUtente("Code SRF-141 " + riepilogo.testo, riepilogo.tipo, false, 8);
+        await me.avvisaReportDeiBoxRifatti(finali, "reimpaginaPagina");
         me.selezionaBoxDellaSelezioneMultipla(finali);
     },
 
@@ -3851,6 +3856,7 @@ const schedaRef = {
         //Il box nuovo resta selezionato: e' quello su cui l'operatore sta lavorando.
         Utility.selezionaBox(esito != null ? (esito.boxFinale || esito.boxAggiunto) : null);
         this.boxReimpaginato = esito != null ? (esito.boxFinale || esito.boxAggiunto || null) : null;
+        await this.avvisaReportDeiBoxRifatti([this.boxReimpaginato], "reimpaginaPagina");
         return esito;
     },
 
@@ -6570,6 +6576,29 @@ const schedaRef = {
         }
     },
 
+    /// IST-640: i box rifatti dalla pagina (Reimpagina, azioni sul box, da un box solo o dalla
+    /// selezione multipla) vanno al Report Integrita', aperto o salvato, che ricontrolla le loro righe
+    /// (ReportIntegrita.boxSistematiFuoriDalReport). Solo i box riusciti. La scheda aperta dal report
+    /// non avvisa: il report la ricontrolla quando si chiude. Senza report, o se l'avviso non riesce,
+    /// la scheda non cambia niente. come: "reimpaginaPagina" o "azioneSulBox".
+    async avvisaReportDeiBoxRifatti(boxes, come) {
+        try {
+            if (this.apertaDalReport === true || typeof ReportIntegrita === "undefined" || ReportIntegrita == null
+                || typeof ReportIntegrita.boxSistematiFuoriDalReport !== "function") {
+                return 0;
+            }
+            const rifatti = (Array.isArray(boxes) ? boxes : []).filter(box => box != null);
+            if (rifatti.length === 0) {
+                return 0;
+            }
+            return await ReportIntegrita.boxSistematiFuoriDalReport(rifatti, come);
+        }
+        catch (e) {
+            console.error("Code SRF-185 Report Integrita' non aggiornato dopo l'intervento sui box: " + e);
+            return 0;
+        }
+    },
+
     aggiornaPulsanteSegnalazioni() {
         try {
             $("#segnalazioniBoxButton").remove();
@@ -8686,7 +8715,10 @@ const schedaRef = {
                         var esitoConfronto = await confronti.confrontoBox(me.refSelected.item, res.boxAggiunto, saltaConfronto === true, pluginMiddleware.azioniSenzaVersionePrecedente());
                         //Il box che resta in pagina si seleziona in ogni caso: il confronto lo faceva solo
                         //quando sopravviveva il box nuovo, non quando sopravvive il duplicato del vecchio.
-                        Utility.selezionaBox(esitoConfronto != null && esitoConfronto.boxFinale != null ? esitoConfronto.boxFinale : res.boxAggiunto);
+                        var boxRimasto = esitoConfronto != null && esitoConfronto.boxFinale != null ? esitoConfronto.boxFinale : res.boxAggiunto;
+                        Utility.selezionaBox(boxRimasto);
+                        //IST-640: il Report Integrita' ricontrolla la riga del box.
+                        await me.avvisaReportDeiBoxRifatti([boxRimasto], "azioneSulBox");
                     }
                 }
                 else {

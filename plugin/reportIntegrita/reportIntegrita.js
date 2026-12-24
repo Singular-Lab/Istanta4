@@ -450,6 +450,8 @@ const ReportIntegrita = {
             data.report.recordConErrori = data.report.recordConErrori || [];
             data.report.recordGiusti = data.report.recordGiusti || [];
             data.report.recordNuoviRisolti = data.report.recordNuoviRisolti || [];
+            //IST-640: i report salvati prima dei Risolti li prendono vuoti.
+            data.report.recordRisolti = data.report.recordRisolti || [];
             data.uiPrefs = data.uiPrefs || {};
             return data;
         }
@@ -459,6 +461,7 @@ const ReportIntegrita = {
         data.recordConErrori = data.recordConErrori || [];
         data.recordGiusti = data.recordGiusti || [];
         data.recordNuoviRisolti = data.recordNuoviRisolti || [];
+        data.recordRisolti = data.recordRisolti || [];
 
         const createdAt = new Date().toISOString();
         return {
@@ -1748,6 +1751,8 @@ const ReportIntegrita = {
 
         const chiaviPrima = this._chiaviSegnalazioniDelRecord(record);
         const chiaviDopo = new Set(preAnalisi.differenze.map(d => this._getSegnalazioneKey(d)));
+        //IST-640: le segnalazioni di prima, per la riga fra i Risolti: applica le sostituisce.
+        const differenzePrima = Array.isArray(record?.preAnalisi?.differenze) ? record.preAnalisi.differenze.slice() : [];
 
         this._diagnosticaRicontrollo(record, records, chiaviPrima, preAnalisi);
 
@@ -1801,18 +1806,29 @@ const ReportIntegrita = {
                 //rimettere lo manderebbe in fondo al suo gruppo di pagina, e l'operatore, che lo
                 //cercherebbe dov'era, lo darebbe per sparito. E' successo.
                 const categoriaAttuale = this._categoriaDelRecord(record);
+                //IST-640: senza piu' niente da dire, una riga che aveva segnalazioni va fra i Risolti.
+                const categoriaNuova = esito.azione === "sposta"
+                    ? reportIntegritaAvvio.categoriaDopoRicontrollo(categoriaAttuale, esito.categoria)
+                    : null;
+                if (categoriaNuova !== "recordRisolti" && record.risolto != null) {
+                    //Tornata con qualcosa da dire: non e' piu' risolta.
+                    delete record.risolto;
+                }
 
-                if (esito.azione === "sposta" && esito.categoria === categoriaAttuale) {
+                if (categoriaNuova != null && categoriaNuova === categoriaAttuale) {
                     this._tracciaScheda("report:recordAggiornatoInPosto", { categoria: categoriaAttuale });
+                }
+                else if (categoriaNuova === "recordRisolti") {
+                    this._mettiFraIRisolti(record, stato.come, differenzePrima);
                 }
                 else {
                     this._rimuoviRecordDalReport(record);
 
-                    if (esito.azione === "sposta" && esito.categoria != null) {
+                    if (categoriaNuova != null) {
                         const state2 = this._confrontoReportState;
                         if (state2 != null && state2.report != null) {
-                            state2.report[esito.categoria] = state2.report[esito.categoria] || [];
-                            state2.report[esito.categoria].push(record);
+                            state2.report[categoriaNuova] = state2.report[categoriaNuova] || [];
+                            state2.report[categoriaNuova].push(record);
                         }
                     }
                 }
@@ -1939,7 +1955,7 @@ const ReportIntegrita = {
         }
 
         const target = record._fullReportRecord || record;
-        const categorie = ["recordCambiati", "recordUsciti", "recordConErrori", "recordGiusti", "recordNuoviRisolti"];
+        const categorie = ["recordCambiati", "recordUsciti", "recordConErrori", "recordGiusti", "recordNuoviRisolti", "recordRisolti"];
 
         for (let i = 0; i < categorie.length; i++) {
             const elenco = report[categorie[i]];
@@ -1951,23 +1967,33 @@ const ReportIntegrita = {
         return null;
     },
 
-    /// IST-650: i Nuovi si calcolano per differenza da chi nel report c'e' gia'. Una riga che esce
-    /// dai Cambiati con il suo box ancora in pagina (Risolvi segnalazione, Reimpagina box) resta
-    /// nel report fra i Giusti, che nessuna scheda mostra: altrimenti al ridisegno dopo la
-    /// referenza tornerebbe fra i Nuovi. Si salva col report, quindi vale anche riaprendolo.
-    _tieniNelReportFraIGiusti(record) {
+    /// IST-640 (con IST-650 andava fra i Giusti, che nessuna linguetta mostra): una riga uscita dai
+    /// Cambiati perche' sistemata va fra i Risolti, con come, quando e le segnalazioni che aveva
+    /// (differenzePrima, altrimenti quelle che porta ancora). Il box resta in pagina: la referenza
+    /// non deve tornare fra i Nuovi, che si calcolano per differenza da chi nel report c'e' gia'. Una
+    /// riga sta in un elenco solo, quindi esce dagli altri. Si salva col report. Vero se e' nuova
+    /// fra i Risolti; una gia' presente si aggiorna al suo posto.
+    _mettiFraIRisolti(record, come, differenzePrima = null) {
         const state = this._confrontoReportState;
         if (state == null || state.report == null || record == null) {
             return false;
         }
 
         const daTenere = record._fullReportRecord || record;
-        state.report.recordGiusti = Array.isArray(state.report.recordGiusti) ? state.report.recordGiusti : [];
-        if (state.report.recordGiusti.some(item => item === daTenere || this._sameReportRecord(item, daTenere))) {
+        const prima = Array.isArray(differenzePrima) ? differenzePrima : daTenere?.preAnalisi?.differenze;
+        daTenere.risolto = reportIntegritaAvvio.voceRisolta(come, new Date().toISOString(), prima);
+
+        ["recordCambiati", "recordUsciti", "recordConErrori", "recordGiusti"]
+            .forEach(chiave => this._removeRecordFromArray(state.report[chiave], daTenere));
+
+        state.report.recordRisolti = Array.isArray(state.report.recordRisolti) ? state.report.recordRisolti : [];
+        const presente = state.report.recordRisolti.findIndex(item => item === daTenere || this._sameReportRecord(item, daTenere));
+        if (presente >= 0) {
+            state.report.recordRisolti[presente] = daTenere;
             return false;
         }
 
-        state.report.recordGiusti.push(daTenere);
+        state.report.recordRisolti.push(daTenere);
         return true;
     },
 
@@ -1979,7 +2005,7 @@ const ReportIntegrita = {
 
         const tolti = {};
 
-        ["recordCambiati", "recordUsciti", "recordConErrori", "recordGiusti", "recordNuoviRisolti"]
+        ["recordCambiati", "recordUsciti", "recordConErrori", "recordGiusti", "recordNuoviRisolti", "recordRisolti"]
             .forEach(chiave => {
                 tolti[chiave] = this._removeRecordFromArray(state.report[chiave], record) ? 1 : 0;
             });
@@ -2066,6 +2092,7 @@ const ReportIntegrita = {
         reportData.recordConErrori = reportData.recordConErrori || [];
         reportData.recordGiusti = reportData.recordGiusti || [];
         reportData.recordNuoviRisolti = reportData.recordNuoviRisolti || [];
+        reportData.recordRisolti = reportData.recordRisolti || [];
 
         const savedWrapper = options.skipSave
             ? (wrapper || { createdAt, createdAtLabel: this._formatReportDate(createdAt), report: reportData, uiPrefs })
@@ -2214,11 +2241,15 @@ const ReportIntegrita = {
         const newPanel = this._buildPanelNuovi(this._confrontoReportState.report);
         //I20-1221: la linguetta Correggo solo per il cliente che la dichiara.
         const correggoPanel = this.correggoAbilitato() ? this._buildPanelCorreggo() : null;
+        //IST-640: i Risolti sono quelli del report anche in vista whitelist, che non ne ha.
+        const recordsRisolti = Array.isArray(this._confrontoReportState.report?.recordRisolti) ? this._confrontoReportState.report.recordRisolti : [];
+        const risoltiPanel = this._buildPanelRisolti(recordsRisolti);
 
         const conteggi = reportConteggi.conteggiVisibili(
             recordsCambiati,
             recordsUsciti,
-            this._confrontoNuoviState?.rowsOriginal);
+            this._confrontoNuoviState?.rowsOriginal,
+            recordsRisolti);
 
         const changedTab = this._crTabButton(reportConteggi.etichettaLinguetta("Cambiati", conteggi.cambiati), true, "Cambiati");
         const removedTab = this._crTabButton(reportConteggi.etichettaLinguetta("Eliminati", conteggi.eliminati), false, "Eliminati");
@@ -2243,6 +2274,9 @@ const ReportIntegrita = {
             this._correggoUi.tab = correggoTab;
             panels.push({ button: correggoTab, panel: correggoPanel });
         }
+        //IST-640: i Risolti per ultimi, cosi' la linguetta che il report ricorda resta la stessa.
+        const risoltiTab = this._crTabButton(reportConteggi.etichettaLinguetta("Risolti", conteggi.risolti), false, "Risolti");
+        panels.push({ button: risoltiTab, panel: risoltiPanel });
 
         const activateTab = (activeIndex) => {
             if (this._confrontoReportState) {
@@ -3708,8 +3742,8 @@ const ReportIntegrita = {
         await this._dissolviRiga(payloadId);
 
         this._removeRecordFromArray(state.report?.[key], recordRisolto);
-        //IST-650: il box resta in pagina, la referenza non e' una Nuova.
-        this._tieniNelReportFraIGiusti(recordRisolto);
+        //IST-650: il box resta in pagina, la referenza non e' una Nuova. IST-640: fra i Risolti.
+        this._mettiFraIRisolti(recordRisolto, reportIntegritaAvvio.COME_RISOLTA.risolvi);
         this._removeConfrontoPayload(payloadId);
         this._saveCurrentReportAndWhitelist();
         this._refreshConfrontoReportUi();
@@ -4203,7 +4237,8 @@ const ReportIntegrita = {
                 const key = this._getReportCategoryFromTipo(payload?.tipo);
                 this._removeRecordFromArray(this._confrontoReportState?.report?.[key], record);
                 //IST-650: il box e' stato rifatto, quindi e' in pagina: la referenza non e' una Nuova.
-                this._tieniNelReportFraIGiusti(record);
+                //IST-640: fra i Risolti.
+                this._mettiFraIRisolti(record, reportIntegritaAvvio.COME_RISOLTA.fix);
                 this._removeConfrontoPayload(payloadId);
             }
             else {
@@ -4213,7 +4248,7 @@ const ReportIntegrita = {
                     delete record.idRecDallaLista;
                 }
 
-                const piano = await this._ricontrollaReferenzaDopoScheda({ record, box: boxNuovo, codiceGruppo, idRec, payloadId });
+                const piano = await this._ricontrollaReferenzaDopoScheda({ record, box: boxNuovo, codiceGruppo, idRec, payloadId, come: reportIntegritaAvvio.COME_RISOLTA.fix });
                 if (piano != null) {
                     await this._applicaPianoRicontrollo(piano);
                 }
@@ -4296,7 +4331,7 @@ const ReportIntegrita = {
             }
         }
 
-        const piano = await this._ricontrollaReferenzaDopoScheda({ record, box, codiceGruppo, idRec, payloadId });
+        const piano = await this._ricontrollaReferenzaDopoScheda({ record, box, codiceGruppo, idRec, payloadId, come: reportIntegritaAvvio.COME_RISOLTA.tornaInPagina });
         if (piano != null) {
             await this._applicaPianoRicontrollo(piano);
         }
@@ -4393,6 +4428,185 @@ const ReportIntegrita = {
         };
         state.report.recordUsciti.push(reportIntegritaAvvio.recordVersionePrecedente({ elemento, pagina, elementiPagina: [elemento] }, true));
         return true;
+    },
+
+    /* ---------- IST-640: i box sistemati fuori dal report ---------- */
+
+    /// IST-640: la scheda ref ha rifatto dei box dalla pagina (Reimpagina, azioni sul box, da un box
+    /// solo o dalla selezione multipla). Il Report Integrita' della lavorazione si aggiorna come alla
+    /// chiusura della scheda aperta dal report: ogni riga di quei box si ricontrolla, e senza piu'
+    /// niente da dire va fra i Risolti; la versione precedente tenuta entra fra i box da eliminare
+    /// come Clone. Con il report aperto si ridisegna una volta sola alla fine; chiuso, si aggiorna il
+    /// suo file e la whitelist non si tocca. Senza report non succede niente. La scheda aperta dal
+    /// report si ricontrolla da se' quando si chiude, e durante un'azione del report ci pensa lui.
+    /// come: una chiave di reportIntegritaAvvio.COME_RISOLTA. Torna quante righe si sono aggiornate.
+    async boxSistematiFuoriDalReport(boxes, come) {
+        if (this.schedaDalReportAperta() || this.azioneReportInCorso()) {
+            return 0;
+        }
+        const daGuardare = this._boxRifattiConDna(boxes);
+        if (daGuardare.length === 0) {
+            return 0;
+        }
+
+        const aperto = this.reportIntegritaAperto() && this._confrontoReportState?.report != null;
+        let wrapper = null;
+        if (!aperto) {
+            wrapper = this.leggiReportIntegritaLocale();
+            if (wrapper == null || wrapper.report == null) {
+                return 0;
+            }
+        }
+
+        const testoCome = reportIntegritaAvvio.COME_RISOLTA[come] || come;
+        const statoPrima = this._confrontoReportState;
+        if (!aperto) {
+            //Il ricontrollo lavora sullo stato del report: per un report chiuso se ne fa uno di
+            //passaggio dal file, senza whitelist, e alla fine torna quello di prima.
+            this._confrontoReportState = {
+                report: wrapper.report,
+                createdAt: wrapper.createdAt,
+                createdAtLabel: wrapper.createdAtLabel,
+                uiPrefs: wrapper.uiPrefs || {},
+                activeList: "report",
+                activeTab: 0,
+                whitelist: null
+            };
+        }
+
+        let aggiornate = 0;
+        let cambiato = false;
+        this._azioneReportInCorso = true;
+        try {
+            const lavoro = async () => {
+                const abbinati = this._righeDeiBoxRifatti(daGuardare);
+                for (let i = 0; i < abbinati.length; i++) {
+                    showLoading("Aggiorno il Report Integrità: " + (i + 1) + " di " + abbinati.length);
+                    const voce = abbinati[i];
+                    let piano = null;
+                    try {
+                        piano = await this._ricontrollaReferenzaDopoScheda({
+                            record: voce.record,
+                            box: voce.box,
+                            codiceGruppo: voce.dna.codiceGruppo,
+                            idRec: voce.dna.idRec,
+                            idLavRec: voce.dna.idLavRec,
+                            payloadId: aperto ? this._payloadIdDelRecord(voce.record) : null,
+                            come: testoCome
+                        });
+                    }
+                    catch (err) {
+                        console.error("Code CNF-96 Ricontrollo nel report del box " + voce.dna.codiceGruppo + " non riuscito:", err);
+                    }
+                    if (piano != null) {
+                        piano.applica();
+                        aggiornate++;
+                        cambiato = true;
+                    }
+                }
+                daGuardare.forEach(voce => {
+                    if (this._aggiungiVersionePrecedenteTenuta(voce.dna.codiceGruppo, voce.dna.idRec, voce.dna.idLavRec)) {
+                        cambiato = true;
+                    }
+                });
+                if (!cambiato) {
+                    return;
+                }
+                if (aperto) {
+                    this._saveCurrentReportAndWhitelist();
+                }
+                else {
+                    this.salvaReportIntegritaLocale(wrapper.report, { createdAt: wrapper.createdAt, uiPrefs: wrapper.uiPrefs || {} });
+                }
+            };
+            if (aperto) {
+                await this._conEventiFermi(lavoro);
+            }
+            else {
+                await lavoro();
+            }
+        }
+        catch (err) {
+            console.error("Code CNF-97 Report Integrità non aggiornato dopo l'intervento sui box:", err);
+        }
+        finally {
+            hideLoading();
+            if (!aperto) {
+                this._confrontoReportState = statoPrima;
+            }
+            this._azioneReportInCorso = false;
+        }
+
+        if (cambiato && aperto && this.reportIntegritaAperto()) {
+            this._refreshConfrontoReportUi();
+            await this._riscriviCsvDelReport();
+        }
+        console.log("Report integrità: " + aggiornate + " righe ricontrollate dopo l'intervento su " + daGuardare.length + " box" + (aperto ? "" : " (report chiuso)"));
+        return aggiornate;
+    },
+
+    /// IST-640: i box validi, una volta ciascuno, con il loro dna: { box, dna: { codiceGruppo, idRec,
+    /// idLavRec, pagina } }. Un box senza dna leggibile o senza codice gruppo non e' di nessuna riga.
+    _boxRifattiConDna(boxes) {
+        const visti = new Set();
+        const validi = [];
+        (Array.isArray(boxes) ? boxes : []).forEach(box => {
+            try {
+                if (box == null || box.isValid !== true || visti.has(box.id)) {
+                    return;
+                }
+                const dna = Utility.getDnaOfBox(box);
+                const codiceGruppo = dna != null ? String(dna.codice_gruppo == null ? "" : dna.codice_gruppo).trim() : "";
+                if (codiceGruppo === "") {
+                    return;
+                }
+                visti.add(box.id);
+                validi.push({
+                    box,
+                    dna: {
+                        codiceGruppo,
+                        idRec: dna.idRec,
+                        idLavRec: DnaBox.idLavRecDi(dna),
+                        pagina: box.parentPage != null ? String(box.parentPage.name) : ""
+                    }
+                });
+            }
+            catch (err) {
+                console.error("Box rifatto non letto per il report:", err);
+            }
+        });
+        return validi;
+    },
+
+    /// IST-640: per ogni box rifatto la sua riga del report (reportIntegritaAvvio.rigaDelBoxRifatto),
+    /// una riga per box: i box di un duplicato vanno ciascuno sulla sua. [{ record, box, dna }].
+    _righeDeiBoxRifatti(daGuardare) {
+        const report = this._confrontoReportState?.report;
+        if (report == null) {
+            return [];
+        }
+        const righe = [];
+        ["recordCambiati", "recordConErrori", "recordUsciti", "recordRisolti", "recordGiusti"].forEach(chiave => {
+            (Array.isArray(report[chiave]) ? report[chiave] : []).forEach(record => righe.push({
+                record,
+                codiceGruppo: this._getRecordCodiceGruppo(record),
+                idRec: this._getRecordIdRec(record),
+                idLavRec: this._idLavRecDelRecord(record),
+                pagina: String(record?.numeroPagina ?? record?.elementoMappa?.pagina ?? ""),
+                versionePrecedente: record?.versionePrecedente === true
+            }));
+        });
+
+        const usate = new Set();
+        const abbinati = [];
+        daGuardare.forEach(voce => {
+            const record = reportIntegritaAvvio.rigaDelBoxRifatto(righe.filter(riga => !usate.has(riga.record)), voce.dna);
+            if (record != null) {
+                usate.add(record);
+                abbinati.push({ record, box: voce.box, dna: voce.dna });
+            }
+        });
+        return abbinati;
     },
 
     /// Il csv del report riscritto nello stesso file, dallo stato corrente. I20-981 vuole un file
@@ -5052,6 +5266,8 @@ const ReportIntegrita = {
         addCodici(report?.recordGiusti);
         addCodici(report?.recordConErrori);
         addCodici(report?.recordNuoviRisolti);
+        //IST-640: le righe sistemate hanno il box in pagina: non sono Nuove.
+        addCodici(report?.recordRisolti);
 
         let lista = [];
         if (Array.isArray(listaTracciato)) {

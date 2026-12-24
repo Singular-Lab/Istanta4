@@ -208,7 +208,9 @@ function schedaFinta(registro, rispostaServer = null) {
         Xhr, { getDnaOfBox: () => null }, { idLavRecDi: () => 0 }, { richiediDiScaricareFramework: () => { } },
         { activeDocument: { pageItems: { itemByID: () => box } } }, 1, "", () => ({ find: () => ({ each: () => { } }) }));
     Object.assign(scheda, { refSelected: { item: box, codiceGruppo: "1,2" }, multiSelection: [{ item: box, pagRef: box.parentPage }],
-        inVistaControllata: () => false, idLavRecDelBoxAperto: () => 0, getCodiciConIdFromMultiSelection: () => [{ codice: "1", idRec: 1 }] });
+        inVistaControllata: () => false, idLavRecDelBoxAperto: () => 0, getCodiciConIdFromMultiSelection: () => [{ codice: "1", idRec: 1 }],
+        //IST-640: l'avviso al Report Integrita' dei box rifatti, qui senza report.
+        avvisaReportDeiBoxRifatti: async (boxes) => { registro.push("report " + boxes.length); return 0; } });
     return { scheda, box };
 }
 

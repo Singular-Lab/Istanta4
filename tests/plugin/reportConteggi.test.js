@@ -15,11 +15,18 @@ const conteggi = require('../../plugin/reportIntegrita/conteggi');
 test('si contano gli elementi delle liste mostrate', () => {
     const c = conteggi.conteggiVisibili([1, 2, 3], [4], [5, 6]);
 
-    assert.deepStrictEqual(c, { cambiati: 3, eliminati: 1, nuovi: 2 });
+    assert.deepStrictEqual(c, { cambiati: 3, eliminati: 1, nuovi: 2, risolti: 0 });
+});
+
+test('IST-640: anche le righe dei Risolti si contano', () => {
+    const c = conteggi.conteggiVisibili([1], [], [], [7, 8, 9]);
+
+    assert.strictEqual(c.risolti, 3);
+    assert.strictEqual(conteggi.etichettaLinguetta('Risolti', c.risolti), 'Risolti (3)');
 });
 
 test('liste mancanti valgono zero, non rompono la testata', () => {
-    assert.deepStrictEqual(conteggi.conteggiVisibili(null, undefined, []), { cambiati: 0, eliminati: 0, nuovi: 0 });
+    assert.deepStrictEqual(conteggi.conteggiVisibili(null, undefined, []), { cambiati: 0, eliminati: 0, nuovi: 0, risolti: 0 });
     assert.strictEqual(conteggi.conteggio(null), 0);
     assert.strictEqual(conteggi.conteggio('non una lista'), 0);
 });

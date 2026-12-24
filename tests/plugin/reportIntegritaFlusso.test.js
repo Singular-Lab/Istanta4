@@ -400,7 +400,8 @@ test('le linguette contano quello che i pannelli mostrano', () => {
     assert.ok(posLinguette > posConteggi);
 
     //Si contano le liste mostrate, non il report intero: in vista whitelist sono diverse.
-    assert.match(compila, /conteggiVisibili\(\s*recordsCambiati,\s*recordsUsciti,\s*this\._confrontoNuoviState\?\.rowsOriginal\)/);
+    //IST-640: anche i Risolti, che sono quelli del report in ogni vista.
+    assert.match(compila, /conteggiVisibili\(\s*recordsCambiati,\s*recordsUsciti,\s*this\._confrontoNuoviState\?\.rowsOriginal,\s*recordsRisolti\)/);
     assert.match(compila, /const recordsCambiati = this\._getCurrentReportRecords\("recordCambiati"\)/);
 });
 
@@ -1033,11 +1034,12 @@ test('il record ricontrollato resta dove stava', () => {
     //dov'era, lo dava per sparito. Se la categoria non cambia, il record si aggiorna in posto.
     const ricontrollo = corpoFunzione(confronti, '_ricontrollaReferenzaDopoScheda(stato) {');
     assert.match(ricontrollo, /const categoriaAttuale = this\._categoriaDelRecord\(record\)/);
-    assert.match(ricontrollo, /esito\.categoria === categoriaAttuale/);
+    //IST-640: la categoria nuova passa da categoriaDopoRicontrollo (i Risolti).
+    assert.match(ricontrollo, /categoriaNuova != null && categoriaNuova === categoriaAttuale/);
 
     //L'ultima applica e' quella del caso con il box: la prima e' quella del box sparito.
     const applica = ricontrollo.slice(ricontrollo.lastIndexOf('applica: () =>'));
-    const inPosto = applica.indexOf('esito.categoria === categoriaAttuale');
+    const inPosto = applica.indexOf('categoriaNuova === categoriaAttuale');
     const rimozione = applica.indexOf('this._rimuoviRecordDalReport(record)');
     assert.ok(inPosto >= 0 && rimozione > inPosto, 'la rimozione avviene solo se la categoria cambia');
 
@@ -1186,6 +1188,21 @@ test('le linguette del Report non sono pulsanti nativi e il cambio di scheda ne 
     assert.match(confronti, /this\._stilePulsanteTestata\(btnCartellaCsv, true\);/);
 });
 
+//IST-640: con i Risolti le linguette sono fino a sei, e restano su una riga: si stringono coi puntini.
+test('le linguette del Report stanno su una riga e si stringono con i puntini', () => {
+    const testata = corpoFunzione(confronti, '_crTabRoot() {');
+    assert.match(testata, /header\.style\.flexWrap = "nowrap";/);
+    assert.doesNotMatch(testata, /header\.style\.flexWrap = "wrap";/);
+    assert.match(testata, /header\.style\.overflow = "hidden";/);
+    const linguetta = corpoFunzione(confronti, '_crTabButton(label, active = false, nomeSemplice = null) {');
+    assert.match(linguetta, /btn\.style\.whiteSpace = "nowrap";/);
+    assert.match(linguetta, /btn\.style\.flex = "0 1 auto";/);
+    assert.match(linguetta, /btn\.style\.minWidth = "0";/);
+    assert.match(linguetta, /btn\.style\.overflow = "hidden";/);
+    assert.match(linguetta, /btn\.style\.textOverflow = "ellipsis";/);
+    assert.match(linguetta, /btn\.style\.padding = "6px 8px 4px 8px";/);
+});
+
 test('la barra dei Cambiati va a capo, cosi\' Seleziona tutte non esce dal pannello', () => {
     const cambiati = corpoFunzione(confronti, '_buildPanelCambiati(records) {');
     assert.match(cambiati, /const topbar = this\._crTabTopbar\(\);\s*\/\/[^\n]*\n\s*topbar\.style\.flexWrap = "wrap";/);
@@ -1222,12 +1239,85 @@ test('la selezione dei Cambiati scrive gli stili e non li legge, senza effetti a
     });
 });
 
-//IST-650: le righe che escono dai Cambiati col box in pagina restano nel report fra i Giusti.
-test('Risolvi e il Reimpagina senza box ritrovato tengono la referenza nel report', () => {
+//IST-650: le righe che escono dai Cambiati col box in pagina restano nel report. IST-640: fra i Risolti.
+test('Risolvi e il Reimpagina senza box ritrovato tengono la referenza nel report, fra i Risolti', () => {
     const risolvi = corpoFunzione(confronti, 'async _resolveSegnalazione(payloadId, payload) {');
-    assert.match(risolvi, /this\._removeRecordFromArray\(state\.report\?\.\[key\], recordRisolto\);[\s\S]*?this\._tieniNelReportFraIGiusti\(recordRisolto\);/);
+    assert.match(risolvi, /this\._removeRecordFromArray\(state\.report\?\.\[key\], recordRisolto\);[\s\S]*?this\._mettiFraIRisolti\(recordRisolto, reportIntegritaAvvio\.COME_RISOLTA\.risolvi\);/);
     const fix = corpoFunzione(confronti, 'async _fixElemento(payloadId, payload) {');
-    assert.match(fix, /if \(boxNuovo == null\) \{[\s\S]*?this\._removeRecordFromArray\([^;]*record\);[\s\S]*?this\._tieniNelReportFraIGiusti\(record\);/);
+    assert.match(fix, /if \(boxNuovo == null\) \{[\s\S]*?this\._removeRecordFromArray\([^;]*record\);[\s\S]*?this\._mettiFraIRisolti\(record, reportIntegritaAvvio\.COME_RISOLTA\.fix\);/);
+    assert.match(fix, /_ricontrollaReferenzaDopoScheda\(\{[^}]*come: reportIntegritaAvvio\.COME_RISOLTA\.fix \}\)/);
     //Il box eliminato a mano invece esce dal report, e torna fra i Nuovi.
-    assert.doesNotMatch(corpoFunzione(confronti, '_rimuoviRecordDalReport(record) {'), /_tieniNelReportFraIGiusti/);
+    assert.doesNotMatch(corpoFunzione(confronti, '_rimuoviRecordDalReport(record) {'), /_mettiFraIRisolti/);
+    assert.doesNotMatch(confronti, /_tieniNelReportFraIGiusti/);
+});
+
+//IST-640: il ricontrollo manda fra i Risolti la riga che aveva qualcosa da dire, con come e le segnalazioni di prima.
+test('il ricontrollo decide i Risolti con categoriaDopoRicontrollo e ricorda le segnalazioni di prima', () => {
+    const ricontrollo = corpoFunzione(confronti, 'async _ricontrollaReferenzaDopoScheda(stato) {');
+    const prima = ricontrollo.indexOf('const differenzePrima');
+    const sostituzione = ricontrollo.indexOf('record.preAnalisi = preAnalisi;');
+    assert.ok(prima > 0 && prima < sostituzione, 'le segnalazioni di prima si leggono prima di sostituirle');
+    assert.match(ricontrollo, /reportIntegritaAvvio\.categoriaDopoRicontrollo\(categoriaAttuale, esito\.categoria\)/);
+    assert.match(ricontrollo, /this\._mettiFraIRisolti\(record, stato\.come, differenzePrima\);/);
+    assert.match(ricontrollo, /delete record\.risolto;/);
+});
+
+//IST-640: la scheda avvisa il report dopo i quattro interventi sui box, solo coi box riusciti.
+test('la scheda avvisa il Report Integrita dopo Reimpagina e azioni sul box, da un box solo e dalla selezione multipla', () => {
+    const scheda = sorgente('schedaRef.js');
+    const multiplaReimpagina = corpoFunzione(scheda, 'async reimpaginaSelezioneMultipla() {');
+    assert.match(multiplaReimpagina, /await me\.avvisaReportDeiBoxRifatti\(finali, "reimpaginaPagina"\);\s*me\.selezionaBoxDellaSelezioneMultipla\(finali\);/);
+
+    //Il corpo fino alla funzione dopo: contare le parentesi si ferma su quelle dentro i testi.
+    const inizioAzioni = scheda.indexOf('async azioniSulBoxSelezioneMultipla() {');
+    const multiplaAzioni = scheda.substring(inizioAzioni, scheda.indexOf('cambioStrutturaleSulBox(params, dettaglio, rifai = null, saltaConfronto = false) {', inizioAzioni));
+    assert.ok(inizioAzioni > 0 && multiplaAzioni.length > 0);
+    assert.match(multiplaAzioni, /await me\.avvisaReportDeiBoxRifatti\(rifatti, "azioneSulBox"\);\s*me\.selezionaBoxDellaSelezioneMultipla\(finali\);/);
+    //Il box che non riesce resta in finali per la selezione, ma non va al report.
+    assert.match(multiplaAzioni, /if \(esito\.box != null\) \{\s*finali\.push\(esito\.box\);\s*rifatti\.push\(esito\.box\);/);
+    assert.doesNotMatch(multiplaAzioni.substring(multiplaAzioni.indexOf('catch (e)')), /rifatti\.push/);
+
+    const reimpagina = corpoFunzione(scheda, 'async applicaReimpaginazione(){');
+    assert.match(reimpagina, /this\.boxReimpaginato = [^;]+;\s*await this\.avvisaReportDeiBoxRifatti\(\[this\.boxReimpaginato\], "reimpaginaPagina"\);/);
+
+    const azione = corpoFunzione(scheda, 'salvaCambioStrutturaleDo(params, saltaConfronto = false) {');
+    assert.match(azione, /Utility\.selezionaBox\(boxRimasto\);\s*\/\/[^\n]*\n\s*await me\.avvisaReportDeiBoxRifatti\(\[boxRimasto\], "azioneSulBox"\);/);
+});
+
+test('la scheda manda al report solo i box che ci sono, e non dalla scheda aperta dal report', async () => {
+    const chiamate = [];
+    const prima = Object.prototype.hasOwnProperty.call(global, 'ReportIntegrita') ? { valore: global.ReportIntegrita } : null;
+    const erroreVero = console.error;
+    console.error = () => {};
+    try {
+        global.ReportIntegrita = { boxSistematiFuoriDalReport: async (boxes, come) => { chiamate.push([boxes.length, come]); return boxes.length; } };
+        const scheda = Object.create(schedaRef);
+        scheda.apertaDalReport = false;
+        assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([{ id: 1 }, null], 'reimpaginaPagina'), 1);
+        assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([null], 'azioneSulBox'), 0);
+        scheda.apertaDalReport = true;
+        assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([{ id: 2 }], 'azioneSulBox'), 0);
+        scheda.apertaDalReport = false;
+        global.ReportIntegrita = { boxSistematiFuoriDalReport: async () => { throw new Error('report rotto'); } };
+        assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([{ id: 3 }], 'azioneSulBox'), 0);
+    }
+    finally {
+        console.error = erroreVero;
+        if (prima) { global.ReportIntegrita = prima.valore; } else { delete global.ReportIntegrita; }
+    }
+    assert.deepStrictEqual(chiamate, [[1, 'reimpaginaPagina']]);
+});
+
+//IST-640: la linguetta Risolti e' l'ultima, e il suo pannello scrive gli stili senza leggerli.
+test('la linguetta Risolti viene dopo tutte le altre e il pannello non legge stili', () => {
+    const compila = corpoFunzione(confronti, 'compilaReportConfronto(report, options = {}) {');
+    const correggo = compila.indexOf('panels.push({ button: correggoTab');
+    const risolti = compila.indexOf('panels.push({ button: risoltiTab');
+    assert.ok(correggo > 0 && risolti > correggo);
+    assert.match(compila, /reportConteggi\.etichettaLinguetta\("Risolti", conteggi\.risolti\)/);
+    ['_buildPanelRisolti(records) {', '_crRigaRisolta(item, pagina) {'].forEach(intestazione => {
+        const corpo = corpoFunzione(confronti, intestazione);
+        assert.doesNotMatch(corpo, /getComputedStyle|\.css\(|\.hide\(|\.show\(|\.toggle\(|mouseleave|mouseenter|mouseover/, intestazione);
+    });
+    assert.match(corpoFunzione(confronti, '_crRigaRisolta(item, pagina) {'), /_onConfrontoAction\(ev, "find"\)[\s\S]*_onConfrontoAction\(ev, "info"\)/);
 });

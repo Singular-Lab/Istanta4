@@ -648,6 +648,77 @@ function segnalinoCambiato(prima, adesso) {
     return prima !== undefined && prima !== adesso;
 }
 
+/* ---- IST-640: i Risolti e gli interventi sui box fuori dal report ---- */
+
+/// IST-640: come e' stata sistemata una riga finita fra i Risolti. Le chiavi sono quelle che la
+/// scheda ref passa al report (ReportIntegrita.boxSistematiFuoriDalReport); i valori si leggono
+/// sulla riga.
+const COME_RISOLTA = {
+    scheda: "Scheda",
+    fix: "Reimpagina box dal report",
+    risolvi: "Risolvi segnalazione",
+    tornaInPagina: "Torna in pagina",
+    reimpaginaPagina: "Reimpagina dalla pagina",
+    azioneSulBox: "Azione sul box"
+};
+
+/// IST-640: gli elenchi visibili da cui una riga sistemata passa fra i Risolti.
+const CATEGORIE_DA_SISTEMARE = ["recordCambiati", "recordConErrori", "recordUsciti"];
+
+/// IST-640: dove va una riga ricontrollata. Una riga che aveva qualcosa da dire e ora non ne ha
+/// piu' va fra i Risolti, e una gia' fra i Risolti ci resta; quella che era a posto alla nascita
+/// del report resta fra i Giusti, che nessuna linguetta mostra. Le altre categorie non cambiano.
+function categoriaDopoRicontrollo(categoriaAttuale, categoriaNuova) {
+    if (categoriaNuova !== "recordGiusti") {
+        return categoriaNuova;
+    }
+    if (categoriaAttuale === "recordRisolti" || CATEGORIE_DA_SISTEMARE.indexOf(categoriaAttuale) >= 0) {
+        return "recordRisolti";
+    }
+    return categoriaNuova;
+}
+
+/// IST-640: la voce che una riga porta con se' fra i Risolti: come e' stata sistemata, quando
+/// (data ISO) e le segnalazioni che aveva, ridotte al nome e al testo, che bastano per leggerle.
+function voceRisolta(come, quando, differenze) {
+    const testo = (valore) => String(valore == null ? "" : valore);
+    const segnalazioni = (Array.isArray(differenze) ? differenze : [])
+        .filter(d => d != null)
+        .map(d => ({ label: testo(d.label), difference: testo(d.difference) }))
+        .filter(d => d.label !== "" || d.difference !== "");
+    return {
+        come: testo(come).trim() || COME_RISOLTA.scheda,
+        quando: quando == null ? null : testo(quando),
+        segnalazioni
+    };
+}
+
+/// IST-640: la riga del report di un box rifatto fuori dal report. Il box ha un id nuovo: lo si
+/// riconosce dal dna, come il box seguito (codice gruppo, idRec, idLavRec). Un clone non e' mai la
+/// riga del box. Con piu' righe dello stesso gruppo (un duplicato) vince quella della pagina del
+/// box. righe: [{ record, codiceGruppo, idRec, idLavRec, pagina, versionePrecedente }];
+/// box: { codiceGruppo, idRec, idLavRec, pagina }. Torna il record, o null.
+function rigaDelBoxRifatto(righe, box) {
+    if (box == null) {
+        return null;
+    }
+    const codice = String(box.codiceGruppo == null ? "" : box.codiceGruppo).trim();
+    if (codice === "") {
+        return null;
+    }
+    const candidate = (Array.isArray(righe) ? righe : []).filter(riga => riga != null
+        && riga.record != null
+        && riga.versionePrecedente !== true
+        && String(riga.codiceGruppo == null ? "" : riga.codiceGruppo).trim() === codice
+        && !boxDiUnAltraRiga(box, riga));
+    if (candidate.length === 0) {
+        return null;
+    }
+    const pagina = String(box.pagina == null ? "" : box.pagina);
+    const stessaPagina = pagina === "" ? null : candidate.find(riga => String(riga.pagina == null ? "" : riga.pagina) === pagina);
+    return (stessaPagina || candidate[0]).record;
+}
+
 module.exports = {
     gruppoGiaNellaMappa,
     chiavePresenza,
@@ -662,6 +733,11 @@ module.exports = {
     boxDiUnAltraRiga,
     firmaSegnalino,
     segnalinoCambiato,
+    COME_RISOLTA,
+    CATEGORIE_DA_SISTEMARE,
+    categoriaDopoRicontrollo,
+    voceRisolta,
+    rigaDelBoxRifatto,
     MINUTI_LISTA_RECENTE,
     VIGILANZE_DESELEZIONE,
     contoDeselezione,
