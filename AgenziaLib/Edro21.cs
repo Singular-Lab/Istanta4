@@ -1644,14 +1644,17 @@ namespace AgenziaLib
                         }
                         else if (item[keyLocalismo] != null)
                         {
-                            bool areaContenuta = canale_area_codificato.keyRicercaLocalismo.Any(word => item[keyLocalismo].ToString().ToLower().Contains(word.ToLower()));
-                            if (areaContenuta && item[keyLocalismo].ToString().ToLower().Contains("territorio"))
+                            if (canale_area_codificato.keyRicercaLocalismo!=null)
                             {
-                                item[keyTerritorialita] = "territorio_" + canale_area_codificato.AreaOutput;
-                            }
-                            else if (areaContenuta && item[keyLocalismo].ToString().ToLower().Contains("nostri"))
-                            {
-                                item[keyTerritorialita] = "inostriori_" + canale_area_codificato.AreaOutput;
+                                bool areaContenuta = canale_area_codificato.keyRicercaLocalismo.Any(word => item[keyLocalismo].ToString().ToLower().Contains(word.ToLower()));
+                                if (areaContenuta && item[keyLocalismo].ToString().ToLower().Contains("territorio"))
+                                {
+                                    item[keyTerritorialita] = "territorio_" + canale_area_codificato.AreaOutput;
+                                }
+                                else if (areaContenuta && item[keyLocalismo].ToString().ToLower().Contains("nostri"))
+                                {
+                                    item[keyTerritorialita] = "inostriori_" + canale_area_codificato.AreaOutput;
+                                }
                             }
                         }
 
