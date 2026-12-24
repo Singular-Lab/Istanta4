@@ -4739,6 +4739,11 @@ const ReportIntegrita = {
         //     return;
         // }
 
+        //IST-636: la griglia la sceglie l'operatore, nessuna e' preselezionata.
+        if (!this._grigliaNuoviScelta()) {
+            return;
+        }
+
         if (!state.libreriaCorrente || !state.libreriaCorrente.isValid) {
             console.error("Libreria selezionata non valida.");
             return;
@@ -4978,6 +4983,18 @@ const ReportIntegrita = {
         if (!value) return "";
 
         return value.replace(/_(DX|SX)$/i, "");
+    },
+
+    /// IST-636: true se l'operatore ha scelto una griglia nella tendina del pannello Nuovi;
+    /// altrimenti lo avvisa e risponde false. La tendina parte da "Scegli griglia" (valore vuoto).
+    _grigliaNuoviScelta() {
+        const state = this._confrontoNuoviState;
+        const scelta = String(state?.pickerLibreria?.value || state?.selectedLibraryItemName || "").trim();
+        if (scelta) {
+            return true;
+        }
+        messaggioUtente("Scegli prima la griglia per impaginare in coda", "warning", false, 4);
+        return false;
     },
 
     _getSelectedLibraryAssetNuovi() {
