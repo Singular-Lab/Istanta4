@@ -974,7 +974,9 @@ function MenaboPromoPage() {
 
             {/* Area canvas */}
             <div className="flex-1 min-w-0 flex flex-col">
-                {!isLoading && isError ? (
+                {/* Con i dati già caricati il menabò resta aperto: mentre si sostituisce la lista l'analisi manca,
+                    e togliendolo si perderebbero le modifiche non salvate */}
+                {!isLoading && isError && !data ? (
                     // Il servizio non distingue "nessuna analisi del momento" dagli altri errori: si mostra il motivo ricevuto
                     <div className="flex-1 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-slate-100/80 p-6">
                         <PageError

@@ -8,6 +8,9 @@
  * l'ordine delle referenze o dei gruppi cambia (per esempio con l'ordinamento merceologico): lo fa
  * ricollegaElementiSalvati, riconoscendo le referenze per i campi che la libreria agenzia del
  * cliente dichiara (campi_identita) o, se non ne dichiara, per la referenza intera.
+ *
+ * Una lista aggiornata può cambiare i codici di un gruppo ("100,200" diventa "100,200,300"): con i
+ * campi dichiarati la referenza si riconosce allora dai codici in comune.
  */
 
 type Referenza = Record<string, string>;
@@ -67,6 +70,26 @@ export function identitaReferenza(record: Referenza, campiIdentita: readonly str
     return JSON.stringify(campi);
 }
 
+/** I codici dei campi dichiarati: il primo campo con un valore, che per un gruppo elenca più codici. */
+function codiciReferenza(record: Referenza, campiIdentita: readonly string[]): string[] {
+    for (const campo of campiIdentita) {
+        const nomeCampo = normalizza(campo);
+        if (!nomeCampo) continue;
+        const chiave = Object.keys(record).find(key => normalizza(key) === nomeCampo);
+        const codici = chiave === undefined ? [] : normalizza(record[chiave]).split(",").map(c => c.trim()).filter(Boolean);
+        if (codici.length > 0) return [...new Set(codici)];
+    }
+    return [];
+}
+
+/** Gli elementi ricollegati mostrano referenze diverse da prima (dati, composizione o numero)? */
+export function referenzeCambiate(prima: readonly ElementoCollocato[], dopo: readonly ElementoCollocato[]): boolean {
+    return prima.length !== dopo.length || prima.some((elemento, i) =>
+        elemento.records.length !== dopo[i].records.length
+        || elemento.records.some((record, r) =>
+            record !== dopo[i].records[r] && identitaReferenza(record, []) !== identitaReferenza(dopo[i].records[r], [])));
+}
+
 const chiaveGruppo = (nomeCampo: unknown, valoreCampo: unknown) =>
     JSON.stringify([normalizza(nomeCampo), normalizza(valoreCampo)]);
 
@@ -90,9 +113,11 @@ function leggiSourceKey(sourceKey: string): { gruppo: string; sottogruppo?: [str
 
 /**
  * Ricollega gli elementi di un menabò salvato alla divisione come arriva oggi: ricalcola sourceKey
- * e recordKeys così che indichino le stesse referenze anche se ordine o posizione dei gruppi sono
- * cambiati. Le referenze e le loro copie salvate restano quelle del salvataggio. Una referenza che
- * non si ritrova più resta collocata, con una chiave che non indica nessuna referenza attuale.
+ * e recordKeys così che indichino le stesse referenze anche se ordine, posizione o composizione dei
+ * gruppi sono cambiati. Le referenze ritrovate prendono i dati di oggi. Una referenza che non si
+ * ritrova più resta collocata com'era, con una chiave che non indica nessuna referenza attuale; se
+ * invece i suoi codici sono già in pagina dentro un altro gruppo (la lista li ha riuniti) si toglie,
+ * e con lei l'elemento rimasto vuoto.
  */
 export function ricollegaElementiSalvati<T extends ElementoCollocato>(
     elementi: readonly T[],
@@ -103,6 +128,8 @@ export function ricollegaElementiSalvati<T extends ElementoCollocato>(
     const identitaPerRecordKey = new Map<string, string>();
     const posizioniPerGruppo = new Map<string, Map<string, string[]>>();
     const posizioniNellaDivisione = new Map<string, string[]>();
+    const attuali = new Map<string, { record: Referenza; gruppo: string; codici: string[] }>();
+    const posizioniPerCodice = new Map<string, string[]>();
 
     divisione.raggruppamento.forEach((item, idx) => {
         const sourceKeyGruppo = getGroupSourceKey(divisione.id, item, idx);
@@ -113,6 +140,13 @@ export function ricollegaElementiSalvati<T extends ElementoCollocato>(
         item.records.forEach((record, recordIdx) => {
             const identita = identitaReferenza(record, campiIdentita);
             const posizione = getRecordKey(sourceKeyGruppo, recordIdx);
+            const codici = codiciReferenza(record, campiIdentita);
+            attuali.set(posizione, { record, gruppo, codici });
+            codici.forEach(codice => {
+                const conCodice = posizioniPerCodice.get(codice);
+                if (conCodice) conCodice.push(posizione);
+                else posizioniPerCodice.set(codice, [posizione]);
+            });
             identitaPerRecordKey.set(posizione, identita);
             delGruppo.set(identita, [...(delGruppo.get(identita) ?? []), posizione]);
             posizioniNellaDivisione.set(identita, [...(posizioniNellaDivisione.get(identita) ?? []), posizione]);
@@ -146,39 +180,78 @@ export function ricollegaElementiSalvati<T extends ElementoCollocato>(
     const prendiLibera = (posizioni: string[] | undefined) =>
         posizioni?.find(posizione => !usate.has(posizione));
 
+    const assegna = (i: number, r: number, posizione: string | undefined) => {
+        if (posizione === undefined) return;
+        usate.add(posizione);
+        nuoveChiavi[i][r] = posizione;
+    };
+
     // Poi le altre, per identità: prima nel gruppo da cui venivano, poi nel resto della divisione
-    lette.forEach(({ elemento, gruppo, identita }, i) => {
+    lette.forEach(({ gruppo, identita }, i) => {
         identita.forEach((id, r) => {
             if (nuoveChiavi[i][r] !== undefined) return;
-            const trovata = prendiLibera(gruppo ? posizioniPerGruppo.get(gruppo)?.get(id) : undefined)
-                ?? prendiLibera(posizioniNellaDivisione.get(id));
-            if (trovata) {
-                usate.add(trovata);
-                nuoveChiavi[i][r] = trovata;
-                return;
-            }
-            // Non è più nella promo: resta in pagina, senza nascondere nessuna referenza attuale.
-            // Una chiave salvata che non indica nessuna referenza di oggi si tiene com'è.
-            const salvata = elemento.recordKeys[r];
-            const chiave = salvata && !identitaPerRecordKey.has(salvata) && !usate.has(salvata)
-                ? salvata
-                : JSON.stringify(["non-collegata", divisione.id, salvata ?? `${i}:${r}`]);
-            usate.add(chiave);
-            nuoveChiavi[i][r] = chiave;
+            assegna(i, r, prendiLibera(gruppo ? posizioniPerGruppo.get(gruppo)?.get(id) : undefined)
+                ?? prendiLibera(posizioniNellaDivisione.get(id)));
         });
     });
 
-    return lette.map(({ elemento, gruppo, sottogruppo }, i) => {
+    // Poi per codici in comune, quando la lista ha cambiato la composizione dei gruppi: prima nel
+    // gruppo da cui venivano, poi dove i codici in comune sono di più
+    lette.forEach(({ elemento, gruppo }, i) => {
+        elemento.records.forEach((record, r) => {
+            if (nuoveChiavi[i][r] !== undefined) return;
+            const inComune = new Map<string, number>();
+            for (const codice of codiciReferenza(record, campiIdentita)) {
+                for (const posizione of posizioniPerCodice.get(codice) ?? []) {
+                    if (!usate.has(posizione)) inComune.set(posizione, (inComune.get(posizione) ?? 0) + 1);
+                }
+            }
+            const stessoGruppo = (posizione: string) => Number(attuali.get(posizione)?.gruppo === gruppo);
+            const [migliore] = [...inComune].sort(([a, comuniA], [b, comuniB]) =>
+                stessoGruppo(b) - stessoGruppo(a) || comuniB - comuniA);
+            assegna(i, r, migliore?.[0]);
+        });
+    });
+
+    // I codici sono tutti già in pagina, in un gruppo più grande o nello stesso gruppo del menabò?
+    const giaInPagina = (record: Referenza, gruppo: string | undefined) => {
+        const codici = codiciReferenza(record, campiIdentita);
+        return codici.length > 0 && codici.every(codice => (posizioniPerCodice.get(codice) ?? []).some(posizione => {
+            const attuale = attuali.get(posizione);
+            return usate.has(posizione) && attuale !== undefined
+                && (attuale.gruppo === gruppo || attuale.codici.length > codici.length);
+        }));
+    };
+
+    const nonCollegate = new Set<string>();
+    return lette.flatMap(({ elemento, gruppo, sottogruppo }, i) => {
         const sourceKeyGruppo = gruppo ? gruppiAttuali.get(gruppo) : undefined;
         const sourceKey = sourceKeyGruppo === undefined
             ? elemento.sourceKey
             : sottogruppo
                 ? getSubgroupSourceKey(sourceKeyGruppo, sottogruppo[0], sottogruppo[1])
                 : sourceKeyGruppo;
-        return {
-            ...elemento,
-            sourceKey,
-            recordKeys: nuoveChiavi[i].map((chiave, r) => chiave ?? elemento.recordKeys[r]),
-        };
+        const records: Referenza[] = [];
+        const recordKeys: string[] = [];
+        elemento.records.forEach((record, r) => {
+            const trovata = nuoveChiavi[i][r];
+            if (trovata !== undefined) {
+                records.push(attuali.get(trovata)?.record ?? record);
+                recordKeys.push(trovata);
+                return;
+            }
+            if (giaInPagina(record, gruppo)) return;
+            // Non è più nella promo: resta in pagina, senza nascondere nessuna referenza attuale.
+            // Una chiave salvata che non indica nessuna referenza di oggi si tiene com'è.
+            const salvata = elemento.recordKeys[r];
+            const chiave = salvata && !attuali.has(salvata) && !nonCollegate.has(salvata)
+                ? salvata
+                : JSON.stringify(["non-collegata", divisione.id, salvata ?? `${i}:${r}`]);
+            nonCollegate.add(chiave);
+            records.push(record);
+            recordKeys.push(chiave);
+        });
+        if (records.length === 0 && elemento.records.length > 0) return [];
+        return [{ ...elemento, sourceKey, records, recordKeys }];
     });
 }

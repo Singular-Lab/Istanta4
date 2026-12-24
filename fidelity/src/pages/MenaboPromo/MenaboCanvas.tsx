@@ -19,7 +19,7 @@ import { ServerCall } from "../../../lib/server_call";
 import type { MenaboLayoutDivisioneSalvata, MenaboLayoutSalvato, RegoleMenabo } from "../../../lib/types";
 import { useUser } from "../../context/UserContext";
 import AnteprimaReferenze, { cleanRecordText, hexToRgba, type RecordPreviewItem, type SchedaAnteprima } from "./AnteprimaReferenze";
-import { ricollegaElementiSalvati } from "./menaboChiavi";
+import { referenzeCambiate, ricollegaElementiSalvati } from "./menaboChiavi";
 import { anteprimaNote, notaConTesto } from "./menaboNote";
 import { pagineDelGruppo, referenzeDellaPagina } from "./menaboSelezione";
 import { primaPaginaDelGruppo, spostaGruppo } from "./menaboSpostamento";
@@ -407,6 +407,8 @@ export default function MenaboCanvas({
     const [paginaScelta, setPaginaScelta] = useState("");
     const workspaceRef = useRef<HTMLDivElement | null>(null);
     const hydratedDivisionRef = useRef<string>("");
+    // La divisione, con le referenze di allora, a cui gli elementi in pagina sono collegati
+    const divisioneCollegataRef = useRef<typeof canaleSelezionato>(undefined);
     const panStateRef = useRef({
         active: false,
         startX: 0,
@@ -556,8 +558,27 @@ export default function MenaboCanvas({
 
         const savedDivision = savedLayout?.divisioni?.[canaleSelezionato.id];
         const hydrationKey = `${canaleSelezionato.id}:${savedDivision?.updatedAt ?? "empty"}:${JSON.stringify(pagesFromRegole)}`;
-        if (hydratedDivisionRef.current === hydrationKey) return;
+        if (hydratedDivisionRef.current === hydrationKey) {
+            if (divisioneCollegataRef.current === canaleSelezionato) return;
+            divisioneCollegataRef.current = canaleSelezionato;
+            // La lista è cambiata con il menabò aperto: si ricollega quello che c'è in pagina, comprese
+            // le modifiche non salvate e i passi di Annulla e Ripeti
+            const ricollega = (elementi: PlacedItem[]) =>
+                ricollegaElementiSalvati(elementi, canaleSelezionato, campiIdentita ?? []);
+            const ricollegati = ricollega(itemsRef.current);
+            const ricollegaPasso = (passo: CanvasSnapshot): CanvasSnapshot => ({ ...passo, items: ricollega(passo.items) });
+            historyRef.current = historyRef.current.map(ricollegaPasso);
+            futureRef.current = futureRef.current.map(ricollegaPasso);
+            if (referenzeCambiate(itemsRef.current, ricollegati)) setIsDirty(true);
+            setItems(ricollegati);
+            onHydratedRecordsChange?.(canaleSelezionato.id, ricollegati.map(item => ({
+                sourceKey: item.sourceKey,
+                recordKeys: item.recordKeys,
+            })));
+            return;
+        }
         hydratedDivisionRef.current = hydrationKey;
+        divisioneCollegataRef.current = canaleSelezionato;
 
         if (!savedDivision) {
             setItems([]);
@@ -607,8 +628,9 @@ export default function MenaboCanvas({
         }
         // Le chiavi salvate sono posizionali: si ricollegano alle referenze come arrivano oggi
         // (ordinamento merceologico, gruppi cambiati), così l'elenco dei gruppi non le ripropone.
+        const savedItems = Array.from(groupMergeMap.values());
         const restoredItems = ricollegaElementiSalvati(
-            Array.from(groupMergeMap.values()),
+            savedItems,
             canaleSelezionato,
             campiIdentita ?? [],
         );
@@ -651,7 +673,8 @@ export default function MenaboCanvas({
         setPageNotes(restoredNotes);
         setPageCount(Math.max(savedDivision.pageCount || pagesFromRegole.length || 1, 1));
         setSelectedId(null);
-        setIsDirty(false);
+        // Con una lista aggiornata il menabò salvato ha ancora i dati vecchi: va salvato di nuovo
+        setIsDirty(referenzeCambiate(savedItems, restoredItems));
         historyRef.current = [];
         futureRef.current = [];
         setCanUndo(false);
