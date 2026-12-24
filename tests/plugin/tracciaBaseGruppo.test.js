@@ -179,3 +179,85 @@ test("allineamenti legge i lati prima di applicare l'ancora statica e li passa a
     assert.ok(lati > 0 && statica > lati, "i lati si leggono prima dell'ancora statica");
     assert.match(corpo, /this\.fixCollisioneTracciaBase\(box, listGruppoAllineamento, allineamentoSingolo\.evitaTracciaAllineamento, latiTracciaBase\);/);
 });
+
+/* ---- IST-656: il rientro dalla base ---- */
+
+//Nel BOX6 di Edro21 il fix foto portava la descrizione in basso, fuori dalla base di 11 mm; l'evita traccia
+//la rimetteva dentro, prima del rientro in griglia, senza annotarlo, e la variante descrizioneInBasso non si
+//scartava. Ora l'evita traccia annota gli elementi che riporta dentro da fuori della base (rientriDallaTraccia).
+
+test("direzioneRientroDallaBase: solo chi usciva dalla base, nel verso in cui rientra", () => {
+    const base = [0, 0, 120, 100];
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([20, -12, 40, 30], [12.5, 0], base), "verso destra");
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([20, 80, 40, 104], [-4.5, 0], base), "verso sinistra");
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([-3, 20, 40, 30], [0, 3.5], base), "verso il basso");
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([90, 20, 125, 30], [0, -5.5], base), "verso l'alto");
+});
+
+test("direzioneRientroDallaBase: chi tocca solo la traccia, o esce dal lato opposto allo spostamento, no", () => {
+    const base = [0, 0, 120, 100];
+    //Dentro la base, sulla traccia: lo spostamento e' quello dell'evita traccia di sempre.
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([20, 0.1, 40, 30], [0.5, 0], base), null);
+    //Entro il margine del rientro in griglia (0,05).
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([20, -0.04, 40, 30], [0.5, 0], base), null);
+    //Esce a sinistra ma il gruppo va a sinistra: non e' lui a rientrare.
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([20, -2, 40, 30], [-1, 0], base), null);
+    assert.strictEqual(CssFramework.direzioneRientroDallaBase([20, -2, 40, 30], [0, 0], base), null);
+});
+
+function conBaseEtichette(prova) {
+    const base = { isValid: true, strokeWeight: 2, strokeAlignment: "CENTER_ALIGNMENT", geometricBounds: [0, 0, 120, 100] };
+    const precedente = global.Utility;
+    const rientri = CssFramework.rientriDallaTraccia;
+    global.Utility = { getFieldByLabel: () => base, parseLabel: l => String(l).split("$")[0] };
+    CssFramework.rientriDallaTraccia = [];
+    try {
+        prova();
+    }
+    finally {
+        global.Utility = precedente;
+        CssFramework.rientriDallaTraccia = rientri;
+    }
+}
+
+function conEtichetta(item, label, id) {
+    item.label = label;
+    item.id = id;
+    return item;
+}
+
+test("fixCollisioneTracciaBase annota la descrizione riportata dentro da fuori della base", () => {
+    conBaseEtichette(() => {
+        const descrizione = conEtichetta(elemento([20, -12, 40, 30]), "descrizione", 7);
+        CssFramework.fixCollisioneTracciaBase({}, [{ elementi: [{ item: descrizione }] }], { useTextBounds: false, distance: 0 }, TUTTI);
+
+        assert.ok(descrizione.geometricBounds[1] > 0, "rientrata nella base");
+        assert.deepStrictEqual(CssFramework.rientriDallaTraccia,
+            [{ itemKey: "7", label: "descrizione", direzione: "verso destra", bounds: [20, -12, 40, 30] }]);
+    });
+});
+
+test("fixCollisioneTracciaBase non annota chi toccava solo la traccia", () => {
+    conBaseEtichette(() => {
+        const descrizione = conEtichetta(elemento([20, 0.1, 40, 30]), "descrizione", 7);
+        CssFramework.fixCollisioneTracciaBase({}, [{ elementi: [{ item: descrizione }] }], { useTextBounds: false, distance: 0 }, TUTTI);
+
+        assert.ok(descrizione.geometricBounds[1] > 0.1, "spostata dalla traccia");
+        assert.deepStrictEqual(CssFramework.rientriDallaTraccia, []);
+    });
+});
+
+test("i rientri dalla traccia si salvano e si ripristinano con lo stato del motore, e finiscono col box", () => {
+    conBaseEtichette(() => {
+        const prima = { itemKey: "3", label: "descrizione", direzione: "verso destra", bounds: [1, -2, 3, 4] };
+        CssFramework.rientriDallaTraccia = [prima];
+        const salvato = CssFramework.salvaStatoMotore();
+        CssFramework.rientriDallaTraccia.push({ itemKey: "7", label: "descrizione", direzione: "verso l'alto", bounds: [1, 2, 130, 4] });
+
+        CssFramework.ripristinaStatoMotore(salvato);
+        assert.deepStrictEqual(CssFramework.rientriDallaTraccia, [prima]);
+
+        CssFramework.controllaSpostamentiGrigliaPendenti(null);
+        assert.deepStrictEqual(CssFramework.rientriDallaTraccia, []);
+    });
+});

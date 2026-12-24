@@ -1720,7 +1720,9 @@ const CssFramework =
                             elemento.bounds[2] = elemento.bounds[0] + nuovaAltezza;
                         }
 
-                        elemento.item.geometricBounds = [
+                        //IST-656: come la larghezza, sull'immagine con [itemLink]. Scritta sulla cornice, la cornice
+                        //prendeva le misure dell'immagine (lo sfondo BDP/SDB del BOX6 e del BOX12 non copriva piu' il box).
+                        targetItem.geometricBounds = [
                             targetItem.geometricBounds[0],
                             targetItem.geometricBounds[1],
                             targetItem.geometricBounds[0] + nuovaAltezza,
@@ -2529,6 +2531,8 @@ const CssFramework =
     controllaSpostamentiGrigliaPendenti(box) {
         var pendente = this.spostamentiGrigliaPendenti;
         this.spostamentiGrigliaPendenti = null;
+        //IST-656: anche i rientri dalla traccia della base valgono per un box solo.
+        this.rientriDallaTraccia = [];
         try {
             if (!pendente || pendente.spostamenti.length == 0 || !box) {
                 return;
@@ -3316,6 +3320,55 @@ const CssFramework =
         return inset * 0.352777778; // convertiamo da punti a mm (1pt = 0.352777778 mm)
     },
 
+    /// IST-656: gli elementi che l'evita traccia ha riportato dentro la base da fuori della base, non solo
+    /// dalla traccia. Uscire dalla base vuol dire uscire dalla cella: per lo scarto delle varianti del Fix
+    /// Foto (scartaSe.rientroInGriglia) e' un rientro in griglia, anche se lo fa l'evita traccia, che passa
+    /// prima di fixOverflowFromBox. Non fanno CSF-008: li legge solo SistemazioneFoto.motivoScarto, che le
+    /// confronta con quelle salvate prima della variante. Si consumano a fine box, con gli spostamenti in griglia.
+    rientriDallaTraccia: [],
+
+    /// IST-656: la direzione in cui l'evita traccia riporta dentro la base un elemento che ne usciva, come
+    /// la scrive il rientro in griglia, o null se l'elemento stava nella base (toccava al piu' la traccia).
+    /// bounds: le misure dell'elemento prima dello spostamento; spostamento: [dx, dy]. Pura.
+    direzioneRientroDallaBase(bounds, spostamento, baseBounds) {
+        //Lo stesso margine del rientro in griglia (fixOverflowFromBox).
+        var margine = 0.05;
+        if (spostamento[0] > 0 && bounds[1] < baseBounds[1] - margine) {
+            return "verso destra";
+        }
+        if (spostamento[0] < 0 && bounds[3] > baseBounds[3] + margine) {
+            return "verso sinistra";
+        }
+        if (spostamento[1] > 0 && bounds[0] < baseBounds[0] - margine) {
+            return "verso il basso";
+        }
+        if (spostamento[1] < 0 && bounds[2] > baseBounds[2] + margine) {
+            return "verso l'alto";
+        }
+        return null;
+    },
+
+    /// IST-656: annota il rientro di un elemento riportato dentro la base dall'evita traccia (rientriDallaTraccia).
+    /// Non lancia: un'annotazione mancata non deve fermare le regole del box.
+    annotaRientroDallaTraccia(item, bounds, spostamento, baseBounds) {
+        try {
+            var direzione = this.direzioneRientroDallaBase(bounds, spostamento, baseBounds);
+            if (direzione == null) {
+                return;
+            }
+            var etichetta = Utility.parseLabel(item.label);
+            this.rientriDallaTraccia.push({
+                itemKey: this.getItemKeySegnalazioniConflitti(item, etichetta),
+                label: etichetta != "" ? etichetta : "senza etichetta",
+                direzione: direzione,
+                bounds: bounds.slice()
+            });
+        }
+        catch (error) {
+            console.error("Code CSF-37: rientro dalla traccia della base non annotato: " + error);
+        }
+    },
+
     /// Allontana gli elementi dalla traccia del bordo della base, di uno spessore piu' la
     /// distanza configurata. Se la base non c'e' o non e' valida non fa niente.
     fixCollisioneTracciaBase(box, gruppoElementi, evitaTracciaImpostazioni, lati = null) {
@@ -3405,6 +3458,7 @@ const CssFramework =
 
         for (var k = 0; k < elementiGruppo.length; k++) {
             if (spostamentiPerElemento[k][0] !== 0 || spostamentiPerElemento[k][1] !== 0) {
+                this.annotaRientroDallaTraccia(elementiGruppo[k].item, elementiGruppo[k].bounds, spostamentiPerElemento[k], baseBounds);
                 elementiGruppo[k].item.move(undefined, spostamentiPerElemento[k]);
             }
         }
@@ -7242,6 +7296,8 @@ const CssFramework =
         }
         return {
             spostamenti: pendente != null ? Object.assign({}, pendente, { spostamenti: (pendente.spostamenti || []).slice() }) : null,
+            //IST-656: i rientri dalla traccia della base, per riconoscere quelli di una variante.
+            rientriDallaTraccia: Array.isArray(this.rientriDallaTraccia) ? this.rientriDallaTraccia.slice() : [],
             etichetteSegnalate: Array.isArray(this.etichetteSegnalate) ? this.etichetteSegnalate.slice() : [],
             //TASK-85ee9339: una variante che non vince non lascia etichette di impaginazione accese.
             lavagnaEtichette: cssEtichetteImpaginazione.copia(this.lavagnaEtichette),
@@ -7267,6 +7323,10 @@ const CssFramework =
         }
         this.spostamentiGrigliaPendenti = salvato.spostamenti != null
             ? Object.assign({}, salvato.spostamenti, { spostamenti: salvato.spostamenti.spostamenti.slice() }) : null;
+        //IST-656: uno stato salvato senza rientri dalla traccia non li tocca.
+        if (Array.isArray(salvato.rientriDallaTraccia)) {
+            this.rientriDallaTraccia = salvato.rientriDallaTraccia.slice();
+        }
         this.etichetteSegnalate = salvato.etichetteSegnalate.slice();
         //TASK-85ee9339: sulla stessa lavagna della sessione; uno stato salvato senza lavagna non la tocca.
         cssEtichetteImpaginazione.ripristina(this.lavagnaEtichette, salvato.lavagnaEtichette);
