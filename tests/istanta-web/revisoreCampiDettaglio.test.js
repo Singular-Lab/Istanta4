@@ -299,3 +299,64 @@ test('il revisore ascolta il Salva dei campi del tracciato una volta sola, nel c
     assert.strictEqual((revisore.match(/\[salvaCampoTracciato\]/g) || []).length, 1,
         'un secondo ascolto farebbe due salvataggi per clic');
 });
+
+/* ---- TASK-4ea3000e: dopo il Salva il bordo rosso se ne va ---- */
+
+// Una pagina finta di schede per il dopo salvataggio: $(".record-revisione") le elenca, ogni scheda
+// ha i suoi attributi e il suo campo; i campi rivalutati finiscono in rivalutati.
+function salvataggioDelCampo(schede, esito) {
+    const rivalutati = [];
+    const elementi = schede.map(s => {
+        const campo = { scheda: s.nome };
+        return {
+            attr: nome => ({ is_gruppo: s.gruppo ? 'true' : 'false', referenzaCodice: s.codice, codice_gruppo: s.gruppo ? s.codice : s.gruppoDi || s.codice })[nome],
+            find: selettore => ({ each: fn => { if (selettore === '[campoTracciato="' + s.chiave + '"]') fn.call(campo); } })
+        };
+    });
+    const globali = {
+        $: x => {
+            if (x === '.record-revisione') return { each: fn => elementi.forEach(e => fn.call(e)) };
+            if (x === '#CmbTracciato') return { val: () => '0' };
+            if (x === '#Promo') return { val: () => '1' };
+            return x;
+        },
+        Call: {
+            do: (controller, azione, metodo, dati, sender, risposta) => risposta(esito, sender),
+            motivoDellErrore: r => (r && r.errore ? r.errore : null)
+        },
+        showLoading: () => {}, hideLoading: () => {}, mostraMessaggio: () => {},
+        keyScattoCodiceGruppo: 'Scatto.CodiceGruppo', keyRefCodice: 'Referenza.Codice'
+    };
+    const prima = {};
+    Object.keys(globali).forEach(k => { prima[k] = global[k]; global[k] = globali[k]; });
+    const errore = console.error;
+    console.error = () => {};
+    try {
+        const revisore = Object.create(Revisore.prototype);
+        revisore.List = [];
+        revisore.controlChangeText = campo => rivalutati.push(campo.scheda);
+        revisore.inviaCampoInDatoTracciato('noteImpaginato', 'nota', schede[0].codice);
+    }
+    finally {
+        Object.keys(globali).forEach(k => { global[k] = prima[k]; });
+        console.error = errore;
+    }
+    return rivalutati;
+}
+
+test('TASK-4ea3000e: salvata la nota, il suo campo si rivaluta solo nella scheda del codice salvato', () => {
+    assert.deepStrictEqual(salvataggioDelCampo([
+        { nome: 'salvata', codice: '111', chiave: 'noteImpaginato' },
+        { nome: 'altra', codice: '222', chiave: 'noteImpaginato' },
+        { nome: 'gruppo omonimo', codice: '111', gruppo: true, chiave: 'noteImpaginato' }
+    ], {}), ['salvata']);
+
+    assert.deepStrictEqual(salvataggioDelCampo([
+        { nome: 'del gruppo', codice: '111,222', gruppo: true, chiave: 'noteImpaginato' },
+        { nome: 'referenza del gruppo', codice: '111', gruppoDi: '111,222', chiave: 'noteImpaginato' }
+    ], {}), ['del gruppo']);
+});
+
+test('TASK-4ea3000e: se il salvataggio fallisce il bordo resta', () => {
+    assert.deepStrictEqual(salvataggioDelCampo([{ nome: 'salvata', codice: '111', chiave: 'noteImpaginato' }], { errore: 'no' }), []);
+});
