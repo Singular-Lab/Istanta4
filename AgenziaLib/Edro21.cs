@@ -896,6 +896,15 @@ namespace AgenziaLib
         {
             return prezziDiversiCuraPersona || (forzato && MeccanicaAll((combinazioneAssegnata ?? "").ToUpperInvariant()));
         }
+
+        /// IST-635: se un box del format nuovo esce con il solo sconto. Vale la regola dei box vecchi
+        /// (SenzaPrezzi: forzatura, o cura persona con prezzi diversi, che arriva qui col prezzo offerta
+        /// svuotato) in ogni canale; il RUOLO "sconto linea" del Benessity, gia' valutato dal chiamante
+        /// (BoxBenessity.ScontoLinea), si somma solo nel BY.
+        public static bool SenzaPrezziFormatNuovo(bool scontoLineaBenessity, string? meccanicaTradotta, string? numeroReparto, string? prezzoOfferta, bool forzato)
+        {
+            return scontoLineaBenessity || SenzaPrezzi(meccanicaTradotta, numeroReparto, prezzoOfferta, forzato);
+        }
     }
 
     /// I20-1132: gli scatti con confezioni. Un gruppo accosta a un codice radice (codice_vv 1, il pezzo
@@ -3529,23 +3538,26 @@ namespace AgenziaLib
                                 PezzConf_NM = PezziDelle2xTP(recItem[key_combinazioneAssegnata], N_MM, N_FID, recItem[Edro21Context.Meta.DescrizioniDescrizione4]?.ToString());
                             }
                             //TASK-36599cf9: nel BOX1_BY lo sconto linea porta solo lo sconto: i prezzi arrivano vuoti.
-                            var senzaPrezziBY = BoxBenessity.ScontoLinea(recItem, combinazioneAssegnata);
+                            //IST-635: anche nel BOX101 per forzatura e cura persona con prezzi diversi, come nei box vecchi;
+                            //e lo sconto linea toglie ogni prezzo, compreso quello con l'euro davanti.
+                            var senzaPrezzi = ScontoLineaEdro21.SenzaPrezziFormatNuovo(BoxBenessity.ScontoLinea(recItem, combinazioneAssegnata),
+                                meccanica_tradotta, recItem["numero_reparto"].ToString(), recItem["prezzo_offerta"].ToString(), ScontoLineaEdro21.Forzato(recItem));
                             CompilaRecordFormatNuovo(interprete, mappaFormatNuovo, combinazioneAssegnata + suffix_plus, new ValoriFormatNuovo
                             {
-                                prezzo_offerta = senzaPrezziBY ? "" : recItem["prezzo_offerta"].ToString(),
-                                prezzo_offerta_KgL = senzaPrezziBY ? "" : prezzo_offerta_KgL,
-                                prezzo_offerta_etto = senzaPrezziBY ? "" : prezzo_offerta_etto,
-                                prezzo_offerta_EURprima = prezzo_offerta_EURprima,
-                                prezzo_offerta_KgL_EURprima = prezzo_offerta_KgL_EURprima,
-                                prezzo_offerta_etto_EURprima = prezzo_offerta_etto_EURprima,
-                                campo_offerta = senzaPrezziBY ? "" : campo_offerta,
-                                campo_offerta_ofalkg = senzaPrezziBY ? "" : campo_offerta_ofalkg,
-                                campo_offerta_etto = senzaPrezziBY ? "" : campo_offerta_etto,
-                                campo_offerta_KgL_sconto = senzaPrezziBY ? "" : campo_offerta_KgL_sconto,
-                                campo_offerta_KgL = senzaPrezziBY ? "" : campo_offerta_KgL,
-                                campo_offerta_conf_sconto = senzaPrezziBY ? "" : campo_offerta_conf_sconto,
-                                campo_offerta_conf = senzaPrezziBY ? "" : campo_offerta_conf,
-                                stringa_etto = senzaPrezziBY ? "" : stringa_etto,
+                                prezzo_offerta = senzaPrezzi ? "" : recItem["prezzo_offerta"].ToString(),
+                                prezzo_offerta_KgL = senzaPrezzi ? "" : prezzo_offerta_KgL,
+                                prezzo_offerta_etto = senzaPrezzi ? "" : prezzo_offerta_etto,
+                                prezzo_offerta_EURprima = senzaPrezzi ? "" : prezzo_offerta_EURprima,
+                                prezzo_offerta_KgL_EURprima = senzaPrezzi ? "" : prezzo_offerta_KgL_EURprima,
+                                prezzo_offerta_etto_EURprima = senzaPrezzi ? "" : prezzo_offerta_etto_EURprima,
+                                campo_offerta = senzaPrezzi ? "" : campo_offerta,
+                                campo_offerta_ofalkg = senzaPrezzi ? "" : campo_offerta_ofalkg,
+                                campo_offerta_etto = senzaPrezzi ? "" : campo_offerta_etto,
+                                campo_offerta_KgL_sconto = senzaPrezzi ? "" : campo_offerta_KgL_sconto,
+                                campo_offerta_KgL = senzaPrezzi ? "" : campo_offerta_KgL,
+                                campo_offerta_conf_sconto = senzaPrezzi ? "" : campo_offerta_conf_sconto,
+                                campo_offerta_conf = senzaPrezzi ? "" : campo_offerta_conf,
+                                stringa_etto = senzaPrezzi ? "" : stringa_etto,
                                 sconto_norm = sconto_norm,
                                 sconto_fid = sconto_fid,
                                 sconto_effettivo_grande = sconto_effettivo_grande,
