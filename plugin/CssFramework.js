@@ -3222,6 +3222,10 @@ const CssFramework =
     /// TASK-15145953: le caselle di testo visibili di un elemento: l'elemento stesso se e' una casella (e
     /// conAncheLElemento e' vero), altrimenti quelle dentro di lui, anche in gruppi annidati. Una casella
     /// nascosta (noRender) non conta. La usano stringiTestiDelGruppo e stringiTestiDentroLaTraccia.
+    /// IST-653: le caselle di un logo o di una foto extra (foto_extra$...) non ci sono: il testo fa parte
+    /// dell'immagine e il logo si sposta intero. Il logo attributo italiano di Edro21 (un .idms) nasce
+    /// nell'angolo del box, oltre la griglia: il rientro stringeva di 3,25 mm la sua casella soggetto_IT,
+    /// larga quanto lo scudetto, e il testo centrato finiva a destra, fuori dallo scudetto.
     caselleDiTesto(item, conAncheLElemento = true) {
         if (item == null) {
             return [];
@@ -3229,7 +3233,44 @@ const CssFramework =
         if (conAncheLElemento && this.isTextFrame(item)) {
             return item.visible === false ? [] : [item];
         }
-        return Array.from(item.allPageItems || []).filter(figlio => figlio.visible !== false && this.isTextFrame(figlio));
+        if (this.eFotoExtra(item)) {
+            return [];
+        }
+        return Array.from(item.allPageItems || []).filter(figlio => figlio.visible !== false && this.isTextFrame(figlio)
+            && !this.dentroUnaFotoExtra(figlio, item));
+    },
+
+    /// IST-653: se l'elemento e' un logo o una foto extra del box: la sua etichetta comincia con foto_extra$,
+    /// come la scrivono l'impaginazione e FotoPlacer. Se l'etichetta non si legge, no.
+    eFotoExtra(elemento) {
+        try {
+            var etichetta = elemento != null ? elemento.label : null;
+            return typeof etichetta === "string" && etichetta.indexOf("foto_extra$") === 0;
+        } catch (e) {
+            return false;
+        }
+    },
+
+    /// IST-653: se la casella sta dentro un logo o una foto extra, risalendo i contenitori fino a contenitore
+    /// escluso (l'elemento di cui si cercano le caselle). Se un contenitore non si legge, no: la casella
+    /// resta fra quelle che si possono stringere, come prima.
+    dentroUnaFotoExtra(casella, contenitore) {
+        try {
+            var idContenitore = contenitore != null ? contenitore.id : null;
+            var corrente = casella;
+            for (var passi = 0; corrente != null && passi < 20; passi++) {
+                if (idContenitore != null && corrente.id === idContenitore) {
+                    return false;
+                }
+                if (this.eFotoExtra(corrente)) {
+                    return true;
+                }
+                corrente = corrente.parent;
+            }
+        } catch (e) {
+            //contenitore illeggibile: come prima
+        }
+        return false;
     },
 
     /// Chi e' uscito dai bordi del box rientra. Su una casella di testo prova PRIMA a
