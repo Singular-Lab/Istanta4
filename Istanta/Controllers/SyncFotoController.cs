@@ -2713,11 +2713,8 @@ namespace Istanta.Controllers
         {
             try
             {
-                var lista = codici.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).Distinct().ToList();
-                if (lista.Count == 0)
-                    return;
-                var tracciati = this.ctx2.PromoTracciatiRecords.Where(r => lista.Contains(r.Codice!)).Select(r => r.IdTracciato).Distinct().ToList();
-                GenerazioniCacheKit.Invalida(tracciati);
+                //IST-578: la stessa invalidazione serve al caricamento dalla pagina Archivio.
+                GenerazioniCacheKit.InvalidaDeiCodici(this.ctx2.PromoTracciatiRecords, codici);
             }
             catch (Exception ex)
             {

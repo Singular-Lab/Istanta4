@@ -669,6 +669,7 @@ namespace Istanta.Controllers
                 await this.ctx.SaveChangesAsync();
 
                 registraAttivitaCaricoFotoArchivio(dato.codice!, dato.file.FileName, guidOlympo);
+                InvalidaKitDelCodice(dato.codice!);
 
                 return Ok(new
                 {
@@ -685,6 +686,24 @@ namespace Istanta.Controllers
             catch (Exception ex)
             {
                 return Ok(new { esito = false, error = ex.Message });
+            }
+        }
+
+        /// IST-578: la foto caricata diventa quella in uso, ma la lista del kit in cache delle
+        /// lavorazioni con questa referenza diceva ancora la foto di prima: lo scaricamento dal Plugin
+        /// (SyncFoto/getFotosAsContractNew) mandava il file vecchio. Come le operazioni di SyncFoto, si
+        /// invalidano le liste dei tracciati che la contengono. Un errore qui non fa fallire il
+        /// caricamento, che e' gia' salvato.
+        private void InvalidaKitDelCodice(string codice)
+        {
+            try
+            {
+                using var ctx2 = this._dbContextFactory2.CreateDbContext();
+                Istanta.Utility.GenerazioniCacheKit.InvalidaDeiCodici(ctx2.PromoTracciatiRecords, new[] { codice });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Archivio: cache della lista del kit non invalidata per " + codice + " -> " + ex.Message);
             }
         }
 

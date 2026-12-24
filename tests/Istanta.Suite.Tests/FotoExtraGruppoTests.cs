@@ -208,7 +208,8 @@ public class FotoExtraGruppoTests
         var sync = Sorgente("Istanta/Controllers/SyncFotoController.cs");
 
         Assert.Contains("[Route(\"SyncFoto/EstendiFotoExtra/{id_operazione}\")]", sync);
-        Assert.Contains("GenerazioniCacheKit.Invalida(tracciati);", sync);
+        //IST-578: la ricerca dei tracciati e l'invalidazione stanno in GenerazioniCacheKit, condivise con l'Archivio.
+        Assert.Contains("GenerazioniCacheKit.InvalidaDeiCodici(this.ctx2.PromoTracciatiRecords, codici);", sync);
         foreach (var chiamata in new[] { "InvalidaKitDeiCodici(codiciList);", "InvalidaKitDeiCodici(codici);", "InvalidaKitDeiCodici(cods);",
             "InvalidaKitDeiCodici(daCambiare.Select(f => f.IdArticoloNavigation?.Codice ?? \"\"));", "InvalidaKitDeiCodici(FotoExtraDiPiuArticoli.Codici(codiceGruppo));" })
         {

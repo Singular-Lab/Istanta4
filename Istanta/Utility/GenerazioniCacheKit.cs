@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using Istanta.Models_2;
 
 namespace Istanta.Utility
 {
@@ -31,6 +32,19 @@ namespace Istanta.Utility
             {
                 Invalida(idTracciato);
             }
+        }
+
+        /// IST-578: le referenze con questi codici hanno cambiato foto (o foto extra): le liste in cache
+        /// dei tracciati che le contengono non valgono piu'. Codici vuoti o con spazi attorno si
+        /// ignorano o si ripuliscono. Restituisce i tracciati invalidati.
+        public static List<int> InvalidaDeiCodici(IQueryable<PromoTracciatiRecord> records, IEnumerable<string?> codici)
+        {
+            var lista = (codici ?? Enumerable.Empty<string?>()).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!.Trim()).Distinct().ToList();
+            if (lista.Count == 0)
+                return new List<int>();
+            var tracciati = records.Where(r => lista.Contains(r.Codice!)).Select(r => r.IdTracciato).Distinct().ToList();
+            Invalida(tracciati);
+            return tracciati;
         }
     }
 }
