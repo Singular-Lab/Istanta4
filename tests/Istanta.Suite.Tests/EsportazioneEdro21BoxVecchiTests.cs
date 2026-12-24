@@ -112,6 +112,11 @@ public class EsportazioneEdro21BoxVecchiTests
         public string Descrizione3 = "gusto prova";
         /// <summary>Se valorizzato, nel gruppo c'e' un secondo record con questo prezzo offerta.</summary>
         public string? PrezzoSecondoMembro;
+        /// <summary>IST-614: il campo Caratteristiche nell'Extra della descrizione della referenza.</summary>
+        public string? Caratteristiche;
+        /// <summary>IST-614: se valorizzato, le referenze del gruppo hanno la descrizione di gruppo, con questo
+        /// campo Caratteristiche e la stessa nota esempio.</summary>
+        public string? CaratteristicheGruppo;
 
         public override string ToString() => Id;
     }
@@ -295,6 +300,8 @@ public class EsportazioneEdro21BoxVecchiTests
         var descrizioniExtra = new JObject();
         if (caso.DescrizioneEsempio != null)
             descrizioniExtra["nota_esempio"] = new JObject { ["type"] = 0, ["content"] = caso.DescrizioneEsempio };
+        if (caso.Caratteristiche != null)
+            descrizioniExtra[CaratteristicheEdro21.Chiave] = new JObject { ["type"] = "stringa", ["content"] = caso.Caratteristiche };
 
         var r = new Dictionary<string, object>
         {
@@ -397,6 +404,20 @@ public class EsportazioneEdro21BoxVecchiTests
         if (caso.ScontoLineaForzato != null)
         {
             r[ScontoLineaEdro21.ChiaveForzato] = caso.ScontoLineaForzato;
+        }
+        if (caso.CaratteristicheGruppo != null && codiceReferenza != codiceGruppo)
+        {
+            var extraGruppo = new JObject { [CaratteristicheEdro21.Chiave] = new JObject { ["type"] = "stringa", ["content"] = caso.CaratteristicheGruppo } };
+            if (caso.DescrizioneEsempio != null)
+                extraGruppo["nota_esempio"] = new JObject { ["type"] = 0, ["content"] = caso.DescrizioneEsempio };
+            r["descrizione_gruppo"] = new Dictionary<string, object>
+            {
+                ["Descrizioni.Descrizione1"] = r["Descrizioni.Descrizione1"],
+                ["Descrizioni.Descrizione2"] = r["Descrizioni.Descrizione2"],
+                ["Descrizioni.Descrizione3"] = r["Descrizioni.Descrizione3"],
+                ["Descrizioni.Descrizione4"] = r["Descrizioni.Descrizione4"],
+                ["Descrizioni.Extra"] = extraGruppo,
+            };
         }
 
         return new ArticoloInKit

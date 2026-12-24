@@ -1250,7 +1250,8 @@ class Agenzia extends IAgenzia {
 
 
 
-    aggiungiCampiExtra(htmlItem, extra, isGruppo) {
+    /// IST-614: obj e' l'elemento della lista del revisore, per sapere se la scheda e' di una referenza di un gruppo.
+    aggiungiCampiExtra(htmlItem, extra, isGruppo, obj) {
         console.log(htmlItem);
         console.log(extra);
 
@@ -1325,6 +1326,10 @@ class Agenzia extends IAgenzia {
 
         contenitore.append(rowExtra2);
 
+        //IST-614: le caratteristiche, sotto l'esempio. Si scrivono sul gruppo o sulla referenza singola;
+        //sulla referenza di un gruppo si vedono in sola lettura (si cambiano dalla Scheda articolo).
+        contenitore.append(this.rigaCaratteristiche(isGruppo ? `` : `mt-3`, this.caratteristicheInSolaLettura(isGruppo, obj)));
+
         // Prima riga: sempre presente
         const rowExtra1 = $(`
             <div class="row `+ (isGruppo ? `` : +`mt-3`) +`" id="rowExtra">
@@ -1369,7 +1374,49 @@ class Agenzia extends IAgenzia {
         }
     }
 
+    /// IST-614: la riga del campo Caratteristiche (chiave "caratteristiche" nell'Extra della descrizione).
+    rigaCaratteristiche(classeRiga, solaLettura) {
+        const riga = $(`
+            <div class="row ${classeRiga}" id="rowExtra">
+                <div class="col">
+                    <label for="extraField">Caratteristiche</label>
+                    <textarea 
+                        type="text" 
+                        class="form-control extraField" 
+                        tipoDato="stringa" 
+                        chiave="caratteristiche" 
+                        id="extraField"
+                        style="height:80px; font-family: monospace;"
+                    ></textarea>
+                </div>
+            </div>
+        `);
+        if (solaLettura) {
+            riga.find("textarea").attr("readonly", "readonly")
+                .attr("title", "Le caratteristiche della referenza si modificano dalla Scheda articolo; nel volantino escono quelle del gruppo");
+        }
+        return riga;
+    }
+
+    /// IST-614: in sola lettura sulla scheda di una referenza di un gruppo (codice diverso dal codice gruppo).
+    /// Il gruppo e la referenza singola, che vale come gruppo di una sola referenza, le modificano.
+    caratteristicheInSolaLettura(isGruppo, obj) {
+        if (isGruppo) {
+            return false;
+        }
+        const record = obj?.recordInTracciato;
+        if (record == null) {
+            return false;
+        }
+        const chiaveCodice = typeof keyRefCodice !== "undefined" ? keyRefCodice : "Referenza.Codice";
+        const chiaveGruppo = typeof keyScattoCodiceGruppo !== "undefined" ? keyScattoCodiceGruppo : "Scatto.CodiceGruppo";
+        const codice = record[chiaveCodice];
+        const gruppo = record[chiaveGruppo];
+        return codice != null && gruppo != null && String(codice) != String(gruppo);
+    }
+
     aggiungiCampiExtraSchedaArticolo(htmlItem, item) {
+        const me = this;
 
         item.ArticoliDescrizionis.forEach(function (artDescr) {
             var extra = artDescr.Extra;
@@ -1414,6 +1461,9 @@ class Agenzia extends IAgenzia {
             `);
 
             contenitore.append(rowExtra2);
+
+            //IST-614: nella Scheda articolo le caratteristiche si modificano sempre.
+            contenitore.append(me.rigaCaratteristiche(`mt-3`, false));
 
 
             
