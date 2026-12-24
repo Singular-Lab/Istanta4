@@ -71,8 +71,8 @@ public class SegnalazioniPersonalizzateTests
         Assert.Equal("warning", regola.gravita);
         Assert.Equal("NCT-01", regola.codice);
         Assert.Equal("Ci sono note category: {valore}", regola.testo);
-        //PSD-01, NCT-01 e ESM-01 (TASK-026b7179).
-        Assert.Equal(3, agenzia.segnalazioniPersonalizzate.Count);
+        //PSD-01, NCT-01, ESM-01 (TASK-026b7179) e NIM-01 (TASK-4ea3000e).
+        Assert.Equal(4, agenzia.segnalazioniPersonalizzate.Count);
     }
 
     /// TASK-026b7179: Edro21 segnala, come avviso, l'esempio che la nota chiede ma che nel revisore non
@@ -87,6 +87,20 @@ public class SegnalazioniPersonalizzateTests
         Assert.Equal("warning", regola.gravita);
         Assert.Equal("ESM-01", regola.codice);
         Assert.Equal("Esempio richiesto (nota: {valore}), ma nel revisore il testo dell'esempio è vuoto", regola.testo);
+    }
+
+    /// TASK-4ea3000e: Edro21 segnala, come avviso, le note per impaginato compilate nel revisore
+    /// (noteImpaginato nel dato del tracciato del primario), con il loro valore.
+    [Fact]
+    public void Edro21_segnala_le_note_per_impaginato_compilate()
+    {
+        var agenzia = JsonConvert.DeserializeObject<AgenziaCustomPlugin>(File.ReadAllText(TrovaSorgenteEdro21()));
+
+        var regola = Assert.Single(agenzia!.segnalazioniPersonalizzate, r => r.campo == "noteImpaginato");
+        Assert.Equal("compilato", regola.quando);
+        Assert.Equal("warning", regola.gravita);
+        Assert.Equal("NIM-01", regola.codice);
+        Assert.Equal("Ci sono note per impaginato: {valore}", regola.testo);
     }
 
     [Fact]

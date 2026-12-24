@@ -4371,6 +4371,13 @@ out var mismatch);
                 string value = campi.stringhe[2];
 
                 bool isGruppo = codice.Contains(",");
+                //TASK-4ea3000e: dalla vista Sottogruppi la scheda porta il codice del sottogruppo, che non
+                //e' una colonna ma sta nel dato del record: si leggono i record delle sue referenze e si
+                //tengono quelli del sottogruppo (o del gruppo con quel codice). Senza il flag, come prima.
+                bool vistaSottogruppi = isGruppo && campi.stringhe.Count > 3 && campi.stringhe[3] == "sottogruppo";
+                List<string> codiciDelSottogruppo = vistaSottogruppi
+                    ? codice.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
+                    : new List<string>();
 
                 if (idPromo != 0)
                 {
@@ -4384,6 +4391,13 @@ out var mismatch);
 
                     foreach (var idTrac in tracciati)
                     {
+                        if (vistaSottogruppi)
+                        {
+                            var candidati = this.ctx2.PromoTracciatiRecords.Where(f => f.IdTracciato == idTrac && (f.CodiceGruppo == codice || codiciDelSottogruppo.Contains(f.Codice!))).ToList();
+                            elementiDaModificare.AddRange(candidati.Where(f => RevisioneSottogruppi.RecordDelCampoSalvato(f.Codice, f.CodiceGruppo, f.Dato, codice, true)));
+                            continue;
+                        }
+
                         var elements = this.ctx2.PromoTracciatiRecords.Where(f => f.IdTracciato == idTrac && (isGruppo ? f.CodiceGruppo == codice : f.Codice == codice)).ToList();
                         elementiDaModificare.AddRange(elements);
                     }

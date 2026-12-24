@@ -78,5 +78,56 @@ namespace Istanta.Utility
 
             return altri.Count > 0 ? altri : null;
         }
+
+        /// TASK-4ea3000e: la chiave del sottogruppo nel dato del record del tracciato.
+        public static readonly string ChiaveSottogruppoNelDato = "Scatto." + GLOBAL_VARIABLES.keyScattoCodiceSottogruppo;
+
+        /// TASK-4ea3000e: se un campo del dato del tracciato salvato dal revisore per <codice> va scritto
+        /// su questo record. Una referenza singola (codice senza virgola) vale per il suo codice. Un gruppo
+        /// vale per il codice gruppo del record; nella vista Sottogruppi la scheda porta invece il codice
+        /// del sottogruppo, che sta nel dato del record e non in una colonna: li' vale anche quello.
+        /// Prima nella vista Sottogruppi il salvataggio non trovava nessun record e falliva.
+        public static bool RecordDelCampoSalvato(
+            string? codiceRecord,
+            string? codiceGruppoRecord,
+            string? datoRecord,
+            string codice,
+            bool vistaSottogruppi)
+        {
+            if (!codice.Contains(','))
+            {
+                return codiceRecord == codice;
+            }
+
+            if (codiceGruppoRecord == codice)
+            {
+                return true;
+            }
+
+            return vistaSottogruppi && SottogruppoNelDato(datoRecord) == codice;
+        }
+
+        /// Il codice del sottogruppo scritto nel dato del record, o null se non c'e' o il dato non si legge.
+        public static string? SottogruppoNelDato(string? dato)
+        {
+            if (string.IsNullOrWhiteSpace(dato))
+            {
+                return null;
+            }
+
+            try
+            {
+                var oggetto = Newtonsoft.Json.Linq.JObject.Parse(dato);
+                if (!oggetto.TryGetValue(ChiaveSottogruppoNelDato, out var valore) || valore == null || valore.Type == Newtonsoft.Json.Linq.JTokenType.Null)
+                {
+                    return null;
+                }
+                return valore.ToString();
+            }
+            catch (Newtonsoft.Json.JsonReaderException)
+            {
+                return null;
+            }
+        }
     }
 }
