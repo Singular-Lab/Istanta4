@@ -41,7 +41,7 @@ function crea(opzioni: {
   const repository = {
     trova: vi.fn(async (_idGdo: string) => opzioni.salvate ?? null),
     repartiSalvati: vi.fn(async (_idGdo: string) => opzioni.salvate?.reparti ?? []),
-    gdo: vi.fn(async (idGdo: string) => (idGdo === ID_GDO ? { id: ID_GDO, nome: 'CONAD CNO', codice: 'conadcno', haIcona: true } : null)),
+    gdo: vi.fn(async (idGdo: string) => (idGdo === ID_GDO ? { id: ID_GDO, nome: 'CONAD CNO', haIcona: true } : null)),
     salvaNome: vi.fn(async () => undefined),
     salvaReparti: vi.fn(async () => undefined),
     salvaRegoleMenabo: vi.fn(async () => undefined),
@@ -102,7 +102,7 @@ describe('leggi', () => {
 
     const impostazioni = await servizio.leggi(ID_GDO);
 
-    expect(impostazioni.gdo).toEqual({ id: ID_GDO, nome: 'CONAD CNO', codice: 'conadcno', haIcona: true });
+    expect(impostazioni.gdo).toEqual({ id: ID_GDO, nome: 'CONAD CNO', haIcona: true });
     expect(impostazioni.identita).toEqual({ colore: '#9e1b22' });
     expect(impostazioni.campiReferenze).toEqual([{ expected_input: 'reparto', expected_output: 'Reparto', core: true }]);
     // L'icona salvata (GUID) torna come URL del proxy, come in get_config; le chiavi d'altro non ci sono

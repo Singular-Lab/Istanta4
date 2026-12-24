@@ -21,10 +21,7 @@ interface SezioneIdentitaProps {
   identita: ImpostazioniGdo["identita"];
 }
 
-/**
- * Nome, codice (sola lettura), colore e icona SVG della GDO. Il codice è il CLIENT_ID dell'installazione:
- * sceglie la libreria agenzia e riconosce la GDO del cliente, così il nome si può cambiare liberamente.
- */
+/** Nome, colore e icona SVG della GDO. Il nome si cambia liberamente: non serve a riconoscere la GDO del cliente. */
 function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
   const { showNotification } = useNotification();
   const salva = useSalvaIdentitaGdo();
@@ -83,7 +80,7 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
       className="scroll-mt-24"
       icona="Fingerprint"
       titolo="Identità della GDO"
-      descrizione="Il nome, il colore e l'icona con cui Fidelity presenta la GDO, e il codice dell'installazione."
+      descrizione="Il nome, il colore e l'icona con cui si presenta la GDO."
       azioni={
         <Button
           variant="primary"
@@ -104,13 +101,6 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
             maxLength={LUNGHEZZA_MASSIMA_NOME_GDO}
             onChange={(e) => setBozza((b) => ({ ...b, nome: e.target.value }))}
           />
-        </FormField>
-
-        <FormField
-          etichetta="Codice"
-          aiuto="Sola lettura: è il CLIENT_ID dell'installazione. Sceglie la libreria agenzia e fa riconoscere la GDO del cliente, qualunque sia il nome."
-        >
-          <FormInput type="text" value={gdo.codice ?? ""} placeholder="Nessun codice" readOnly className="font-mono" />
         </FormField>
 
         <FormField

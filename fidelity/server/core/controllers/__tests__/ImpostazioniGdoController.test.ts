@@ -47,7 +47,7 @@ vi.mock('../../models', async (importOriginal) => ({
 
 import { ImpostazioniGdoController } from '../ImpostazioniGdoController';
 
-const IMPOSTAZIONI = { gdo: { id: 'gdo-sessione', nome: 'CONAD CNO', codice: 'conadcno', haIcona: false } } as never;
+const IMPOSTAZIONI = { gdo: { id: 'gdo-sessione', nome: 'CONAD CNO', haIcona: false } } as never;
 const ESITO_VALIDO = { valida: true, errori: [], sezioni: ['dataMapping'] };
 
 function servizioFinto() {

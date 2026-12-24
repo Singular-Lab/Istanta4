@@ -212,11 +212,8 @@ export interface ConfigurazioneInsightGdo {
 }
 
 export interface ImpostazioniGdo {
-  /**
-   * nome: come Fidelity presenta la GDO, si cambia con l'identità. codice: per la GDO del cliente è il
-   * CLIENT_ID dell'installazione, che sceglie la libreria agenzia; sola lettura, null se la GDO non ne ha.
-   */
-  gdo: { id: string; nome: string; codice: string | null; haIcona: boolean };
+  /** nome: come Fidelity presenta la GDO, si cambia con l'identità. */
+  gdo: { id: string; nome: string; haIcona: boolean };
   identita: { colore: string | null };
   reparti: RepartoGdo[];
   /** Linee e bolli dichiarati dalla libreria agenzia del cliente; null se non ne dichiara. Sola lettura. */
