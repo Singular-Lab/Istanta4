@@ -2829,7 +2829,7 @@
   },
   "src/pages/MenaboPromo/MenaboCanvas.tsx": {
     "@typescript-eslint/no-unused-vars": {
-      "count": 13
+      "count": 11
     },
     "no-empty": {
       "count": 2
