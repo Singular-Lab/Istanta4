@@ -88,6 +88,25 @@ public class ScontoLineaEdro21Tests
         Assert.Equal(atteso, ScontoLineaEdro21.SenzaPrezzoOfferta(prezziDiversi, forzato, combinazione));
     }
 
+    /// IST-635: nei box del format nuovo il solo sconto veniva solo dalla regola del Benessity; la cura
+    /// persona con prezzi diversi (prezzo offerta svuotato) e la forzatura tenevano il prezzo barrato.
+    [Theory]
+    //Il caso della issue: cura persona con prezzi diversi, canale SS.
+    [InlineData(false, "PERCENTO_FID_ALL", "9", "", false, true)]
+    //Forzata in un altro reparto, con i prezzi.
+    [InlineData(false, "PERCENTO_MM_ALL", "24", "1,39", true, true)]
+    //Il Benessity, gia' deciso dal chiamante col RUOLO: resta.
+    [InlineData(true, "PERCENTO_MM_ALL", "24", "1,39", false, true)]
+    //Senza nessuna delle condizioni i prezzi restano.
+    [InlineData(false, "PERCENTO_MM_ALL", "24", "1,39", false, false)]
+    [InlineData(false, "PERCENTO_MM_ALL", "9", "1,39", false, false)]
+    //Senza una meccanica ALL ne' forzatura ne' cura persona tolgono i prezzi.
+    [InlineData(false, "TP_MM", "9", "", true, false)]
+    public void Nel_format_nuovo_il_solo_sconto_somma_la_regola_dei_box_vecchi_a_quella_del_Benessity(bool benessity, string meccanica, string reparto, string prezzo, bool forzato, bool atteso)
+    {
+        Assert.Equal(atteso, ScontoLineaEdro21.SenzaPrezziFormatNuovo(benessity, meccanica, reparto, prezzo, forzato));
+    }
+
     private static List<(int Blocco, string Campo, IstantaLib.OperatoreCondizione Operatore, string Value)> Regole(IstantaLib.CambioStrutturale azione)
         => azione.Condizione.SelectMany(b => b.Regole.Select(r => (b.Id, r.Campo, r.Operatore, r.Value))).ToList();
 

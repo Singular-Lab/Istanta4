@@ -237,6 +237,8 @@ public class BenessityEdro21Tests : IDisposable
     {
         var record = Esporta(combinazione, c => { c.Ruolo = ruolo; if (forzato) c.ScontoLineaForzato = true; });
         Assert.Equal(new[] { "sconto=SCONTO_grande_BY" }, Stili(record).Where(s => Prezzi.Contains(s.Key)).Select(s => s.Key + "=" + s.Value));
+        //IST-635: nessun campo di prezzo. Quello con l'euro davanti nel BY e' gia' xxx nella mappa stili.
+        Assert.Empty(CampiDiPrezzo(record));
 
         var cancellati = Cancellati(record);
         Assert.Contains("prezzo_offerta_gruppo", cancellati);
@@ -290,6 +292,71 @@ public class BenessityEdro21Tests : IDisposable
         Dictionary<string, string> Campi(string ruolo) => Stili(Esporta("PERCENTO_MM_ALL", c => { c.Canale = "SS"; c.Box = box; c.Ruolo = ruolo; }));
         Assert.Contains("campo_offerta", Campi("SCONTO LINEA").Keys);
         Assert.Equal(Campi("BASE"), Campi("SCONTO LINEA"));
+    }
+
+    /// IST-635: i campi compilati che portano un prezzo (offerta, barrato, al kg, al litro, all'etto, con
+    /// l'euro davanti). Lo sconto linea li toglie tutti.
+    private static string[] CampiDiPrezzo(JObject record) => Stili(record).Keys
+        .Where(k => k.StartsWith("prezzo_", StringComparison.Ordinal) || k.StartsWith("campo_offerta", StringComparison.Ordinal) || k == "stringa_etto")
+        .ToArray();
+
+    /// IST-635: le ref della cura persona del canale SS uscivano nel BOX101 col prezzo barrato accanto allo
+    /// sconto grande: il format nuovo toglieva i prezzi solo nel Benessity. Ora come nei box vecchi: la
+    /// forzatura e la cura persona con prezzi diversi in ogni canale, il RUOLO "sconto linea" solo nel BY.
+    [Theory]
+    //Cura persona con prezzi diversi: il caso della issue.
+    [InlineData("BOX101", "PERCENTO_FID_ALL", "9", "1,99", false, "BASE", true)]
+    [InlineData("BOX101", "PERCENTO_MM_ALL", "9", "1,99", false, "BASE", true)]
+    //Forzatura, anche al kg e in un altro box del format nuovo.
+    [InlineData("BOX101", "PERCENTO_MM_ALL", "24", null, true, "BASE", true)]
+    [InlineData("BOX101", "PERCENTO_FID_ALL", "24", null, true, "BASE", true)]
+    [InlineData("BOX101", "PERCENTO_MM_ALL_KgL", "24", null, true, "BASE", true)]
+    [InlineData("BOX114", "PERCENTO_FID_ALL", "24", null, true, "BASE", true)]
+    //Senza forzatura i prezzi restano: con prezzi uguali, o con prezzi diversi fuori dalla cura persona.
+    [InlineData("BOX101", "PERCENTO_MM_ALL", "9", "1,39", false, "BASE", false)]
+    [InlineData("BOX101", "PERCENTO_MM_ALL", "24", null, false, "BASE", false)]
+    [InlineData("BOX101", "PERCENTO_MM_ALL", "24", "1,99", false, "BASE", false)]
+    //Il RUOLO "sconto linea" fuori dal Benessity non toglie i prezzi, neanche nella cura persona.
+    [InlineData("BOX101", "PERCENTO_MM_ALL", "24", null, false, "SCONTO LINEA", false)]
+    [InlineData("BOX101", "PERCENTO_FID_ALL", "9", "1,39", false, "SCONTO LINEA", false)]
+    //La forzatura senza una meccanica ALL non fa niente.
+    [InlineData("BOX101", "TP_MM", "24", null, true, "BASE", false)]
+    public void Nel_format_nuovo_la_cura_persona_e_la_forzatura_portano_solo_lo_sconto(string box, string combinazione, string reparto, string? prezzoSecondo, bool forzato, string ruolo, bool soloSconto)
+    {
+        var caso = new Caso
+        {
+            Id = combinazione, Box = box, Combinazione = combinazione, Canale = "SS", Area = "TO", Reparto = reparto, Ruolo = ruolo,
+            ScontoFID = Fidelity(combinazione) ? 42 : 0, ScontoMM = Fidelity(combinazione) ? 0 : 42
+        };
+        if (prezzoSecondo != null) caso.PrezzoSecondoMembro = prezzoSecondo;
+        //Il numero del reparto che decide lo sconto linea viene dal segmento, come in produzione.
+        if (reparto == "9") caso.Segmento = EsportazioneEdro21BoxVecchiTests.SegmentoPersona;
+        if (forzato) caso.ScontoLineaForzato = true;
+        var uscita = EsportazioneEdro21BoxVecchiTests.Esegui(caso);
+        Assert.Equal("", uscita["errors"]!.ToString());
+        var records = ((JArray)uscita["records"]!).OfType<JObject>().ToList();
+        Assert.NotEmpty(records);
+        var meccanicaAll = ScontoLineaEdro21.MeccanicaAll(combinazione);
+        Assert.All(records, r =>
+        {
+            if (soloSconto)
+            {
+                Assert.Contains("sconto", Stili(r).Keys);
+                Assert.Empty(CampiDiPrezzo(r));
+                Assert.Contains("campo_offerta", Cancellati(r));
+            }
+            else if (meccanicaAll)
+            {
+                //Nel BOX101 il prezzo delle meccaniche ALL e' quello con l'euro davanti.
+                Assert.Contains("sconto", Stili(r).Keys);
+                Assert.Contains("prezzo_offerta_EURprima", Stili(r).Keys);
+                Assert.Contains("campo_offerta", Stili(r).Keys);
+            }
+            else
+            {
+                Assert.Contains("prezzo_offerta", Stili(r).Keys);
+            }
+        });
     }
 
     [Fact]

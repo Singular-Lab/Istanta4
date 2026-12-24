@@ -47,7 +47,7 @@ public class EsportazioneEdro21BoxVecchiTests
     // Segmenti presenti in SourceOrdinamentoLista.json di Edro21 (configurazione, non articoli).
     private const string SegmentoFreschissimiFood = "2419001001"; // reparto 24, food
     private const string SegmentoPesce = "3101001001";            // reparto 31, food: dicitura di reparto
-    private const string SegmentoPersona = "0901001001";          // reparto 9, non food
+    internal const string SegmentoPersona = "0901001001";          // reparto 9, non food
     private const string SegmentoDispensa = "0103010001";         // reparto 1, food
 
     // I campi del record, oltre a compiledFields e deletedFields, che l'esportazione scrive e che il
