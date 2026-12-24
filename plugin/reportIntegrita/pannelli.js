@@ -134,6 +134,7 @@ const pannelli = {
             conErrori: conta("recordConErrori"),
             giusti: conta("recordGiusti"),
             nuoviRisolti: conta("recordNuoviRisolti"),
+            risolti: conta("recordRisolti"),
             lista: this._confrontoReportState?.activeList || null
         };
     },
@@ -1320,6 +1321,147 @@ const pannelli = {
         return panel;
     },
 
+    /* ---------- IST-640: i Risolti ---------- */
+
+    /// IST-640: il pannello dei Risolti, le righe uscite dai Cambiati perche' sistemate dopo la nascita
+    /// del report, per pagina come i Cambiati. Ogni riga dice come e quando e' stata sistemata e, in
+    /// grigio, le segnalazioni che aveva; le azioni sono Trova e Info. Niente selezione e niente azioni
+    /// di massa. Gli stili si scrivono soltanto, come nei Cambiati.
+    _buildPanelRisolti(records) {
+        const panel = this._crPanel();
+        const topbar = this._crTabTopbar();
+        topbar.style.padding = "8px 4px";
+        topbar.style.borderBottom = "1px solid #d6d6d6";
+
+        const spiegazione = document.createElement("div");
+        spiegazione.textContent = "Righe sistemate dopo la nascita del report";
+        spiegazione.style.fontSize = "11px";
+        spiegazione.style.color = "#555555";
+        topbar.appendChild(spiegazione);
+
+        const content = this._crScrollableContent();
+        content.style.gap = "8px";
+        content.style.padding = "8px 4px";
+
+        const grouped = this._groupByPage(records);
+        if (grouped.length === 0) {
+            content.appendChild(this._crEmptyState("Nessuna riga risolta"));
+        }
+        else {
+            grouped.forEach(group => {
+                if (!group.items.length) return;
+                content.appendChild(this._crPageHeader(group.page, "risolto"));
+                group.items.forEach(item => content.appendChild(this._crRigaRisolta(item, group.page)));
+            });
+        }
+
+        panel.appendChild(topbar);
+        panel.appendChild(content);
+        return panel;
+    },
+
+    /// IST-640: una riga dei Risolti: in cima codice, Trova e Info; sotto come e quando, poi le
+    /// segnalazioni che aveva.
+    _crRigaRisolta(item, pagina) {
+        const payloadId = this._storeConfrontoPayload({
+            tipo: "risolto",
+            record: item,
+            elementoMappa: item?.elementoMappa || null,
+            refId: item?.elementoMappa?.refId || null,
+            schedaRecords: item?.schedaRef?.records || null,
+            numeroPagina: item?.numeroPagina ?? item?.elementoMappa?.numeroPagina ?? null,
+            elementoPaginaMappa: item?.elementoPaginaMappa || null,
+            hidden: false
+        });
+
+        const row = this._crRow("risolto");
+        row.dataset.payloadId = payloadId;
+        row.dataset.pageNumber = String(pagina);
+        row.dataset.recordType = "risolto";
+        row.style.flexDirection = "column";
+        row.style.alignItems = "stretch";
+        row.style.gap = "4px";
+        row.style.color = "#222";
+        row.style.borderRadius = "6px";
+        row.style.padding = "8px 10px";
+        row.style.border = "1px solid #d6d6d6";
+        row.style.borderLeft = "4px solid " + this.COLORI_STATO.risolto;
+        row.style.backgroundColor = "#ffffff";
+
+        const codice = this._crCodiceGruppo(item?.codiceGruppo);
+        codice.style.fontSize = "13px";
+        codice.style.fontWeight = "700";
+        codice.style.color = "#1f1f1f";
+
+        const zonaCodice = document.createElement("div");
+        zonaCodice.style.display = "flex";
+        zonaCodice.style.alignItems = "center";
+        zonaCodice.style.flex = "1 1 auto";
+        zonaCodice.style.minWidth = "0";
+        zonaCodice.style.overflow = "hidden";
+        zonaCodice.appendChild(codice);
+
+        const actions = document.createElement("div");
+        actions.style.display = "flex";
+        actions.style.flex = "0 0 auto";
+        actions.style.flexWrap = "nowrap";
+        actions.style.alignItems = "center";
+        actions.style.gap = "4px";
+
+        const btnFind = this._crIconButton("Trova", "images/leggiLog.png");
+        const btnInfo = this._crIconButton("Info", "images/info.png");
+        [btnFind, btnInfo].forEach(pulsante => {
+            this._compattaPulsanteRiga(pulsante);
+            pulsante.dataset.payloadId = payloadId;
+            actions.appendChild(pulsante);
+        });
+        btnFind.addEventListener("click", (ev) => this._onConfrontoAction(ev, "find"));
+        btnInfo.addEventListener("click", (ev) => this._onConfrontoAction(ev, "info"));
+
+        const testata = document.createElement("div");
+        testata.style.display = "flex";
+        testata.style.alignItems = "center";
+        testata.style.gap = "8px";
+        testata.style.minWidth = "0";
+        testata.appendChild(zonaCodice);
+        testata.appendChild(actions);
+        row.appendChild(testata);
+
+        const voce = item?.risolto || {};
+        const quando = voce.quando != null ? this._formatReportDate(voce.quando) : "";
+        const comeQuando = document.createElement("div");
+        comeQuando.textContent = (voce.come || "Sistemata") + (quando !== "" ? " - " + quando : "");
+        comeQuando.dataset.comeRisolta = "true";
+        comeQuando.style.fontSize = "11px";
+        comeQuando.style.fontWeight = "600";
+        comeQuando.style.color = "#3d6b26";
+        row.appendChild(comeQuando);
+
+        (Array.isArray(voce.segnalazioni) ? voce.segnalazioni : []).forEach(segnalazione => {
+            const riga = document.createElement("div");
+            if (segnalazione?.label) {
+                const campo = document.createElement("span");
+                campo.textContent = this.etichettaSegnalazione(segnalazione.label);
+                campo.style.fontWeight = "600";
+                riga.appendChild(campo);
+                riga.appendChild(document.createTextNode(": " + (segnalazione?.difference || "")));
+            }
+            else {
+                riga.textContent = segnalazione?.difference || "-";
+            }
+            riga.dataset.segnalazioneRisolta = "true";
+            riga.style.fontSize = "12px";
+            riga.style.color = "#777777";
+            riga.style.lineHeight = "1.35";
+            riga.style.whiteSpace = "normal";
+            riga.style.overflowWrap = "anywhere";
+            riga.style.minWidth = "0";
+            row.appendChild(riga);
+        });
+
+        return row;
+    },
+
     //I20-981: una segnalazione che se ne va lo deve far vedere. In UXP la proprieta' opacity
     //si scrive e si rilegge ma non si ridisegna: il tracciato del collaudo ha mostrato dieci
     //passi accettati dal motore senza che a schermo cambiasse niente. I colori invece si
@@ -1779,9 +1921,12 @@ const pannelli = {
 
         const header = document.createElement("div");
         header.style.display = "flex";
-        //I20-981: quattro linguette con il conteggio non stanno su una riga sola in un pannello
-        //stretto: vanno a capo invece di uscire.
-        header.style.flexWrap = "wrap";
+        //I20-981: quattro linguette con il conteggio non stavano su una riga sola in un pannello
+        //stretto e andavano a capo. IST-640: con i Risolti sono fino a sei, e restano su una riga:
+        //si stringono loro, con i puntini (_crTabButton), e niente esce a destra.
+        header.style.flexWrap = "nowrap";
+        header.style.overflow = "hidden";
+        header.style.minWidth = "0";
         //IST-646: una striscia di linguette su fondo grigio-azzurro, chiusa da un filo sotto.
         header.style.rowGap = "2px";
         header.style.gap = "2px";
@@ -1818,12 +1963,18 @@ const pannelli = {
         btn.textContent = label;
         btn.dataset.linguetta = "true";
         Tooltip.impostaTooltip(btn, "Mostra " + String(nomeSemplice || label || "").toLowerCase());
-        btn.style.padding = "6px 12px 4px 12px";
+        //IST-640: le linguette stanno tutte su una riga. Larghe quanto la scritta finche' c'e' spazio,
+        //poi si stringono, e la scritta che non ci sta finisce con i puntini.
+        btn.style.padding = "6px 8px 4px 8px";
         btn.style.fontSize = "12px";
         btn.style.borderRadius = "6px 6px 0 0";
         btn.style.cursor = "pointer";
         btn.style.userSelect = "none";
         btn.style.whiteSpace = "nowrap";
+        btn.style.flex = "0 1 auto";
+        btn.style.minWidth = "0";
+        btn.style.overflow = "hidden";
+        btn.style.textOverflow = "ellipsis";
         btn.style.boxSizing = "border-box";
         this._stileLinguetta(btn, active);
         return btn;
@@ -2042,7 +2193,9 @@ const pannelli = {
         cambiato: "#e0a800",
         uscito: "#c0392b",
         nuovo: "#2e7d32",
-        differente: "#1565c0"
+        differente: "#1565c0",
+        //IST-640: le righe sistemate.
+        risolto: "#5b8c3a"
     },
 
     //I20-981: il riquadro che raccoglie le differenze sui campi osservati dentro una riga.

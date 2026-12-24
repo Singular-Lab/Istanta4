@@ -573,7 +573,7 @@ function reportConCambiati(righe) {
     report._indiceConfronti = null;
     report._confrontoReportState = {
         activeList: "report",
-        report: { recordCambiati: righe.slice(), recordUsciti: [], recordConErrori: [], recordGiusti: [], recordNuoviRisolti: [] },
+        report: { recordCambiati: righe.slice(), recordUsciti: [], recordConErrori: [], recordGiusti: [], recordNuoviRisolti: [], recordRisolti: [] },
         whitelist: null
     };
     report._confirmReportAction = async () => true;
@@ -598,27 +598,45 @@ test("Risolvi segnalazione toglie la riga dai Cambiati e la referenza non divent
     await report._resolveSegnalazione("riga_5612157", { tipo: "cambiato", record: riga });
 
     assert.deepStrictEqual(report._confrontoReportState.report.recordCambiati, []);
-    assert.strictEqual(report._confrontoReportState.report.recordGiusti.length, 1);
+    //IST-640: fra i Risolti, con come e le segnalazioni che aveva; non piu' fra i Giusti.
+    assert.deepStrictEqual(report._confrontoReportState.report.recordGiusti, []);
+    assert.deepStrictEqual(report._confrontoReportState.report.recordRisolti, [riga]);
+    assert.strictEqual(riga.risolto.come, "Risolvi segnalazione");
+    assert.deepStrictEqual(riga.risolto.segnalazioni, [{ label: "x", difference: "foto extraAuto mancante nel box: x" }]);
+    assert.ok(!Number.isNaN(Date.parse(riga.risolto.quando)));
     //Il numero dei Nuovi non cambia: c'e' solo quella che c'era gia'.
     assert.deepStrictEqual(codiciNuovi(report, lista), ["3865507"]);
 });
 
-test("una referenza risolta due volte sta fra i Giusti una volta sola, e senza report non si fa niente", () => {
+test("una referenza risolta due volte sta fra i Risolti una volta sola, e senza report non si fa niente", () => {
     const riga = CON_SEGNALAZIONE("5612157");
     const report = reportConCambiati([]);
-    assert.strictEqual(report._tieniNelReportFraIGiusti(riga), true);
-    assert.strictEqual(report._tieniNelReportFraIGiusti({ ...riga }), false);
-    assert.strictEqual(report._confrontoReportState.report.recordGiusti.length, 1);
+    assert.strictEqual(report._mettiFraIRisolti(riga, "Risolvi segnalazione"), true);
+    assert.strictEqual(report._mettiFraIRisolti({ ...riga }, "Risolvi segnalazione"), false);
+    assert.strictEqual(report._confrontoReportState.report.recordRisolti.length, 1);
 
     report._confrontoReportState = null;
-    assert.strictEqual(report._tieniNelReportFraIGiusti(riga), false);
+    assert.strictEqual(report._mettiFraIRisolti(riga, "Risolvi segnalazione"), false);
 });
 
-test("la riga visibile della whitelist si tiene col suo record completo", () => {
+test("la riga visibile della whitelist va fra i Risolti col suo record completo", () => {
     const completo = CON_SEGNALAZIONE("5612157");
     const report = reportConCambiati([]);
-    report._tieniNelReportFraIGiusti({ ...completo, _fullReportRecord: completo });
-    assert.strictEqual(report._confrontoReportState.report.recordGiusti[0], completo);
+    report._mettiFraIRisolti({ ...completo, _fullReportRecord: completo }, "Scheda");
+    assert.strictEqual(report._confrontoReportState.report.recordRisolti[0], completo);
+});
+
+test("IST-640: una riga sta in un elenco solo: fra i Risolti esce dai Giusti e dai Cambiati", () => {
+    const riga = CON_SEGNALAZIONE("5612157");
+    const report = reportConCambiati([riga]);
+    report._confrontoReportState.report.recordGiusti.push({ ...riga });
+    report._mettiFraIRisolti(riga, "Scheda", []);
+    const stato = report._confrontoReportState.report;
+    assert.deepStrictEqual(stato.recordCambiati, []);
+    assert.deepStrictEqual(stato.recordGiusti, []);
+    assert.deepStrictEqual(stato.recordRisolti, [riga]);
+    //Le segnalazioni di prima passate da chi chiama vincono su quelle che il record porta ancora.
+    assert.deepStrictEqual(riga.risolto.segnalazioni, []);
 });
 
 test("una referenza mai entrata nel report resta fra i Nuovi", () => {
@@ -632,4 +650,202 @@ test("il box sparito al ricontrollo fa ancora tornare la referenza fra i Nuovi",
     report._tracciaScheda = () => {};
     report._rimuoviRecordDalReport(riga);
     assert.deepStrictEqual(codiciNuovi(report, listaConCodici("5612157")), ["5612157"]);
+});
+
+/* ---- IST-640: i box sistemati fuori dal report ---- */
+
+const SEGNALAZIONE_FOTO = (nome) => ({ label: "foto", difference: "foto extra in piu' nel box originale: " + nome });
+
+//Un box rifatto in pagina, con il suo dna: ha un id nuovo, il report lo riconosce dal dna.
+function boxRifatto(id, codiceGruppo, idRec, pagina = "2") {
+    return { id, isValid: true, parentPage: { name: pagina }, dna: { codice_gruppo: codiceGruppo, idRec: String(idRec) } };
+}
+
+function rigaDelReport(codiceGruppo, idRec, differenze, pagina = "2") {
+    return {
+        codiceGruppo,
+        numeroPagina: pagina,
+        elementoMappa: { codiceGruppo, idRec, refId: "vecchio_" + codiceGruppo, pagina },
+        preAnalisi: { differenze: differenze.slice() }
+    };
+}
+
+async function conGlobali(valori, lavoro) {
+    const prima = {};
+    Object.keys(valori).forEach(nome => {
+        prima[nome] = Object.prototype.hasOwnProperty.call(global, nome) ? { valore: global[nome] } : null;
+        global[nome] = valori[nome];
+    });
+    try {
+        return await lavoro();
+    }
+    finally {
+        Object.keys(valori).forEach(nome => {
+            if (prima[nome]) {
+                global[nome] = prima[nome].valore;
+            }
+            else {
+                delete global[nome];
+            }
+        });
+    }
+}
+
+//Il report vero, con il ricontrollo vero: finti solo il server (la scheda riletta), l'analisi del
+//box nuovo (le differenze che restano, per id del box) e i file. aperto: il report affiancato;
+//altrimenti il report e' chiuso e c'e' solo il suo file, se salvato e' vero.
+function reportPerInterventi({ aperto = true, salvato = true } = {}) {
+    const { ReportIntegrita } = caricaConStub();
+    const report = Object.create(ReportIntegrita);
+    const fatti = { letture: 0, file: [], whitelist: 0, salvataggi: 0, ridisegni: 0, csv: 0, riletture: [], cloni: 0 };
+    const contenuto = { recordCambiati: [], recordUsciti: [], recordConErrori: [], recordGiusti: [], recordNuoviRisolti: [], recordRisolti: [] };
+    const wrapper = { report: contenuto, createdAt: "2026-12-24T08:00:00.000Z", createdAtLabel: "24/12/2026 09:00", uiPrefs: { tab: 1 } };
+    const statoDiPrima = { vecchio: true };
+
+    report._reportIntegritaAperto = aperto;
+    report._formaReport = aperto ? "colonna" : null;
+    report._schedaDalReport = null;
+    report._azioneReportInCorso = false;
+    report._confrontoReportStore = null;
+    report._confrontoReportState = aperto ? { activeList: "report", report: contenuto, whitelist: null } : statoDiPrima;
+    report.leggiReportIntegritaLocale = () => { fatti.letture++; return salvato ? wrapper : null; };
+    report.salvaReportIntegritaLocale = (dati, opzioni) => { fatti.file.push({ dati, opzioni }); return wrapper; };
+    report.salvaWhitelistIntegritaLocale = () => { fatti.whitelist++; };
+    report._saveCurrentReportAndWhitelist = () => { fatti.salvataggi++; };
+    report._refreshConfrontoReportUi = () => { fatti.ridisegni++; };
+    report._riscriviCsvDelReport = async () => { fatti.csv++; };
+    report._aggiungiVersionePrecedenteTenuta = () => { fatti.cloni++; return false; };
+    report._leggiSchedaRefAggiornata = async (codiceGruppo, idRec) => {
+        fatti.riletture.push(codiceGruppo + ":" + idRec);
+        return [{ recordInTracciato: { StatoSelezione: 1 } }];
+    };
+    report._aggiornaSegnalazioniDelRecord = () => {};
+    report._aggiornaListaKitConRecordFreschi = () => {};
+    report._diagnosticaRicontrollo = () => {};
+    report._tracciaScheda = () => {};
+    return { ReportIntegrita, report, fatti, contenuto, wrapper, statoDiPrima };
+}
+
+async function interventoSuiBox(ambiente, boxes, come, differenzeDopo = {}) {
+    const { ReportIntegrita, report } = ambiente;
+    const preAnalisiVera = ReportIntegrita.preAnalisiBoxMappato;
+    ReportIntegrita.preAnalisiBoxMappato = async (records, elementoMappa, box) => ({ differenze: (differenzeDopo[box.id] || []).slice(), errors: [] });
+    try {
+        return await conGlobali({
+            Utility: { getDnaOfBox: (box) => box.dna },
+            showLoading: () => {},
+            hideLoading: () => {},
+            messaggioUtente: () => {},
+            schedaRef: { serveRiaggancioDalReport: () => false },
+            datiPrimarioPerConfronto: () => ({ compiledFields: [{ campo: "descrizione" }] })
+        }, () => report.boxSistematiFuoriDalReport(boxes, come));
+    }
+    finally {
+        ReportIntegrita.preAnalisiBoxMappato = preAnalisiVera;
+    }
+}
+
+test("IST-640: Reimpagina dalla pagina col report aperto: la riga pulita va fra i Risolti, l'altra resta aggiornata, un ridisegno solo", async () => {
+    const ambiente = reportPerInterventi();
+    const pulita = rigaDelReport("5612157", 11, [SEGNALAZIONE_FOTO("Margherita_BDP_2027.psd"), SEGNALAZIONE_FOTO("Logo_BDP.psd")]);
+    const sporca = rigaDelReport("3865507", 12, [SEGNALAZIONE_FOTO("Margherita_BDP_2027.psd"), SEGNALAZIONE_FOTO("Logo_BDP.psd")]);
+    ambiente.contenuto.recordCambiati.push(pulita, sporca);
+
+    const aggiornate = await interventoSuiBox(ambiente,
+        [boxRifatto(901, "5612157", 11), boxRifatto(902, "3865507", 12)],
+        "reimpaginaPagina",
+        { 902: [SEGNALAZIONE_FOTO("Logo_BDP.psd")] });
+
+    assert.strictEqual(aggiornate, 2);
+    assert.deepStrictEqual(ambiente.fatti.riletture, ["5612157:11", "3865507:12"]);
+    assert.deepStrictEqual(ambiente.contenuto.recordRisolti, [pulita]);
+    assert.strictEqual(pulita.risolto.come, "Reimpagina dalla pagina");
+    assert.strictEqual(pulita.risolto.segnalazioni.length, 2);
+    assert.deepStrictEqual(ambiente.contenuto.recordCambiati, [sporca]);
+    assert.deepStrictEqual(sporca.preAnalisi.differenze, [SEGNALAZIONE_FOTO("Logo_BDP.psd")]);
+    assert.strictEqual(sporca.risolto, undefined);
+    //Il report aperto si salva e si ridisegna una volta sola, alla fine, e il csv si riscrive.
+    assert.strictEqual(ambiente.fatti.salvataggi, 1);
+    assert.strictEqual(ambiente.fatti.ridisegni, 1);
+    assert.strictEqual(ambiente.fatti.csv, 1);
+    assert.strictEqual(ambiente.fatti.letture, 0);
+    //La versione precedente si cerca per ogni box rifatto.
+    assert.strictEqual(ambiente.fatti.cloni, 2);
+    assert.strictEqual(ambiente.report._azioneReportInCorso, false);
+});
+
+test("IST-640: col report chiuso si riscrive il suo file, la whitelist no, e lo stato in memoria torna com'era", async () => {
+    const ambiente = reportPerInterventi({ aperto: false });
+    const riga = rigaDelReport("6504550", 21, [SEGNALAZIONE_FOTO("Logo_BDP.psd")], "4");
+    ambiente.contenuto.recordCambiati.push(riga);
+
+    const aggiornate = await interventoSuiBox(ambiente, [boxRifatto(903, "6504550", 21, "4")], "azioneSulBox");
+
+    assert.strictEqual(aggiornate, 1);
+    assert.deepStrictEqual(ambiente.contenuto.recordRisolti, [riga]);
+    assert.strictEqual(riga.risolto.come, "Azione sul box");
+    assert.strictEqual(ambiente.fatti.file.length, 1);
+    assert.strictEqual(ambiente.fatti.file[0].dati, ambiente.contenuto);
+    assert.deepStrictEqual(ambiente.fatti.file[0].opzioni, { createdAt: "2026-12-24T08:00:00.000Z", uiPrefs: { tab: 1 } });
+    assert.strictEqual(ambiente.fatti.whitelist, 0);
+    assert.strictEqual(ambiente.fatti.salvataggi, 0);
+    assert.strictEqual(ambiente.fatti.ridisegni, 0);
+    assert.strictEqual(ambiente.report._confrontoReportState, ambiente.statoDiPrima);
+});
+
+test("IST-640: senza report salvato, o con la scheda aperta dal report, non si ricontrolla e non si scrive niente", async () => {
+    const senzaReport = reportPerInterventi({ aperto: false, salvato: false });
+    assert.strictEqual(await interventoSuiBox(senzaReport, [boxRifatto(904, "5612157", 11)], "reimpaginaPagina"), 0);
+    assert.strictEqual(senzaReport.fatti.letture, 1);
+    assert.deepStrictEqual(senzaReport.fatti.riletture, []);
+    assert.deepStrictEqual(senzaReport.fatti.file, []);
+    assert.strictEqual(senzaReport.report._confrontoReportState, senzaReport.statoDiPrima);
+
+    const dalReport = reportPerInterventi();
+    dalReport.contenuto.recordCambiati.push(rigaDelReport("5612157", 11, [SEGNALAZIONE_FOTO("x")]));
+    dalReport.report._schedaDalReport = { box: {} };
+    assert.strictEqual(await interventoSuiBox(dalReport, [boxRifatto(905, "5612157", 11)], "reimpaginaPagina"), 0);
+    assert.deepStrictEqual(dalReport.fatti.riletture, []);
+    assert.strictEqual(dalReport.fatti.salvataggi, 0);
+    assert.strictEqual(dalReport.contenuto.recordCambiati.length, 1);
+});
+
+test("IST-640: una riga gia' a posto alla nascita del report resta fra i Giusti; una risolta che torna con differenze torna nei Cambiati", async () => {
+    const ambiente = reportPerInterventi();
+    const giusta = rigaDelReport("2421798", 31, []);
+    const risolta = rigaDelReport("7700112", 32, []);
+    risolta.risolto = { come: "Scheda", quando: "2026-12-24T09:00:00.000Z", segnalazioni: [] };
+    ambiente.contenuto.recordGiusti.push(giusta);
+    ambiente.contenuto.recordRisolti.push(risolta);
+
+    await interventoSuiBox(ambiente,
+        [boxRifatto(906, "2421798", 31), boxRifatto(907, "7700112", 32)],
+        "reimpaginaPagina",
+        { 907: [SEGNALAZIONE_FOTO("Logo_BDP.psd")] });
+
+    assert.deepStrictEqual(ambiente.contenuto.recordGiusti, [giusta]);
+    assert.strictEqual(giusta.risolto, undefined);
+    assert.deepStrictEqual(ambiente.contenuto.recordRisolti, []);
+    assert.deepStrictEqual(ambiente.contenuto.recordCambiati, [risolta]);
+    assert.strictEqual(risolta.risolto, undefined);
+});
+
+test("IST-640: un box senza riga nel report non si ricontrolla, ma la sua versione precedente entra fra i box da eliminare", async () => {
+    const ambiente = reportPerInterventi();
+    ambiente.report._aggiungiVersionePrecedenteTenuta = (codiceGruppo, idRec) => {
+        ambiente.fatti.cloni++;
+        return codiceGruppo === "9990001" && String(idRec) === "41";
+    };
+
+    assert.strictEqual(await interventoSuiBox(ambiente, [boxRifatto(908, "9990001", 41)], "reimpaginaPagina"), 0);
+    assert.deepStrictEqual(ambiente.fatti.riletture, []);
+    assert.strictEqual(ambiente.fatti.cloni, 1);
+    assert.strictEqual(ambiente.fatti.salvataggi, 1);
+    assert.strictEqual(ambiente.fatti.ridisegni, 1);
+});
+
+test("IST-640: le referenze fra i Risolti non sono Nuove", () => {
+    const report = reportConCambiati([]);
+    report._confrontoReportState.report.recordRisolti.push(CON_SEGNALAZIONE("5612157"));
+    assert.deepStrictEqual(codiciNuovi(report, listaConCodici("5612157", "3865507")), ["3865507"]);
 });

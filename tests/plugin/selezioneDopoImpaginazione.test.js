@@ -99,7 +99,8 @@ test("l'azione sul box e il Fix del report lasciano selezionato il box che resta
     const scheda = sorgente("schedaRef.js");
     const cambio = corpoMembro(scheda, "    salvaCambioStrutturaleDo(params, saltaConfronto = false) {");
     assert.match(cambio, /var esitoConfronto = await confronti\.confrontoBox\(me\.refSelected\.item, res\.boxAggiunto, saltaConfronto === true, pluginMiddleware\.azioniSenzaVersionePrecedente\(\)\);/);
-    assert.match(cambio, /Utility\.selezionaBox\(esitoConfronto != null && esitoConfronto\.boxFinale != null \? esitoConfronto\.boxFinale : res\.boxAggiunto\);/);
+    //IST-640: il box rimasto si tiene in una variabile, per selezionarlo e mandarlo al Report Integrita'.
+    assert.match(cambio, /var boxRimasto = esitoConfronto != null && esitoConfronto\.boxFinale != null \? esitoConfronto\.boxFinale : res\.boxAggiunto;\s*Utility\.selezionaBox\(boxRimasto\);/);
 
     const report = sorgente("reportIntegrita/reportIntegrita.js");
     const fix = corpoMembro(report, "    async _fixElemento(payloadId, payload) {");
