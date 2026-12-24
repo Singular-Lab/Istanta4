@@ -6,6 +6,8 @@
 ///   copiaTestoDelCampo                   il testo di una casella del box nuovo, con la sua
 ///                                        formattazione, nella casella del box vecchio
 ///   misureDelNuovoSeInOverflow           la casella in overflow prende le misure del box nuovo
+///   pianoOrdineDuplicati                 a che livello vanno gli elementi presi dal box nuovo
+///   riordinaDuplicati                    li porta a quel livello nel box vecchio
 ///   confrontoBoxCompiledFieldPreAnalisi  un box e i suoi record: cosa non corrisponde piu'
 ///   pagineDellIntervallo                 le pagine di un intervallo come "1,3-5", o perche' non vale
 ///   mappaturaImpaginato                  la mappa di cio' che e' impaginato, pagina per pagina
@@ -322,6 +324,9 @@ const confronti = {
                         box1Duplicate.ungroup();
                         newGroup.label = oldLabel;
                         box1Duplicate = newGroup;
+                        //IST-645: i duplicati vanno al livello che avevano nel box rifatto. Prima restavano dove
+                        //li metteva InDesign: LBL_Titolari dietro gruppo_base, i prezzi sotto la base.
+                        confronti.riordinaDuplicati(box1Duplicate, box2, listDuplicati);
 
     
                         // let page = box1Duplicate.parentPage;
@@ -413,6 +418,106 @@ const confronti = {
         } catch (error) {
             console.error(error);
             return { boxFinale: null };
+        }
+    },
+
+    /// IST-645: dove collocare, nel box tenuto dal confronto, gli elementi presi dal box rifatto.
+    /// etichetteRifatto sono le etichette dei figli diretti del box rifatto in ordine di livello (la
+    /// prima davanti, l'ultima dietro, come pageItems di InDesign); etichetteDuplicate quelle degli
+    /// elementi aggiunti; etichettePresenti quelle dei figli del box tenuto. Per ogni elemento
+    /// aggiunto, dal piu' arretrato, il riferimento e' il primo elemento gia' al suo posto che nel
+    /// box rifatto gli stava dietro (e l'elemento va subito davanti) o, se non ce n'e', il primo che
+    /// gli stava davanti (e va subito dietro). Gli elementi gia' collocati fanno da riferimento ai
+    /// successivi. Restituisce [{ etichetta, riferimento, posizione: "davanti" | "dietro" }].
+    pianoOrdineDuplicati(etichetteRifatto, etichetteDuplicate, etichettePresenti) {
+        const ordine = Array.isArray(etichetteRifatto) ? etichetteRifatto : [];
+        const daCollocare = new Set((etichetteDuplicate || []).filter(e => e));
+        const alSuoPosto = new Set((etichettePresenti || []).filter(e => e && !daCollocare.has(e)));
+        const piano = [];
+        const collocate = new Set();
+        const primoAlSuoPosto = (da, passo, etichetta) => {
+            for (let j = da; j >= 0 && j < ordine.length; j += passo) {
+                if (ordine[j] && ordine[j] !== etichetta && alSuoPosto.has(ordine[j])) {
+                    return ordine[j];
+                }
+            }
+            return null;
+        };
+        for (let i = ordine.length - 1; i >= 0; i--) {
+            const etichetta = ordine[i];
+            if (!etichetta || !daCollocare.has(etichetta) || collocate.has(etichetta)) {
+                continue;
+            }
+            collocate.add(etichetta);
+            const dietro = primoAlSuoPosto(i + 1, 1, etichetta);
+            const davanti = dietro == null ? primoAlSuoPosto(i - 1, -1, etichetta) : null;
+            if (dietro != null) {
+                piano.push({ etichetta: etichetta, riferimento: dietro, posizione: "davanti" });
+            }
+            else if (davanti != null) {
+                piano.push({ etichetta: etichetta, riferimento: davanti, posizione: "dietro" });
+            }
+            alSuoPosto.add(etichetta);
+        }
+        return piano;
+    },
+
+    /// IST-645: porta gli elementi aggiunti dal confronto (duplicati del box rifatto, figli diretti
+    /// del box tenuto) al livello che avevano nel box rifatto, secondo pianoOrdineDuplicati. Cosi'
+    /// gruppo_base resta dietro le foto e i prezzi e le etichette aggiunti non finiscono dietro la
+    /// base. Uno spostamento che non riesce si salta, scritto in console. Restituisce il piano.
+    riordinaDuplicati(boxTenuto, boxRifatto, duplicati, etichettaDi) {
+        try {
+            const validi = (duplicati || []).filter(d => d != null && d.isValid);
+            if (validi.length === 0 || boxTenuto == null || !boxTenuto.isValid || boxRifatto == null || !boxRifatto.isValid) {
+                return [];
+            }
+            const etichetta = item => {
+                try {
+                    const label = item.label;
+                    if (typeof etichettaDi === "function") {
+                        return etichettaDi(label) || "";
+                    }
+                    return (typeof Utility !== "undefined" ? Utility.parseLabel(label) : label) || "";
+                }
+                catch (e) {
+                    return "";
+                }
+            };
+            const figli = box => box.pageItems.everyItem().getElements();
+            const idDuplicati = new Set(validi.map(d => d.id));
+            const figliTenuto = figli(boxTenuto);
+            const piano = confronti.pianoOrdineDuplicati(
+                figli(boxRifatto).map(etichetta),
+                validi.map(etichetta),
+                figliTenuto.filter(f => !idDuplicati.has(f.id)).map(etichetta));
+            piano.forEach(voce => {
+                const item = figliTenuto.find(f => f.isValid && idDuplicati.has(f.id) && etichetta(f) === voce.etichetta)
+                    || validi.find(d => d.isValid && etichetta(d) === voce.etichetta);
+                const riferimento = item == null ? null
+                    : figliTenuto.find(f => f.isValid && f.id !== item.id && etichetta(f) === voce.riferimento);
+                if (item == null || riferimento == null) {
+                    return;
+                }
+                try {
+                    if (voce.posizione === "davanti") {
+                        item.bringToFront(riferimento);
+                    }
+                    else {
+                        item.sendToBack(riferimento);
+                    }
+                    console.log("IST-645: " + voce.etichetta + " " + voce.posizione + " a " + voce.riferimento);
+                }
+                catch (e) {
+                    console.error("IST-645: " + voce.etichetta + " non spostato " + voce.posizione + " a " + voce.riferimento);
+                    console.error(e);
+                }
+            });
+            return piano;
+        }
+        catch (error) {
+            console.error(error);
+            return [];
         }
     },
 
