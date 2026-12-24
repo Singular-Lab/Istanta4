@@ -721,7 +721,7 @@ const ReportIntegrita = {
 
         const guscio = VistaAffiancata.creaColonna({
             id: this.ID_COLONNA,
-            titolo: "Report Confronto",
+            titolo: "Report Integrità",
             azioni: [azioni],
             scorre: false,
             alChiudi: async () => {
@@ -2104,7 +2104,7 @@ const ReportIntegrita = {
                 indesignEvents.setBusy(true);
             }
 
-            Modali.apriModal("dialogConfrontoReport", "Report Confronto", false, ["pulsantiTestataConfronto"]);
+            Modali.apriModal("dialogConfrontoReport", "Report Integrità", false, ["pulsantiTestataConfronto"]);
             this._formaReport = "popup";
         }
 
@@ -2124,7 +2124,7 @@ const ReportIntegrita = {
                 btnScaricaCsv = document.createElement("div");
                 btnScaricaCsv.id = idScaricaCsv;
                 btnScaricaCsv.textContent = "Scarica CSV";
-                Tooltip.impostaTooltip(btnScaricaCsv, "Scarica il report confronto in formato CSV");
+                Tooltip.impostaTooltip(btnScaricaCsv, "Scarica il report integrità in formato CSV");
 
                 const closeButton = affiancato ? null : document.getElementById("closeModalConfronto");
                 if (closeButton) {
@@ -2134,7 +2134,7 @@ const ReportIntegrita = {
                 }
             }
 
-            Tooltip.impostaTooltip(btnScaricaCsv, "Scarica il report confronto in formato CSV");
+            Tooltip.impostaTooltip(btnScaricaCsv, "Scarica il report integrità in formato CSV");
             this._stilePulsanteTestata(btnScaricaCsv);
             btnScaricaCsv.onclick = async () => await this.scaricaReportConfrontoCsv(this._confrontoReportState?.report || reportData);
 
@@ -2984,7 +2984,7 @@ const ReportIntegrita = {
             const filePath = await this._scriviTestoUtf8(cartella, nomeFile, testo);
             this._csvDelReportCorrente = filePath;
 
-            messaggioUtente((automatico ? "Report confronto salvato in CSV: " : "Report confronto scaricato in CSV: ") + filePath, "success", false, 10);
+            messaggioUtente((automatico ? "Report integrità salvato in CSV: " : "Report integrità scaricato in CSV: ") + filePath, "success", false, 10);
             return filePath;
         } catch (err) {
             console.error("Errore durante lo scaricamento del report CSV:", err);
@@ -4739,6 +4739,11 @@ const ReportIntegrita = {
         //     return;
         // }
 
+        //IST-636: la griglia la sceglie l'operatore, nessuna e' preselezionata.
+        if (!this._grigliaNuoviScelta()) {
+            return;
+        }
+
         if (!state.libreriaCorrente || !state.libreriaCorrente.isValid) {
             console.error("Libreria selezionata non valida.");
             return;
@@ -4978,6 +4983,18 @@ const ReportIntegrita = {
         if (!value) return "";
 
         return value.replace(/_(DX|SX)$/i, "");
+    },
+
+    /// IST-636: true se l'operatore ha scelto una griglia nella tendina del pannello Nuovi;
+    /// altrimenti lo avvisa e risponde false. La tendina parte da "Scegli griglia" (valore vuoto).
+    _grigliaNuoviScelta() {
+        const state = this._confrontoNuoviState;
+        const scelta = String(state?.pickerLibreria?.value || state?.selectedLibraryItemName || "").trim();
+        if (scelta) {
+            return true;
+        }
+        messaggioUtente("Scegli prima la griglia per impaginare in coda", "warning", false, 4);
+        return false;
     },
 
     _getSelectedLibraryAssetNuovi() {
@@ -5983,7 +6000,7 @@ const ReportIntegrita = {
                         + statisticheHash.risposte + " riusati dalla cache)");
 
                     var reportFilePath = ReportIntegrita.percorsoFileReport(idKitLavorazione);
-                    messaggioUtente("Report confronto creato con successo: " + reportFilePath, "success", false, 10);
+                    messaggioUtente("Report integrità creato con successo: " + reportFilePath, "success", false, 10);
                     ReportIntegrita.assegnaSegnalazioniAlReport(reportObj, letteSegnalazioni);
                     ReportIntegrita.compilaReportConfronto(reportObj);
 

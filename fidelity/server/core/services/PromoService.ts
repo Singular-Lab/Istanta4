@@ -19,6 +19,7 @@ import {
   MenaboLayoutSalvato,
   SaveMenaboLayoutRequest,
 } from '../../../lib/types';
+import { leggiContestoAccesso } from '../accessi/contestoAccesso';
 import type { IAgenziaLib } from '../agenzia_lib/types';
 import config from '../config';
 import { sequelize } from '../db';
@@ -144,6 +145,14 @@ export function urlInternoFidelity(baseUrl: string, percorso: string): string | 
   }
 }
 
+/** Il percorso con ?idGdo= della GDO indicata, al posto di un eventuale idGdo gia' presente. */
+function conIdGdo(percorso: string, idGdo: string): string {
+  const [base, query] = percorso.split('?', 2);
+  const parametri = new URLSearchParams(query);
+  parametri.set('idGdo', idGdo);
+  return `${base}?${parametri}`;
+}
+
 export class PromoService implements IPromoService {
   constructor(
     private webPliantService: IWebPliantService,
@@ -197,20 +206,24 @@ export class PromoService implements IPromoService {
   /**
    * Chiamata runtime del contesto verso Fidelity stessa (url che inizia con "."). Porta
    * l'Authorization dell'utente e la firma interna, quindi parte solo verso un percorso relativo
-   * di Fidelity: un URL assoluto viene rifiutato senza chiamarlo.
+   * di Fidelity: un URL assoluto viene rifiutato senza chiamarlo. La richiesta firmata non ha la
+   * sessione dell'utente, quindi la sua GDO viaggia in ?idGdo=: senza, le route filtrate per GDO
+   * rispondono con un elenco vuoto.
    */
   private async eseguiChiamataInterna(req: ExpressRequest, chiamata: { url: string; metodo?: string; body?: unknown }): Promise<any> {
-    const relativeUrl = chiamata.url.replace(/^\./, ''); // Rimuovi il punto iniziale
+    const percorso = chiamata.url.replace(/^\./, ''); // Rimuovi il punto iniziale
     const baseUrl = config.VITE_API_URL.split("/api")[0] || 'http://localhost:3000';
-    const url = urlInternoFidelity(baseUrl, relativeUrl);
-    if (!url) {
-      log.warn('Chiamata runtime del contesto rifiutata: non e un percorso relativo di Fidelity', { url: destinazioneDi(relativeUrl) });
+    if (!urlInternoFidelity(baseUrl, percorso)) {
+      log.warn('Chiamata runtime del contesto rifiutata: non e un percorso relativo di Fidelity', { url: destinazioneDi(percorso) });
       throw wrapApiError(new Error('Chiamata runtime del contesto non ammessa'), {
         message: 'Chiamata runtime del contesto non ammessa',
         service: 'INTERNAL',
         endpoint: 'chiamata_runtime del contesto'
       });
     }
+    const idGdo = (await leggiContestoAccesso(req))?.idGdo;
+    const relativeUrl = idGdo ? conIdGdo(percorso, idGdo) : percorso;
+    const url = baseUrl + relativeUrl;
     const method = chiamata.metodo || 'GET';
     const body = chiamata.body ? JSON.stringify(chiamata.body) : undefined;
     const headers = this.buildInternalRequestHeaders(req, method, relativeUrl);
