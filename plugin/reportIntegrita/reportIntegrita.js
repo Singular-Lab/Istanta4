@@ -1951,6 +1951,26 @@ const ReportIntegrita = {
         return null;
     },
 
+    /// IST-650: i Nuovi si calcolano per differenza da chi nel report c'e' gia'. Una riga che esce
+    /// dai Cambiati con il suo box ancora in pagina (Risolvi segnalazione, Reimpagina box) resta
+    /// nel report fra i Giusti, che nessuna scheda mostra: altrimenti al ridisegno dopo la
+    /// referenza tornerebbe fra i Nuovi. Si salva col report, quindi vale anche riaprendolo.
+    _tieniNelReportFraIGiusti(record) {
+        const state = this._confrontoReportState;
+        if (state == null || state.report == null || record == null) {
+            return false;
+        }
+
+        const daTenere = record._fullReportRecord || record;
+        state.report.recordGiusti = Array.isArray(state.report.recordGiusti) ? state.report.recordGiusti : [];
+        if (state.report.recordGiusti.some(item => item === daTenere || this._sameReportRecord(item, daTenere))) {
+            return false;
+        }
+
+        state.report.recordGiusti.push(daTenere);
+        return true;
+    },
+
     _rimuoviRecordDalReport(record) {
         const state = this._confrontoReportState;
         if (state == null || state.report == null) {
@@ -3688,6 +3708,8 @@ const ReportIntegrita = {
         await this._dissolviRiga(payloadId);
 
         this._removeRecordFromArray(state.report?.[key], recordRisolto);
+        //IST-650: il box resta in pagina, la referenza non e' una Nuova.
+        this._tieniNelReportFraIGiusti(recordRisolto);
         this._removeConfrontoPayload(payloadId);
         this._saveCurrentReportAndWhitelist();
         this._refreshConfrontoReportUi();
@@ -4180,6 +4202,8 @@ const ReportIntegrita = {
                 await this._dissolviRiga(payloadId);
                 const key = this._getReportCategoryFromTipo(payload?.tipo);
                 this._removeRecordFromArray(this._confrontoReportState?.report?.[key], record);
+                //IST-650: il box e' stato rifatto, quindi e' in pagina: la referenza non e' una Nuova.
+                this._tieniNelReportFraIGiusti(record);
                 this._removeConfrontoPayload(payloadId);
             }
             else {
