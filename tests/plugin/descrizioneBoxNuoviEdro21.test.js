@@ -296,3 +296,87 @@ test("nel BOX114 la traccia della base resta ma nessuna regola di allineamento l
         assert.ok(evita(voce(kit, "BOX130").allineamenti.find(r => r.nomeGruppo === "Campi_DX")));
     }
 });
+
+/* ---- IST-653: le caselle di un logo non si stringono ---- */
+
+//Un gruppo finto: i bounds sono l'unione dei figli, move sposta tutti i figli, allPageItems li da' tutti,
+//anche quelli dei gruppi annidati, e ogni figlio conosce il suo parent.
+let prossimoId = 1000;
+class Gruppo {
+    constructor(label, figli) {
+        this.label = label;
+        this.id = prossimoId++;
+        this.isValid = true;
+        this.figli = figli;
+        figli.forEach(f => {
+            f.parent = this;
+            if (f.id == null) {
+                f.id = prossimoId++;
+            }
+        });
+    }
+    get allPageItems() {
+        return this.figli.flatMap(f => [f].concat(f instanceof Gruppo ? f.allPageItems : []));
+    }
+    get geometricBounds() {
+        const b = this.figli.map(f => f.geometricBounds);
+        return [Math.min(...b.map(x => x[0])), Math.min(...b.map(x => x[1])), Math.max(...b.map(x => x[2])), Math.max(...b.map(x => x[3]))];
+    }
+    move(_, delta) {
+        this.figli.forEach(f => f.move(undefined, delta));
+    }
+}
+
+//Il logo attributo italiano di Edro21 come lo piazza l'impaginazione: lo scudetto e la casella soggetto_IT,
+//larga quanto lo scudetto (14,28 mm), con "latte / italiano" centrato: la riga piu' lunga e' 10,78 mm.
+function logoAttributoItaliano(sinistra) {
+    const scudetto = oggetto("", [10, sinistra, 21.1, sinistra + 14.28]);
+    const centro = sinistra + 7.14;
+    const testo = new TextFrame("soggetto_IT", [14.55, sinistra, 19.65, sinistra + 14.28], [[centro - 2.6, centro + 2.6], [centro - 5.39, centro + 5.39]], 10.78);
+    return { logo: new Gruppo("foto_extra$logo_attributo_it$tipo_3", [new Gruppo("attributo_IT", [scudetto]), testo]), testo: testo };
+}
+
+test("IST-653: il logo che esce dalla griglia non si fa stringere la casella del testo", () => {
+    //Nasce 3,25 mm oltre il limite sinistro: prima la casella si stringeva a 11,03 mm e il testo andava a destra.
+    const { logo, testo } = logoAttributoItaliano(-3.25);
+    const lato = CssFramework.latiGriglia.find(l => l.indice === 1);
+
+    assert.strictEqual(CssFramework.stringiTestiDelGruppo(logo, 0, lato), false);
+    assert.deepStrictEqual(testo.geometricBounds, [14.55, -3.25, 19.65, 11.03], "la casella resta larga quanto lo scudetto");
+    assert.deepStrictEqual(CssFramework.caselleDiTesto(logo, false), []);
+});
+
+test("IST-653: una casella dentro un logo annidato in un altro gruppo non si stringe, le altre si'", () => {
+    const { logo, testo } = logoAttributoItaliano(-3.25);
+    //Un info pack quasi vuoto, come nel gruppo del prezzo: lui si stringe come prima.
+    const infoPack = new TextFrame("prezzo_info_pack", [30, -3, 35, 20], [[2, 20]], 15);
+    const gruppo = new Gruppo("gruppo_prezzo", [logo, infoPack]);
+    const lato = CssFramework.latiGriglia.find(l => l.indice === 1);
+
+    assert.deepStrictEqual(CssFramework.caselleDiTesto(gruppo, false), [infoPack]);
+    assert.strictEqual(CssFramework.stringiTestiDelGruppo(gruppo, 0, lato), true);
+    assert.deepStrictEqual(infoPack.geometricBounds, [30, 0, 35, 20], "l'info pack si stringe fino al limite");
+    assert.deepStrictEqual(testo.geometricBounds, [14.55, -3.25, 19.65, 11.03], "il testo del logo resta com'era");
+});
+
+test("IST-653: con stringiTesti nell'evita traccia il logo si sposta intero, col testo al suo posto", () => {
+    conBase((inset) => {
+        //Le righe cominciano dentro il limite della traccia: una casella qualsiasi si stringerebbe.
+        const { logo, testo } = logoAttributoItaliano(-1);
+        assert.ok(testo.righe.every(r => r[0] > inset));
+
+        CssFramework.fixCollisioneTracciaBase({}, blocco(logo), { ...IMPOSTAZIONI, stringiTesti: true }, CssFramework.latiTracciaBaseTutti());
+
+        assert.ok(vicino(testo.geometricBounds[3] - testo.geometricBounds[1], 14.28), "la casella non si stringe");
+        assert.ok(vicino(logo.geometricBounds[1], inset), "il logo rientra spostandosi");
+        assert.ok(vicino(testo.geometricBounds[1], logo.geometricBounds[1]), "il testo resta allineato allo scudetto");
+    });
+});
+
+test("IST-653: eFotoExtra riconosce i loghi dall'etichetta, anche illeggibile", () => {
+    assert.strictEqual(CssFramework.eFotoExtra({ label: "foto_extra$logo_attributo_it$tipo_3" }), true);
+    assert.strictEqual(CssFramework.eFotoExtra({ label: "foto_extra_finta" }), false);
+    assert.strictEqual(CssFramework.eFotoExtra({ label: "gruppo_prezzo" }), false);
+    assert.strictEqual(CssFramework.eFotoExtra(null), false);
+    assert.strictEqual(CssFramework.eFotoExtra({ get label() { throw new Error("illeggibile"); } }), false);
+});
