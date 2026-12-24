@@ -29,7 +29,7 @@ function porzione(groupId: string, quante: number, extra: { da?: number; unioneI
         label: groupId,
         colorIdx: 0,
         recordKeys: numeri.map(n => `${groupId}-${n}`),
-        records: numeri.map(n => ({ "Referenza.Codice": `${groupId}-${n}` })),
+        records: numeri.map((n): Record<string, string> => ({ "Referenza.Codice": `${groupId}-${n}` })),
         recordCount: quante,
         ...(extra.unioneId ? { unioneId: extra.unioneId } : {}),
     };
@@ -199,5 +199,71 @@ describe("pagina scelta dal menu del tasto destro", () => {
         expect(screen.getByRole("option", { name: /Pagina 5, bloccata da COPERTINA/ })).toBeDisabled();
         expect(screen.getByRole("option", { name: /Pagina 7, 0 referenze su 12/ })).toBeEnabled();
         expect(screen.getByRole("button", { name: "Sposta" })).toBeDisabled();
+    });
+});
+
+describe("lista aggiornata con il menabò aperto", () => {
+    const CAMPI = ["Scatto.CodiceGruppo", "Referenza.Codice"];
+    const conLista = (...codici: string[]): MenaboRisultatoCanale => ({
+        ...canale,
+        raggruppamento: [{
+            nome_campo: "tema",
+            valore_campo: "SPRINT",
+            conteggio: codici.length,
+            records: codici.map(c => ({ "Scatto.CodiceGruppo": c, "Referenza.Codice": c.split(",")[0], tema: "SPRINT" })),
+            chiavi_sottogruppi: [],
+        }],
+    });
+    const sourceKey = JSON.stringify([DIVISIONE, "tema", "SPRINT", 0]);
+    const chiave = (posizione: number) => JSON.stringify([sourceKey, posizione]);
+    const salvato = () => layout({
+        3: [{
+            ...porzione("SPRINT", 1),
+            sourceKey,
+            recordKeys: [chiave(0)],
+            records: [{ "Scatto.CodiceGruppo": "100,200", "Referenza.Codice": "100", tema: "SPRINT" }],
+        }],
+    });
+
+    function apriConLista(prima: MenaboRisultatoCanale) {
+        const onHydratedRecordsChange = vi.fn();
+        const onSaveLayout = vi.fn<(divisione: MenaboLayoutDivisioneSalvata) => void>();
+        const onDirtyChange = vi.fn();
+        const savedLayout = salvato();
+        const vista = (lista: MenaboRisultatoCanale) => (
+            <MenaboCanvas
+                idPromo="P1"
+                canaleSelezionato={lista}
+                campiIdentita={CAMPI}
+                savedLayout={savedLayout}
+                onHydratedRecordsChange={onHydratedRecordsChange}
+                onSaveLayout={onSaveLayout}
+                onDirtyChange={onDirtyChange}
+            />
+        );
+        const { rerender } = render(vista(prima));
+        return { onHydratedRecordsChange, onSaveLayout, onDirtyChange, aggiorna: (lista: MenaboRisultatoCanale) => rerender(vista(lista)) };
+    }
+
+    it("ricollega le referenze senza perdere lo spostamento non salvato, e lo può annullare", async () => {
+        const { aggiorna, onHydratedRecordsChange, onSaveLayout } = apriConLista(conLista("100,200"));
+        trascina("SPRINT", 3, 7);
+
+        aggiorna(conLista("50", "100,200,300"));
+
+        expect(contenuto(7)).toEqual([["SPRINT", 1]]);
+        expect(onHydratedRecordsChange).toHaveBeenLastCalledWith(DIVISIONE, [{ sourceKey, recordKeys: [chiave(1)] }]);
+        fireEvent.click(screen.getByRole("button", { name: /^Salva/ }));
+        await waitFor(() => expect(onSaveLayout).toHaveBeenCalled());
+        expect(onSaveLayout.mock.calls[0][0].pages[6].groups[0].records[0]["Scatto.CodiceGruppo"]).toBe("100,200,300");
+
+        fireEvent.click(screen.getByRole("button", { name: /^Annulla/ }));
+        expect(contenuto(3)).toEqual([["SPRINT", 1]]);
+        expect(onHydratedRecordsChange).toHaveBeenLastCalledWith(DIVISIONE, [{ sourceKey, recordKeys: [chiave(1)] }]);
+    });
+
+    it("riaperto con una lista aggiornata risulta da salvare, con la stessa lista no", () => {
+        expect(apriConLista(conLista("100,200")).onDirtyChange).toHaveBeenLastCalledWith(false);
+        expect(apriConLista(conLista("100,200,300")).onDirtyChange).toHaveBeenLastCalledWith(true);
     });
 });
