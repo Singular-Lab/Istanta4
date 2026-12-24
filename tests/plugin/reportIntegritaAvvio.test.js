@@ -360,3 +360,32 @@ test('la scheda di un derivato segue la regola di sempre anche con un idRec estr
     assert.strictEqual(avvio.boxDellaScheda(1080312, 1080312, false, null), true);
     assert.strictEqual(avvio.boxDellaScheda(1080312, 10, false, null), false);
 });
+
+/* ---- IST-648: lo stato del report per la domanda prima dell'esportazione verso Correggo ---- */
+
+test('senza report salvato, o con la data illeggibile, il report non risulta fatto', () => {
+    for (const createdAt of [null, undefined, '', 'non una data']) {
+        assert.deepStrictEqual(avvio.statoReportPrimaDiCorreggo(createdAt, adesso), { fatto: false, data: null, vecchio: false }, String(createdAt));
+    }
+});
+
+test('un report recente risulta fatto con la sua data, non vecchio', () => {
+    const createdAt = new Date(2026, 8, 21, 11, 0, 0).toISOString();
+    const stato = avvio.statoReportPrimaDiCorreggo(createdAt, adesso);
+    assert.strictEqual(stato.fatto, true);
+    assert.strictEqual(stato.vecchio, false);
+    assert.strictEqual(stato.data.getTime(), new Date(createdAt).getTime());
+});
+
+test('un report di piu\' di due ore risulta fatto ma vecchio, anche oltre le quattro ore', () => {
+    //La soglia e' quella della riapertura del report (ORE_REPORT_VECCHIO); oltre le quattro ore la
+    //riapertura non chiede piu', ma qui il report c'e' comunque e si dice quando e' stato fatto.
+    for (const ore of [2.5, 5, 48]) {
+        const createdAt = new Date(adesso.getTime() - ore * 60 * 60 * 1000).toISOString();
+        const stato = avvio.statoReportPrimaDiCorreggo(createdAt, adesso);
+        assert.strictEqual(stato.fatto, true, String(ore));
+        assert.strictEqual(stato.vecchio, true, String(ore));
+    }
+    const dueOre = new Date(adesso.getTime() - 2 * 60 * 60 * 1000).toISOString();
+    assert.strictEqual(avvio.statoReportPrimaDiCorreggo(dueOre, adesso).vecchio, false);
+});

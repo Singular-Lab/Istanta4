@@ -244,3 +244,66 @@ test("le quattro regole pure si caricano sotto Node senza aiuti", () => {
 test("le funzioni arrivate da indexNew non compaiono mai nude, nemmeno passate come valore", () => {
     assert.deepStrictEqual(nomiNudi(DA_INDEXNEW), []);
 });
+
+/* ---- IST-648: la domanda del Report Integrita' prima dell'esportazione verso Correggo ---- */
+
+//Il report vero, con lettura del file, finestra e avvio finti: si registra cosa succede.
+function reportPerCorreggo(reportLocale, risposta) {
+    const { ReportIntegrita } = caricaConStub();
+    const fatti = { domanda: null, pulsanti: null, avviato: null };
+    const report = Object.create(ReportIntegrita);
+    report.leggiReportIntegritaLocale = () => reportLocale;
+    report._confirmTreAzioniReport = async (messaggio, azioni) => {
+        fatti.domanda = messaggio;
+        fatti.pulsanti = azioni.map(a => a.value + ":" + a.label);
+        return risposta;
+    };
+    report.avviaReportIntegrita = async (idKit) => { fatti.avviato = idKit; };
+    return { report, fatti };
+}
+
+test("prima di Correggo la domanda offre Vai al Report Integrità, Esporta comunque e Annulla", async () => {
+    const { report, fatti } = reportPerCorreggo(null, "annulla");
+    await report.chiediReportPrimaDiCorreggo(77);
+    assert.deepStrictEqual(fatti.pulsanti, ["vai:Vai al Report Integrità", "esporta:Esporta comunque", "annulla:Annulla"]);
+    assert.match(fatti.domanda, /^Prima di esportare per Correggo, hai fatto il Report Integrità\?/);
+});
+
+test("Esporta comunque lascia proseguire l'export senza avviare il report", async () => {
+    const { report, fatti } = reportPerCorreggo(null, "esporta");
+    assert.strictEqual(await report.chiediReportPrimaDiCorreggo(77), true);
+    assert.strictEqual(fatti.avviato, null);
+});
+
+test("Vai al Report Integrità avvia il report della lavorazione e non esporta", async () => {
+    const { report, fatti } = reportPerCorreggo(null, "vai");
+    assert.strictEqual(await report.chiediReportPrimaDiCorreggo(77), false);
+    assert.strictEqual(fatti.avviato, 77);
+});
+
+test("Annulla non esporta e non avvia il report", async () => {
+    const { report, fatti } = reportPerCorreggo(null, "annulla");
+    assert.strictEqual(await report.chiediReportPrimaDiCorreggo(77), false);
+    assert.strictEqual(fatti.avviato, null);
+});
+
+test("la domanda dice quando e' stato fatto l'ultimo report, o che non c'e'", async () => {
+    const createdAt = new Date(2026, 11, 23, 15, 40, 12).toISOString();
+    const conReport = reportPerCorreggo({ createdAt }, "annulla");
+    await conReport.report.chiediReportPrimaDiCorreggo(77);
+    assert.match(conReport.fatti.domanda, /Ultimo report di questa lavorazione: <span style="[^"]*">23\/12\/2026, 15:40:12<\/span>/);
+
+    const senza = reportPerCorreggo(null, "annulla");
+    await senza.report.chiediReportPrimaDiCorreggo(77);
+    assert.match(senza.fatti.domanda, /Per questa lavorazione non c'è un Report Integrità salvato\./);
+    assert.doesNotMatch(senza.fatti.domanda, /Ultimo report/);
+});
+
+test("la data del report va in rosso solo oltre le due ore", () => {
+    const { ReportIntegrita } = caricaConStub();
+    const data = new Date(2026, 11, 23, 15, 40, 12);
+    const recente = ReportIntegrita.testoReportPrimaDiCorreggo({ fatto: true, data, vecchio: false });
+    const vecchio = ReportIntegrita.testoReportPrimaDiCorreggo({ fatto: true, data, vecchio: true });
+    assert.match(recente, /<span style="color:#111;">23\/12\/2026, 15:40:12<\/span>/);
+    assert.match(vecchio, /<span style="color:#b00020;font-weight:700;">23\/12\/2026, 15:40:12<\/span>/);
+});
