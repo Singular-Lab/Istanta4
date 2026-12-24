@@ -23,10 +23,12 @@ namespace Istanta.Controllers
         private readonly string olympusServerUrl;
         private readonly IDbContextFactory<edro21_dbContext> _dbContextFactory;
         private readonly string[] ext_post_lavorazione;
+        private readonly IDbContextFactory<Istanta.Models_2.Edro21_DbContext2> _dbContextFactory2;
 
-        public SchedaArticoloController(ILogger<MeccanicheController> logger, IConfiguration configuration, IOptions<PathExternal> external_lib, IOptions<FicoConfig> olConfig, IDbContextFactory<edro21_dbContext> dbContextFactory, IOptions<SyncOptions> sync_options)
+        public SchedaArticoloController(ILogger<MeccanicheController> logger, IConfiguration configuration, IOptions<PathExternal> external_lib, IOptions<FicoConfig> olConfig, IDbContextFactory<edro21_dbContext> dbContextFactory, IOptions<SyncOptions> sync_options, IDbContextFactory<Istanta.Models_2.Edro21_DbContext2> dbContextFactory2)
         {
             this._dbContextFactory = dbContextFactory;
+            this._dbContextFactory2 = dbContextFactory2;
             this.ctx = this._dbContextFactory.CreateDbContext();
             //this.ctx = new edro21_dbContext(configuration.GetConnectionString("IstandaConnectionDb")!);
             _logger = logger;
@@ -317,6 +319,7 @@ namespace Istanta.Controllers
 
             this.ctx.ArticoliFotos.Remove(foto);
             await this.ctx.SaveChangesAsync();
+            InvalidaKitDelCodice(codice);
             Console.WriteLine($"SchedaArticolo/DeleteFoto: eliminata la foto {foto.Id} ({foto.NomeReale}) dell'articolo {codice}");
 
             return Ok(new { esito = true, error = (string?)null });
@@ -336,6 +339,7 @@ namespace Istanta.Controllers
                 var el = artItem.ArticoliFotos!.First(f=>f.GuidId == guidId);
                 el.DataModifica = DateTime.Now;
                 ctx.SaveChanges();
+                InvalidaKitDelCodice(codice);
             }
 
             return Ok();
@@ -372,8 +376,26 @@ namespace Istanta.Controllers
             foto.Canale = destinazione.canale;
             foto.DataModifica = DateTime.Now;
             ctx.SaveChanges();
+            InvalidaKitDelCodice(codice);
 
             return Ok();
+        }
+
+        /// IST-578: una foto rimessa in uso, spostata di area/canale o eliminata cambia la foto che le
+        /// lavorazioni con questa referenza scaricano: le liste del kit in cache dei tracciati che la
+        /// contengono non valgono piu', come dopo le operazioni di SyncFoto e il caricamento
+        /// dall'Archivio. Un errore qui non fa fallire l'operazione, che e' gia' salvata.
+        private void InvalidaKitDelCodice(string? codice)
+        {
+            try
+            {
+                using var ctx2 = this._dbContextFactory2.CreateDbContext();
+                GenerazioniCacheKit.InvalidaDeiCodici(ctx2.PromoTracciatiRecords, new[] { codice });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("SchedaArticolo: cache della lista del kit non invalidata per " + codice + " -> " + ex.Message);
+            }
         }
     }
 }
