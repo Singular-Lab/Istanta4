@@ -6552,6 +6552,24 @@ const schedaRef = {
     /// restano 15px. Un componente Spectrum non ci sta, cresce e spinge il codice fuori dal
     /// fondo scuro, che di 25px resta. Quindi uno span alto quanto l'icona della copia, che
     /// in quella riga convive da sempre: e' la misura che la barra tollera.
+    /// IST-647: il segnalino appena calcolato va anche al Report Integrita': affiancato, se la scheda e'
+    /// sul box che il report segue e il segnalino e' cambiato, la riga del box si ricontrolla
+    /// (ReportIntegrita.segnalinoDellaScheda). Senza report, o se l'avviso non riesce, la scheda non
+    /// cambia niente.
+    avvisaReportDelSegnalino(dati) {
+        try {
+            if (typeof ReportIntegrita === "undefined" || ReportIntegrita == null || typeof ReportIntegrita.segnalinoDellaScheda !== "function") {
+                return false;
+            }
+            const box = this.refSelected != null ? this.refSelected.item : null;
+            return ReportIntegrita.segnalinoDellaScheda(box, dati);
+        }
+        catch (e) {
+            console.error("Code SRF-184 Report Integrita' non avvisato del segnalino: " + e);
+            return false;
+        }
+    },
+
     aggiornaPulsanteSegnalazioni() {
         try {
             $("#segnalazioniBoxButton").remove();
@@ -6560,6 +6578,8 @@ const schedaRef = {
 
             //I20-1056, lotto 4: le differenze e le segnalazioni di impaginazione del bollino.
             const dati = this.segnalinoScheda(this.segnalazioniInMemoria(), this.vociBollinoInMemoria());
+            //IST-647: il Report Integrita' affiancato aggiorna la riga del box quando il segnalino cambia.
+            this.avvisaReportDelSegnalino(dati);
             if (dati == null) {
                 return;
             }

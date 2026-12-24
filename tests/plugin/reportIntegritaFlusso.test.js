@@ -919,7 +919,7 @@ test('una segnalazione che se ne va lo fa vedere', () => {
     //accanto al report affiancato.
     const chiudi = corpoFunzione(confronti, '_chiudiSchedaDalReport() {');
     assert.match(chiudi, /this\._riapriReportDopoScheda\(\)[\s\S]*await this\._applicaPianoRicontrollo\(piano\)/);
-    const applica = corpoFunzione(confronti, '_applicaPianoRicontrollo(piano) {');
+    const applica = corpoFunzione(confronti, '_applicaPianoRicontrollo(piano, opzioni = {}) {');
     assert.match(applica, /await this\._mostraSegnalazioniRisolte\(piano\)[\s\S]*piano\.applica\(\)/);
 });
 
@@ -1046,7 +1046,7 @@ test('il record ricontrollato resta dove stava', () => {
 
     //E la vista si traccia: il dato puo' essere giusto e la vista no.
     //I20-1121: dopo la chiusura della scheda il piano lo applica _applicaPianoRicontrollo.
-    const chiudi = corpoFunzione(confronti, '_applicaPianoRicontrollo(piano) {');
+    const chiudi = corpoFunzione(confronti, '_applicaPianoRicontrollo(piano, opzioni = {}) {');
     assert.match(chiudi, /this\._tracciaScheda\("chiusura:vista", this\._descriviRigaDelRecord\(piano\.record\)\)/);
 
     //Il ridisegno riparte dall'alto: una riga al suo posto ma fuori dallo schermo sembra

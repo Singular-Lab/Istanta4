@@ -579,3 +579,166 @@ test("I20-1234: il report ripreso usa la lettura dei bollini dell'avvio invece d
     assert.strictEqual(d.registro.indexOf("letturaSegnalazioni"), -1);
     assert.deepStrictEqual(d.registro.find(r => r.segnalazioni != null), { segnalazioni: ["dall'avvio"] });
 }, 3232, ["dall'avvio"]));
+
+/* ---- IST-647: Trova dopo una risoluzione, riga che segue il segnalino della scheda ---- */
+
+test("IST-647: Risolvi, Whitelist, Elimina e Fix sulla riga del box seguito smettono di seguirlo", async () => {
+    const registro = [];
+    const rigaSeguita = { codiceGruppo: "50" };
+    const altraRiga = { codiceGruppo: "60" };
+    await conSostituti(global, {
+        ...globaliFinte(registro),
+        clearInterval: (t) => registro.push("clear:" + t)
+    }, () => conSostituti(ReportIntegrita, {
+        ...statoReport("colonna"),
+        _boxSeguito: { record: rigaSeguita, box: { id: 9 }, timer: "t1" },
+        _sameReportRecord: (a, b) => a === b,
+        _descriviRecord: () => null,
+        _mostraRicontrollaBox: (v) => registro.push("ricontrollaBox:" + v)
+    }, async () => {
+        //Un'altra riga non tocca il box seguito.
+        assert.strictEqual(ReportIntegrita._lasciaBoxSeguitoDellaRiga(altraRiga, "risolvi"), false);
+        assert.notStrictEqual(ReportIntegrita._boxSeguito, null);
+
+        //La sua, anche nella copia filtrata della whitelist, si'.
+        assert.strictEqual(ReportIntegrita._lasciaBoxSeguitoDellaRiga({ _fullReportRecord: rigaSeguita }, "whitelist"), true);
+        assert.strictEqual(ReportIntegrita._boxSeguito, null);
+        assert.deepStrictEqual(registro, ["clear:t1", "ricontrollaBox:false"]);
+    }));
+
+    //Le quattro azioni lo chiedono prima di togliere o rifare la riga.
+    ["async _resolveSegnalazione(", "async _mandaInWhitelist(", "async _deleteElemento(", "async _fixElemento("].forEach(intestazione => {
+        assert.ok(corpoMembro(report, intestazione).includes("this._lasciaBoxSeguitoDellaRiga("), intestazione);
+    });
+});
+
+test("IST-647: il box trovato per id ma con il dna di un'altra riga si scarta e si cerca per codice gruppo", async () => {
+    const registro = [];
+    const boxAltraRiga = { id: 11, isValid: true, dna: { codice_gruppo: "2000001", idRec: 3 } };
+    const boxDellaRiga = { id: 22, isValid: true, dna: { codice_gruppo: "1078545", idRec: 12 } };
+    let perId = boxAltraRiga;
+    await conSostituti(global, {
+        ...globaliFinte(registro),
+        Utility: { getDnaOfBox: (box) => box.dna }
+    }, () => conSostituti(ReportIntegrita, {
+        ...statoReport("colonna"),
+        _resolveBoxByInddId: () => perId,
+        _resolveBoxByCodiceGruppo: () => boxDellaRiga
+    }, async () => {
+        const record = { codiceGruppo: "1078545", elementoMappa: { idRec: 12 } };
+
+        const ricerca = {};
+        assert.strictEqual(ReportIntegrita._resolveBoxFromRecord(record, ricerca), boxDellaRiga);
+        assert.deepStrictEqual(ricerca, { scartato: 11, via: "codiceGruppo" });
+
+        //Il box per id della riga resta quello.
+        perId = { id: 33, isValid: true, dna: { codice_gruppo: "1078545", idRec: 12 } };
+        const ricerca2 = {};
+        assert.strictEqual(ReportIntegrita._resolveBoxFromRecord(record, ricerca2), perId);
+        assert.deepStrictEqual(ricerca2, { via: "id" });
+    }));
+});
+
+test("IST-647: il ricontrollo per un altro Trova non riporta il report sulla riga di prima", async () => {
+    const registro = [];
+    const opzioniViste = [];
+    await conSostituti(global, globaliFinte(registro), () => conSostituti(ReportIntegrita, {
+        ...statoReport("colonna"),
+        _ricontrollaReferenzaDopoScheda: async () => ({ record: {} }),
+        _applicaPianoRicontrollo: async (piano, opzioni) => opzioniViste.push(opzioni),
+        _mostraRicontrollaBox: () => {},
+        _descriviBox: () => null,
+        _descriviRecord: () => null
+    }, async () => {
+        ReportIntegrita._boxSeguito = { record: {}, box: { id: 42 }, timer: null };
+        await ReportIntegrita._ricontrollaBoxSeguito("altro trova");
+        ReportIntegrita._boxSeguito = { record: {}, box: { id: 42 }, timer: null };
+        await ReportIntegrita._ricontrollaBoxSeguito("box lasciato");
+        assert.deepStrictEqual(opzioniViste, [{ evidenzia: false }, { evidenzia: true }]);
+    }));
+    assert.ok(corpoMembro(report, "async _applicaPianoRicontrollo(").includes("opzioni.evidenzia !== false"));
+});
+
+test("IST-647: col report affiancato la riga del box seguito si ricontrolla quando il segnalino della scheda cambia", async () => {
+    const registro = [];
+    const ricontrolli = [];
+    const globali = globaliFinte(registro);
+    const boxSeguito = { id: 42, isValid: true, dna: { codice_gruppo: "100", idRec: 7 } };
+    //Risolvere una segnalazione rifa' il gruppo: stesso dna, altro id.
+    const boxRifatto = { id: 43, isValid: true, dna: { codice_gruppo: "100", idRec: 7 } };
+    const boxAltraReferenza = { id: 50, isValid: true, dna: { codice_gruppo: "200", idRec: 8 } };
+    await conSostituti(global, {
+        ...globali,
+        Utility: { getDnaOfBox: (box) => box.dna }
+    }, () => conSostituti(ReportIntegrita, {
+        ...statoReport("colonna"),
+        _boxSeguito: { record: {}, box: boxSeguito, codiceGruppo: "100", idRec: 7, idLavRec: 0, timer: null },
+        _ricontrollaRigaSeguita: async (motivo) => ricontrolli.push(motivo),
+        _descriviBox: () => null
+    }, async () => {
+        const due = { testo: "2", colore: "#d7373f" };
+        const uno = { testo: "1", colore: "#d7373f" };
+
+        //La scheda che si apre sul box: si ricorda il segnalino, niente ricontrollo.
+        assert.strictEqual(ReportIntegrita.segnalinoDellaScheda(boxSeguito, due), false);
+        //Ridisegnato uguale: niente.
+        assert.strictEqual(ReportIntegrita.segnalinoDellaScheda(boxSeguito, due), false);
+        //Un'altra referenza: niente, e il segnalino ricordato resta quello del box seguito.
+        assert.strictEqual(ReportIntegrita.segnalinoDellaScheda(boxAltraReferenza, null), false);
+        assert.deepStrictEqual(ricontrolli, []);
+
+        //Una segnalazione risolta, sul box rifatto: la riga si ricontrolla.
+        assert.strictEqual(ReportIntegrita.segnalinoDellaScheda(boxRifatto, uno), true);
+        assert.deepStrictEqual(ricontrolli, ["segnalino cambiato"]);
+
+        //Mentre la scheda lavora il segnalino si ricorda ma non conta.
+        globali.schedaRef.isBusy = true;
+        assert.strictEqual(ReportIntegrita.segnalinoDellaScheda(boxRifatto, null), false);
+        globali.schedaRef.isBusy = false;
+        assert.strictEqual(ReportIntegrita.segnalinoDellaScheda(boxRifatto, null), false);
+        assert.deepStrictEqual(ricontrolli, ["segnalino cambiato"]);
+
+        //Nel popup la riga si aggiorna alla chiusura della scheda: qui niente.
+        ReportIntegrita._formaReport = "popup";
+        assert.strictEqual(ReportIntegrita.segnalinoDellaScheda(boxRifatto, due), false);
+        assert.deepStrictEqual(ricontrolli, ["segnalino cambiato"]);
+    }));
+});
+
+test("IST-647: il ricontrollo dal segnalino aggiorna la riga e il box resta seguito", async () => {
+    const registro = [];
+    const piano = { record: {} };
+    await conSostituti(global, globaliFinte(registro), () => conSostituti(ReportIntegrita, {
+        ...statoReport("colonna"),
+        _idDelBoxSeguito: () => registro.push("ritrova") && 43,
+        _ricontrollaReferenzaDopoScheda: async () => { registro.push("ricontrolla"); return piano; },
+        _applicaPianoRicontrollo: async (p) => registro.push(p === piano ? "applica" : "applica?"),
+        _descriviBox: () => null,
+        _descriviRecord: () => null
+    }, async () => {
+        const stato = { record: {}, box: { id: 42 }, timer: "t1" };
+        ReportIntegrita._boxSeguito = stato;
+
+        assert.strictEqual(await ReportIntegrita._ricontrollaRigaSeguita("segnalino cambiato"), true);
+        assert.deepStrictEqual(registro, ["ritrova", "ricontrolla", "applica"]);
+        assert.strictEqual(ReportIntegrita._boxSeguito, stato);
+        assert.strictEqual(stato.ricontrolloInCorso, false);
+        assert.strictEqual(ReportIntegrita._azioneReportInCorso, false);
+
+        //Mentre un'azione del report lavora non parte.
+        registro.length = 0;
+        ReportIntegrita._azioneReportInCorso = true;
+        assert.strictEqual(await ReportIntegrita._ricontrollaRigaSeguita("segnalino cambiato"), false);
+        assert.deepStrictEqual(registro, []);
+        ReportIntegrita._azioneReportInCorso = false;
+    }));
+});
+
+test("IST-647: la scheda avvisa il report del segnalino prima di ridisegnarlo, anche quando sparisce", () => {
+    const scheda = sorgente("schedaRef.js");
+    const corpo = corpoMembro(scheda, "    aggiornaPulsanteSegnalazioni() {");
+    const avviso = corpo.indexOf("this.avvisaReportDelSegnalino(dati);");
+    assert.ok(avviso > 0);
+    assert.ok(avviso < corpo.indexOf("if (dati == null)"));
+    assert.ok(corpoMembro(scheda, "    avvisaReportDelSegnalino(dati) {").includes("ReportIntegrita.segnalinoDellaScheda(box, dati)"));
+});
