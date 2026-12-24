@@ -8,6 +8,7 @@ import {
 import Button from "@/components/Base/Button";
 import Dialog from "@/components/Base/Headless/Dialog";
 import EditorCompatto from "@/components/Base/EditorCompatto";
+import { FormLabel, FormSelect } from "@/components/Base/Form";
 import Menu from "@/components/Base/Headless/Menu";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
@@ -21,6 +22,7 @@ import AnteprimaReferenze, { cleanRecordText, hexToRgba, type RecordPreviewItem,
 import { ricollegaElementiSalvati } from "./menaboChiavi";
 import { anteprimaNote, notaConTesto } from "./menaboNote";
 import { pagineDelGruppo, referenzeDellaPagina } from "./menaboSelezione";
+import { primaPaginaDelGruppo, spostaGruppo } from "./menaboSpostamento";
 import { alternaGruppoDaUnire, altrePagineDellUnione, filtraGruppiUnibili, gruppiDellUnione, normalizzaUnioni, numeroDelleUnioni, nuovoUnioneId, raggruppaPerUnione, rimandoAltrePagine, sciogliUnione, unisciGruppi } from "./menaboUnioni";
 // ── Document dimensions (A4 in points at 72 dpi) ──────────────────────────
 const DOC_W = 595;
@@ -85,10 +87,11 @@ interface PlacedItem {
     unioneId?: string;
 }
 
+/** Gruppo già in pagina trascinato su un'altra pagina: si sposta intero, non la sola porzione. */
 interface PlacedDragPayload {
-    id: string;
-    offsetX: number;
-    offsetY: number;
+    groupId: string;
+    /** Pagina della porzione trascinata: rilasciandola lì non cambia niente. */
+    pageIndex: number;
 }
 
 interface VisualPlacedItem extends PlacedItem {
@@ -397,6 +400,11 @@ export default function MenaboCanvas({
     // Esc nel campo: si esce senza applicare (il blur arriva prima che lo stato si aggiorni)
     const annullaTestoPagineRef = useRef(false);
     const [isClearAllDialogOpen, setIsClearAllDialogOpen] = useState(false);
+    // Pagina evidenziata mentre vi si trascina sopra un gruppo già collocato
+    const [paginaDiArrivo, setPaginaDiArrivo] = useState<number | null>(null);
+    // Gruppo di cui si sceglie la pagina nella finestra, e pagina scelta ("" = ancora nessuna)
+    const [gruppoDaSpostare, setGruppoDaSpostare] = useState<{ groupId: string; label: string } | null>(null);
+    const [paginaScelta, setPaginaScelta] = useState("");
     const workspaceRef = useRef<HTMLDivElement | null>(null);
     const hydratedDivisionRef = useRef<string>("");
     const panStateRef = useRef({
@@ -1036,10 +1044,52 @@ export default function MenaboCanvas({
         markDirty();
     }, [markDirty, pushHistory]);
 
+    // ── Spostamento di un gruppo già collocato ───────────────────────────
+    const spostaGruppoSuPagina = useCallback((groupId: string, pageIndex: number) => {
+        // Le pagine con etichetta sono bloccate, come per i gruppi trascinati dalla colonna
+        if (mergedPageLabelsRef.current[pageIndex]) return;
+        if (primaPaginaDelGruppo(paginated, groupId) === pageIndex) return;
+        const spostati = spostaGruppo(itemsRef.current, groupId, pageIndex);
+        if (!spostati) return;
+        pushHistory();
+        setItems(spostati);
+        // L'anteprima segue il gruppo selezionato sulla pagina nuova
+        if (spostati.some(item => item.groupId === groupId && item.id === selectedId)) setSelectedPageIndex(pageIndex);
+        markDirty();
+    }, [markDirty, paginated, pushHistory, selectedId]);
+
+    const onPlacedDragStart = useCallback((e: React.DragEvent, payload: PlacedDragPayload) => {
+        e.stopPropagation();
+        e.dataTransfer.setData(DRAG_TYPE_PLACED, JSON.stringify(payload));
+        e.dataTransfer.effectAllowed = "move";
+    }, []);
+
+    const chiudiSpostamento = useCallback(() => {
+        setGruppoDaSpostare(null);
+        setPaginaScelta("");
+    }, []);
+
+    const confermaSpostamento = useCallback(() => {
+        if (gruppoDaSpostare && paginaScelta !== "") spostaGruppoSuPagina(gruppoDaSpostare.groupId, Number(paginaScelta));
+        chiudiSpostamento();
+    }, [chiudiSpostamento, gruppoDaSpostare, paginaScelta, spostaGruppoSuPagina]);
+
     // ── Drop ─────────────────────────────────────────────────────────────
     const onPageDrop = useCallback(
         (e: React.DragEvent<HTMLDivElement>, pageIndex: number) => {
             e.preventDefault();
+            setPaginaDiArrivo(null);
+
+            const placedRaw = e.dataTransfer.getData(DRAG_TYPE_PLACED);
+            if (placedRaw) {
+                try {
+                    const p: PlacedDragPayload = JSON.parse(placedRaw);
+                    if (p.pageIndex !== pageIndex) spostaGruppoSuPagina(p.groupId, pageIndex);
+                } catch {
+                    // Dati di trascinamento non leggibili: il gruppo resta dov'era
+                }
+                return;
+            }
 
             const labelRaw = e.dataTransfer.getData(DRAG_TYPE_LABEL);
             if (labelRaw) {
@@ -1138,7 +1188,7 @@ export default function MenaboCanvas({
                 return;
             }
         },
-        [effectivePageCount, getMaxCellsForPage, markDirty, onSidebarItemPlaced, pushHistory],
+        [effectivePageCount, getMaxCellsForPage, markDirty, onSidebarItemPlaced, pushHistory, spostaGruppoSuPagina],
     );
 
     const onWorkspaceWheel = useCallback((e: React.WheelEvent) => {
@@ -1840,7 +1890,11 @@ export default function MenaboCanvas({
                                                     </button>
 
                                                 <div
-                                                    className="relative flex-shrink-0 bg-white ring-1 ring-slate-200"
+                                                    data-pagina={pageIdx + 1}
+                                                    className={clsx(
+                                                        "relative flex-shrink-0 bg-white",
+                                                        paginaDiArrivo === pageIdx ? "ring-2 ring-primary" : "ring-1 ring-slate-200",
+                                                    )}
                                                     style={{
                                                         width: scaledW,
                                                         minHeight: scaledH,
@@ -1851,7 +1905,16 @@ export default function MenaboCanvas({
                                                         const isNoteDrop = e.dataTransfer.types.includes(DRAG_TYPE_NOTE);
                                                         if (isLocked && !isLabelDrop && !isNoteDrop) return;
                                                         e.preventDefault();
+                                                        if (e.dataTransfer.types.includes(DRAG_TYPE_PLACED)) {
+                                                            e.dataTransfer.dropEffect = "move";
+                                                            setPaginaDiArrivo(pageIdx);
+                                                            return;
+                                                        }
                                                         e.dataTransfer.dropEffect = "copy";
+                                                    }}
+                                                    onDragLeave={e => {
+                                                        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                                                        setPaginaDiArrivo(prev => (prev === pageIdx ? null : prev));
                                                     }}
                                                     onDrop={e => onPageDrop(e, pageIdx)}
                                                     onClick={e => { if (e.target === e.currentTarget) setSelectedId(null); }}
@@ -1940,6 +2003,10 @@ export default function MenaboCanvas({
                                                                         <ContextMenu key={item.id}>
                                                                             <ContextMenuTrigger>
                                                                                 <div
+                                                                                    data-gruppo={item.groupId}
+                                                                                    draggable={!isLocked && toolMode === "select"}
+                                                                                    onDragStart={e => onPlacedDragStart(e, { groupId: item.groupId, pageIndex: item.pageIndex })}
+                                                                                    onDragEnd={() => setPaginaDiArrivo(null)}
                                                                                     onClick={e => {
                                                                                         e.stopPropagation();
                                                                                         if (!isLocked && (e.ctrlKey || e.metaKey) && spuntaPerUnione(item.groupId)) return;
@@ -1966,7 +2033,7 @@ export default function MenaboCanvas({
                                                                                         opacity: referenceCount === 0 ? 0.46 : 1,
                                                                                         transform: isSelected ? `translateY(${-1 * scale}px)` : "translateY(0)",
                                                                                         transition: "transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, opacity 160ms ease",
-                                                                                        cursor: isLocked ? "default" : "pointer",
+                                                                                        cursor: isLocked ? "default" : toolMode === "select" ? "grab" : "pointer",
                                                                                     }}
                                                                                 >
                                                                                     <div
@@ -2074,6 +2141,13 @@ export default function MenaboCanvas({
                                                                                     >
                                                                                         <Lucide icon="MousePointer2" className="h-3.5 w-3.5" />
                                                                                         Seleziona
+                                                                                    </ContextMenuItem>
+                                                                                    <ContextMenuItem
+                                                                                        disabled={effectivePageCount < 2}
+                                                                                        onClick={() => setGruppoDaSpostare({ groupId: item.groupId, label: item.label })}
+                                                                                    >
+                                                                                        <Lucide icon="ArrowRight" className="h-3.5 w-3.5" />
+                                                                                        Sposta in un'altra pagina...
                                                                                     </ContextMenuItem>
                                                                                     <ContextMenuSeparator />
                                                                                     <ContextMenuItem
@@ -2445,6 +2519,53 @@ export default function MenaboCanvas({
                     </>
                 )}
             </div>
+
+            <Dialog
+                open={!!gruppoDaSpostare}
+                onClose={chiudiSpostamento}
+                className="z-[100000]"
+                centered
+            >
+                <Dialog.Panel>
+                    <Dialog.Title>Sposta in un'altra pagina</Dialog.Title>
+                    <Dialog.Description>
+                        <p className="mb-4 text-sm leading-relaxed text-slate-600">
+                            {gruppoDaSpostare?.label}: il gruppo si sposta intero. Le referenze che non ci stanno
+                            proseguono sulle pagine successive.
+                        </p>
+                        <FormLabel htmlFor="menabo-pagina-di-arrivo">Pagina</FormLabel>
+                        <FormSelect
+                            id="menabo-pagina-di-arrivo"
+                            value={paginaScelta}
+                            onChange={e => setPaginaScelta(e.target.value)}
+                        >
+                            <option value="" disabled>Scegli la pagina</option>
+                            {gruppoDaSpostare && Array.from({ length: effectivePageCount }, (_, pageIdx) => {
+                                const etichetta = mergedPageLabels[pageIdx]?.text;
+                                const attuale = primaPaginaDelGruppo(paginated, gruppoDaSpostare.groupId) === pageIdx;
+                                const referenze = (paginated[pageIdx] ?? []).reduce((somma, i) => somma + i.records.length, 0);
+                                return (
+                                    <option key={pageIdx} value={pageIdx} disabled={!!etichetta || attuale}>
+                                        Pagina {pageIdx + 1}, {etichetta
+                                            ? `bloccata da ${etichetta}`
+                                            : attuale
+                                                ? "pagina attuale"
+                                                : `${referenze} ${referenze === 1 ? "referenza" : "referenze"} su ${getMaxCellsForPage(pageIdx)}`}
+                                    </option>
+                                );
+                            })}
+                        </FormSelect>
+                    </Dialog.Description>
+                    <Dialog.Footer>
+                        <Button type="button" variant="outline-secondary" onClick={chiudiSpostamento}>
+                            Annulla
+                        </Button>
+                        <Button type="button" variant="primary" disabled={paginaScelta === ""} onClick={confermaSpostamento}>
+                            Sposta
+                        </Button>
+                    </Dialog.Footer>
+                </Dialog.Panel>
+            </Dialog>
 
             <Dialog
                 open={!!pendingPageRemoval}
