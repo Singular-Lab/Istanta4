@@ -63,4 +63,76 @@ describe("Risultato del confronto tracciati", () => {
 
     await waitFor(() => expect(richiesteConfronto()).toBe(2));
   });
+
+  describe("variazioni per tema", () => {
+    const riga = (codice: string, tema: string) => ({
+      codice,
+      reparto: "Drogheria",
+      tipo: "singolo",
+      extraFields: { descrizione: `Prodotto ${codice}`, tema },
+      changes: [
+        { campo: "prezzo", label: "Prezzo promo", valoreA: `prima ${codice}`, valoreB: `dopo ${codice}`, isNumeric: true, delta: 1, deltaPercent: "+10%" },
+      ],
+    });
+    const conReport = (extraColumns?: { key: string; label: string }[]) =>
+      finti.get.mockImplementation((url: string) =>
+        Promise.resolve(
+          url.startsWith("/tracciati/momenti/confronti/")
+            ? {
+                report: {
+                  title: "Confronto",
+                  generatedAt: "2026-12-24T10:00:00.000Z",
+                  widgets: [
+                    {
+                      id: "price-diff",
+                      type: "price_diff",
+                      title: "Variazioni per referenza",
+                      labelA: "A",
+                      labelB: "B",
+                      extraColumns,
+                      rows: [riga("001", "VINI"), riga("002", "CHIMICA"), riga("003", "-"), riga("004", "VINI")],
+                    },
+                  ],
+                },
+              }
+            : { nomePromo: "Volantino ottobre" }
+        )
+      );
+    const COLONNE = [{ key: "descrizione", label: "Descrizione" }, { key: "tema", label: "Tema" }];
+    const codici = () => screen.getAllByText(/^00\d$/).map((e) => e.textContent);
+    const temi = () => screen.queryAllByRole("heading", { level: 3 }).map((e) => e.parentElement?.textContent);
+
+    it("mette vicine le referenze dello stesso tema, sotto la sua intestazione", async () => {
+      conReport(COLONNE);
+      apri();
+
+      await screen.findByText("001");
+      expect(codici()).toEqual(["002", "001", "004", "003"]);
+      expect(temi()).toEqual(["CHIMICA(1)", "VINI(2)", "Senza tema(1)"]);
+      expect(screen.queryByRole("columnheader", { name: "Tema" })).not.toBeInTheDocument();
+    });
+
+    it("la ricerca per tema lascia solo quel tema e la riga aperta è quella scelta", async () => {
+      conReport(COLONNE);
+      apri();
+
+      await screen.findByText("001");
+      fireEvent.change(screen.getByLabelText("Cerca per codice referenza"), { target: { value: "vini" } });
+      await waitFor(() => expect(codici()).toEqual(["001", "004"]));
+      expect(temi()).toEqual(["VINI(2)"]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Espandi 004" }));
+      expect(screen.getByText("dopo 004")).toBeInTheDocument();
+      expect(screen.queryByText("dopo 001")).not.toBeInTheDocument();
+    });
+
+    it("senza la colonna del tema l'elenco resta com'è", async () => {
+      conReport();
+      apri();
+
+      await screen.findByText("001");
+      expect(codici()).toEqual(["001", "002", "003", "004"]);
+      expect(temi()).toEqual([]);
+    });
+  });
 });

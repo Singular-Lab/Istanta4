@@ -27,6 +27,7 @@ import type {
   TracciatoWidgetReferenzeSplitTable,
   TracciatoWidgetTable,
 } from "../../../lib/types";
+import { CHIAVE_TEMA, haVariazioniPerTema, raggruppaPerTema, type IntestazioneTema } from "../../../lib/variazioniPerTema";
 
 // ── Palette corporate ─────────────────────────────────────────────────────────
 
@@ -1114,6 +1115,8 @@ type FlatChangeRow = {
   extraFields?: TracciatoWidgetPriceDiffExtraFields;
   change: TracciatoFieldChange;
   isFirst: boolean;
+  /** Solo sulla prima riga di ogni tema, quando le variazioni sono raggruppate */
+  intestazione?: IntestazioneTema;
 };
 
 function formatPriceDiffExtraValue(value: TracciatoWidgetPriceDiffCellValue): string {
@@ -1168,11 +1171,14 @@ function getPriceDiffExtraValue(
 
 function PdfPriceDiff({ widget }: { widget: TracciatoWidgetPriceDiff }) {
   // Flatten rows → one entry per (codice × campo)
-  const extraColumns = getPriceDiffExtraColumns(widget);
+  const perTema = haVariazioniPerTema(widget);
+  // Con i gruppi il tema sta nell'intestazione, non in una colonna
+  const extraColumns = getPriceDiffExtraColumns(widget).filter((column) => !perTema || column.key !== CHIAVE_TEMA);
+  const voci: { row: TracciatoWidgetPriceDiff["rows"][number]; intestazione?: IntestazioneTema }[] = widget.rows.map((row) => ({ row }));
   const flatRows: FlatChangeRow[] = [];
-  for (const row of widget.rows) {
+  for (const { row, intestazione } of perTema ? raggruppaPerTema(voci) : voci) {
     for (let ci = 0; ci < row.changes.length; ci++) {
-      flatRows.push({ codice: row.codice, reparto: row.reparto, tipo: row.tipo, descrizione: row.descrizione, extraFields: row.extraFields, change: row.changes[ci], isFirst: ci === 0 });
+      flatRows.push({ codice: row.codice, reparto: row.reparto, tipo: row.tipo, descrizione: row.descrizione, extraFields: row.extraFields, change: row.changes[ci], isFirst: ci === 0, intestazione: ci === 0 ? intestazione : undefined });
     }
   }
   const visibleRows = flatRows;
@@ -1225,7 +1231,7 @@ function PdfPriceDiff({ widget }: { widget: TracciatoWidgetPriceDiff }) {
             fr.isFirst && ri > 0 ? { borderTop: "1pt solid #CBD5E1" } : {},
           ];
           const colCount = columns.length;
-          return (
+          const riga = (
             <View key={ri} style={rowStyle} wrap={false}>
               {/* Codice: shown only on first change of this referenza */}
               <Text style={[S.tableCell, dividerStyle(0, colCount), { flex: 1.4 }]}>
@@ -1267,6 +1273,18 @@ function PdfPriceDiff({ widget }: { widget: TracciatoWidgetPriceDiff }) {
               >
                 {fr.change.deltaPercent ?? "-"}
               </Text>
+            </View>
+          );
+          if (!fr.intestazione) return riga;
+          // Il tema resta sulla stessa pagina della sua prima riga
+          return (
+            <View key={ri} wrap={false}>
+              <View style={{ backgroundColor: P.navySoft, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 3, marginTop: ri > 0 ? 8 : 2, marginBottom: 2 }}>
+                <Text style={{ color: P.white, fontSize: 8, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 0.8 }}>
+                  {`${fr.intestazione.tema} (${formatNumber(fr.intestazione.conteggio)})`}
+                </Text>
+              </View>
+              {riga}
             </View>
           );
         })
