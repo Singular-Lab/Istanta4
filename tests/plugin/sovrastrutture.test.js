@@ -268,7 +268,7 @@ function fileRegole() {
 function framework(regole = fileRegole()) {
     const sorgente = leggi("CssFramework.js");
     const membri = ["boundsDellaForma", "applicaSovrastrutture", "kitDelleRegole", "disattivatiDallaForma", "applicaDisattivazioni",
-        "creaMappaturaBoxOriginale", "checkCondition", "checkSetCondition", "checkAllConditions", "makeRegexFromGroupName",
+        "creaMappaturaBoxOriginale", "fissaRiferimentoMappa", "checkCondition", "checkSetCondition", "checkAllConditions", "makeRegexFromGroupName",
         "parseGroupSpec", "distanzaDellAncora"]
         .map(nome => membro(sorgente, nome));
     const ficoProcess = {
@@ -285,9 +285,11 @@ function framework(regole = fileRegole()) {
             return nuovo;
         }
     };
-    const fabbrica = new Function("sovrastrutture", "cssComposizioneBox", "Utility", "ficoProcess", "readFile", "pathLavorazione", "FotoPlacer", "canaleDellaGrafica",
+    //IST-654: creaMappaturaBoxOriginale lega la mappa alla base; qui senza base, l'angolo resta quello del box.
+    const SistemazioneFotoFinta = { trovaBase: () => null };
+    const fabbrica = new Function("sovrastrutture", "cssComposizioneBox", "Utility", "ficoProcess", "readFile", "pathLavorazione", "FotoPlacer", "canaleDellaGrafica", "SistemazioneFoto",
         "return { boundsFormaCorrente: null,\n" + membri.join(",\n") + "\n};");
-    const css = fabbrica(sovrastrutture, cssComposizioneBox, UtilityFinta, ficoProcess, () => regole, "/lavorazione", FotoPlacerFinto, ficoProcess.getCanaleLavorazioneCorrente);
+    const css = fabbrica(sovrastrutture, cssComposizioneBox, UtilityFinta, ficoProcess, () => regole, "/lavorazione", FotoPlacerFinto, ficoProcess.getCanaleLavorazioneCorrente, SistemazioneFotoFinta);
     css.piazzati = piazzati;
     return css;
 }
@@ -512,11 +514,12 @@ test("callAllOperationFixBox non applica piu' la regola disattiva in apertura, e
 //senza condizioni ne' fit finali. applyOverflowFix e' una globale del Plugin: qui non fa niente.
 function motoreRidimensionamento() {
     const sorgente = leggi("CssFramework.js");
-    const membri = ["applicaRidimensionamento", "enumAxisResizeMode", "makeRegexFromGroupName", "creaMappaturaBoxOriginale"]
+    const membri = ["applicaRidimensionamento", "enumAxisResizeMode", "makeRegexFromGroupName", "creaMappaturaBoxOriginale", "fissaRiferimentoMappa"]
         .map(nome => membro(sorgente, nome));
-    const fabbrica = new Function("Utility", "cssComposizioneBox", "applyOverflowFix",
+    //IST-654: creaMappaturaBoxOriginale lega la mappa alla base; il ridimensionamento non usa quel riferimento.
+    const fabbrica = new Function("Utility", "cssComposizioneBox", "applyOverflowFix", "SistemazioneFoto",
         "return { etichetteSegnalate: [], getItemContained: () => [], finalFit: () => {}, checkAllConditions: () => true,\n" + membri.join(",\n") + "\n};");
-    return fabbrica(UtilityFinta, cssComposizioneBox, () => {});
+    return fabbrica(UtilityFinta, cssComposizioneBox, () => {}, { trovaBase: () => null });
 }
 
 function elementoPosizionato(label, geometricBounds) {
