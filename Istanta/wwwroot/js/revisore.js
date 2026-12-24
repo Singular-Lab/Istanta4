@@ -3907,11 +3907,19 @@
 
         let idPromo = parseInt($("#Promo").val());
         let isGruppo = codice.includes(",");
+        //TASK-4ea3000e: nella vista Sottogruppi la scheda porta il codice del sottogruppo: il server lo
+        //cerca anche nel dato dei record, e qui si aggiornano i record di quel sottogruppo.
+        let vistaSottogruppi = isGruppo && typeof revInstance !== "undefined" && revInstance != null && revInstance.modalitaSottogruppi == true;
+        if (vistaSottogruppi) {
+            valori.push("sottogruppo");
+        }
         Call.do("Revisore", "salvaCampoInDatoTracciato/" + IdTracciato + "/" + idPromo, "PUT", { stringhe : valori }, this, function (result, sender) {
             console.log(result);
             //I20-1069: prima il campo si aggiornava nella pagina anche se il salvataggio era fallito.
             if (Revisore.mostraErroreDellaChiamata(result, "Campo non salvato")) return;
-            var records = sender.List.filter(f => !f.isGruppo && (isGruppo ? f.recordInTracciato[keyScattoCodiceGruppo] == codice : f.recordInTracciato[keyRefCodice] == codice));
+            var records = sender.List.filter(f => !f.isGruppo && (isGruppo
+                ? f.recordInTracciato[keyScattoCodiceGruppo] == codice || (vistaSottogruppi && f.recordInTracciato[keyScattoCodiceSottogruppo] == codice)
+                : f.recordInTracciato[keyRefCodice] == codice));
 
             records.forEach(item => {
                 item.recordInTracciato[key] = value;

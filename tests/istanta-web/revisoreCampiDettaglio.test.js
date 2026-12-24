@@ -304,7 +304,9 @@ test('il revisore ascolta il Salva dei campi del tracciato una volta sola, nel c
 
 // Una pagina finta di schede per il dopo salvataggio: $(".record-revisione") le elenca, ogni scheda
 // ha i suoi attributi e il suo campo; i campi rivalutati finiscono in rivalutati.
-function salvataggioDelCampo(schede, esito) {
+// opzioni (facoltativo): vistaSottogruppi, List dei record; vi si scrive inviati, i valori mandati al server.
+function salvataggioDelCampo(schede, esito, opzioni) {
+    opzioni = opzioni || {};
     const rivalutati = [];
     const elementi = schede.map(s => {
         const campo = { scheda: s.nome };
@@ -321,11 +323,13 @@ function salvataggioDelCampo(schede, esito) {
             return x;
         },
         Call: {
-            do: (controller, azione, metodo, dati, sender, risposta) => risposta(esito, sender),
+            do: (controller, azione, metodo, dati, sender, risposta) => { opzioni.inviati = dati.stringhe; risposta(esito, sender); },
             motivoDellErrore: r => (r && r.errore ? r.errore : null)
         },
         showLoading: () => {}, hideLoading: () => {}, mostraMessaggio: () => {},
-        keyScattoCodiceGruppo: 'Scatto.CodiceGruppo', keyRefCodice: 'Referenza.Codice'
+        keyScattoCodiceGruppo: 'Scatto.CodiceGruppo', keyScattoCodiceSottogruppo: 'Scatto.CodiceSottogruppo',
+        keyRefCodice: 'Referenza.Codice',
+        revInstance: { modalitaSottogruppi: opzioni.vistaSottogruppi == true }
     };
     const prima = {};
     Object.keys(globali).forEach(k => { prima[k] = global[k]; global[k] = globali[k]; });
@@ -333,7 +337,7 @@ function salvataggioDelCampo(schede, esito) {
     console.error = () => {};
     try {
         const revisore = Object.create(Revisore.prototype);
-        revisore.List = [];
+        revisore.List = opzioni.List || [];
         revisore.controlChangeText = campo => rivalutati.push(campo.scheda);
         revisore.inviaCampoInDatoTracciato('noteImpaginato', 'nota', schede[0].codice);
     }
@@ -359,4 +363,51 @@ test('TASK-4ea3000e: salvata la nota, il suo campo si rivaluta solo nella scheda
 
 test('TASK-4ea3000e: se il salvataggio fallisce il bordo resta', () => {
     assert.deepStrictEqual(salvataggioDelCampo([{ nome: 'salvata', codice: '111', chiave: 'noteImpaginato' }], { errore: 'no' }), []);
+});
+
+/* ---- TASK-4ea3000e: il salvataggio dalla vista Sottogruppi ---- */
+
+function recordDi(ref, gruppo, sottogruppo) {
+    const r = { 'Referenza.Codice': ref, 'Scatto.CodiceGruppo': gruppo };
+    if (sottogruppo) r['Scatto.CodiceSottogruppo'] = sottogruppo;
+    return { isGruppo: false, recordInTracciato: r };
+}
+
+test('TASK-4ea3000e: dalla vista Sottogruppi il salvataggio porta il flag e aggiorna solo i record del sottogruppo', () => {
+    const gruppo = '103902,15862,539753';
+    const sottogruppo = '15862,539753';
+    const List = [
+        recordDi('15862', gruppo, sottogruppo),
+        recordDi('539753', gruppo, sottogruppo),
+        recordDi('103902', gruppo, '103902')
+    ];
+    const opzioni = { vistaSottogruppi: true, List };
+    const rivalutati = salvataggioDelCampo([
+        { nome: 'sottogruppo', codice: sottogruppo, gruppo: true, chiave: 'noteImpaginato' },
+        { nome: 'altro sottogruppo', codice: '103902,15862', gruppo: true, chiave: 'noteImpaginato' }
+    ], {}, opzioni);
+
+    assert.deepStrictEqual(opzioni.inviati, [sottogruppo, 'noteImpaginato', 'nota', 'sottogruppo']);
+    assert.deepStrictEqual(List.map(r => r.recordInTracciato.noteImpaginato), ['nota', 'nota', undefined]);
+    assert.deepStrictEqual(rivalutati, ['sottogruppo']);
+});
+
+test('TASK-4ea3000e: nella vista normale niente flag e il gruppo si cerca solo per codice gruppo', () => {
+    const gruppo = '103902,15862,539753';
+    const List = [
+        recordDi('15862', gruppo, '15862,539753'),
+        recordDi('103902', gruppo),
+        recordDi('15862', '15862,539753')
+    ];
+    const opzioni = { List };
+    salvataggioDelCampo([{ nome: 'gruppo', codice: gruppo, gruppo: true, chiave: 'noteImpaginato' }], {}, opzioni);
+
+    assert.deepStrictEqual(opzioni.inviati, [gruppo, 'noteImpaginato', 'nota']);
+    assert.deepStrictEqual(List.map(r => r.recordInTracciato.noteImpaginato), ['nota', 'nota', undefined]);
+});
+
+test('TASK-4ea3000e: una referenza singola nella vista Sottogruppi non porta il flag', () => {
+    const opzioni = { vistaSottogruppi: true };
+    salvataggioDelCampo([{ nome: 'singola', codice: '111', chiave: 'noteImpaginato' }], {}, opzioni);
+    assert.deepStrictEqual(opzioni.inviati, ['111', 'noteImpaginato', 'nota']);
 });
