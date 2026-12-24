@@ -723,6 +723,13 @@ namespace AgenziaLib
             return nota.Contains("esempio") && !nota.Contains("non");
         }
 
+        /// IST-657: se la referenza e' del reparto EXTRA (sigla EX). Le sue descrizioni non si revisionano,
+        /// quindi l'esempio mancante non va segnalato.
+        public static bool RepartoExtra(string? siglaReparto)
+        {
+            return string.Equals((siglaReparto ?? "").Trim(), ScontoLineaEdro21.SiglaRepartoExtra, StringComparison.OrdinalIgnoreCase);
+        }
+
         /// La nota da riportare nell'avviso, con i <br> come spazi come nel revisore, oppure null se
         /// l'avviso non serve: referenza singola o non primaria, nota che non chiede l'esempio, testo
         /// dell'esempio compilato, o box che per regola esce senza esempio (sconto linea forzato fuori
@@ -5273,7 +5280,9 @@ namespace AgenziaLib
                         var esempioSenzaTesto = EsempioEdro21.SenzaTesto(recItem["nota_esempio"]?.ToString(), descrizioneEsempio,
                             codice_gruppo != codice_referenza,
                             recItem.TryGetValue("StatoSelezione", out var statoSelezioneEsempio) && statoSelezioneEsempio != null && Convert.ToByte(statoSelezioneEsempio) == (byte)1,
-                            isTakeway || esempioEsclusoScontoLinea);
+                            isTakeway || esempioEsclusoScontoLinea ||
+                            //IST-657: le ref EXTRA non hanno le descrizioni revisionate.
+                            EsempioEdro21.RepartoExtra(recItem.ContainsKey(GLOBAL_VARIABLES.keySiglaReparto) ? recItem[GLOBAL_VARIABLES.keySiglaReparto]?.ToString() : null));
                         if (esempioSenzaTesto != null)
                         {
                             recItem[EsempioEdro21.ChiaveSenzaTesto] = esempioSenzaTesto;
