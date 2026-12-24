@@ -29,6 +29,26 @@ test("il BOX107 duplica la foto quando non c'e' la secondaria, con la stessa reg
     }
 });
 
+/*
+ * IST-637: nel BOX107 la copia usciva davanti alla foto della referenza. Il BOX7 la manda dietro con
+ * l'ordine copia_foto_BIS_dietro_alla_primaria; al BOX107 mancava, e la copia, nata per ultima,
+ * restava sopra.
+ */
+test("nel BOX107 la foto secondaria, copia compresa, sta dietro la primaria come nel BOX7", () => {
+    const kitConBis = kit.filter(k => voce(k, "BOX7") != null);
+    assert.ok(kitConBis.length >= 2, "kit del volantino con il BOX7");
+    for (const k of kitConBis) {
+        const ordineBox7 = (voce(k, "BOX7").ordiniZ || []).find(o => o.nomeGruppo === "copia_foto_BIS_dietro_alla_primaria");
+        assert.ok(ordineBox7, "ordine della copia nel BOX7");
+        const ordine = (voce(k, "BOX107").ordiniZ || []).find(o => o.nomeGruppo === "copia_foto_BIS_dietro_alla_primaria");
+        assert.deepStrictEqual(ordine, ordineBox7);
+        assert.deepStrictEqual(ordine.etichette, ["foto_secondaria*"]);
+        assert.strictEqual(ordine.posizione, "dietro");
+        assert.deepStrictEqual(ordine.rispettoA, ["immagine*"]);
+        assert.deepStrictEqual(ordine.listSetCondizioni, []);
+    }
+});
+
 test("la copia nasce dalla foto, come secondaria marcata clone, solo senza un'altra secondaria", () => {
     for (const k of kit.filter(k => voce(k, "BOX107") != null)) {
         const regola = voce(k, "BOX107").duplicazioni.find(d => d.nomeGruppo === "copia_foto_BIS");
