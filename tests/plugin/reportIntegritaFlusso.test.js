@@ -1221,3 +1221,13 @@ test('la selezione dei Cambiati scrive gli stili e non li legge, senza effetti a
         assert.doesNotMatch(corpo, /getComputedStyle|\.css\(|\.hide\(|\.show\(|\.toggle\(|mouseleave|mouseenter|mouseover/, intestazione);
     });
 });
+
+//IST-650: le righe che escono dai Cambiati col box in pagina restano nel report fra i Giusti.
+test('Risolvi e il Reimpagina senza box ritrovato tengono la referenza nel report', () => {
+    const risolvi = corpoFunzione(confronti, 'async _resolveSegnalazione(payloadId, payload) {');
+    assert.match(risolvi, /this\._removeRecordFromArray\(state\.report\?\.\[key\], recordRisolto\);[\s\S]*?this\._tieniNelReportFraIGiusti\(recordRisolto\);/);
+    const fix = corpoFunzione(confronti, 'async _fixElemento(payloadId, payload) {');
+    assert.match(fix, /if \(boxNuovo == null\) \{[\s\S]*?this\._removeRecordFromArray\([^;]*record\);[\s\S]*?this\._tieniNelReportFraIGiusti\(record\);/);
+    //Il box eliminato a mano invece esce dal report, e torna fra i Nuovi.
+    assert.doesNotMatch(corpoFunzione(confronti, '_rimuoviRecordDalReport(record) {'), /_tieniNelReportFraIGiusti/);
+});

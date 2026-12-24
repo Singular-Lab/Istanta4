@@ -559,3 +559,77 @@ test("fuori da un'azione sui selezionati le conferme delle righe restano", async
     assert.strictEqual(await report._confirmReportAction("resolve", "Risolvi questa segnalazione?"), true);
     assert.strictEqual(await report._confirmReportAction("fixSingle", "Fix?"), true);
 });
+
+/* ---- IST-650: le righe sistemate nei Cambiati non tornano fra i Nuovi ---- */
+
+//La lista del kit con le referenze selezionate, come la legge _estraiNuoviDaLista.
+function listaConCodici(...codici) {
+    return { records: codici.map((codice, i) => ({ recordInTracciato: { StatoSelezione: 1, "Scatto.CodiceGruppo": codice, idRec: 100 + i } })) };
+}
+
+function reportConCambiati(righe) {
+    const { ReportIntegrita } = caricaConStub();
+    const report = Object.create(ReportIntegrita);
+    report._indiceConfronti = null;
+    report._confrontoReportState = {
+        activeList: "report",
+        report: { recordCambiati: righe.slice(), recordUsciti: [], recordConErrori: [], recordGiusti: [], recordNuoviRisolti: [] },
+        whitelist: null
+    };
+    report._confirmReportAction = async () => true;
+    report._lasciaBoxSeguitoDellaRiga = () => {};
+    report._dissolviRiga = async () => {};
+    report._removeConfrontoPayload = () => {};
+    report._saveCurrentReportAndWhitelist = () => {};
+    report._refreshConfrontoReportUi = () => {};
+    return report;
+}
+
+function codiciNuovi(report, lista) {
+    return report._estraiNuoviDaLista(report._confrontoReportState.report, lista).map(r => r.codiceGruppo);
+}
+
+test("Risolvi segnalazione toglie la riga dai Cambiati e la referenza non diventa una Nuova", async () => {
+    const riga = CON_SEGNALAZIONE("5612157");
+    const report = reportConCambiati([riga]);
+    const lista = listaConCodici("5612157", "3865507");
+    assert.deepStrictEqual(codiciNuovi(report, lista), ["3865507"]);
+
+    await report._resolveSegnalazione("riga_5612157", { tipo: "cambiato", record: riga });
+
+    assert.deepStrictEqual(report._confrontoReportState.report.recordCambiati, []);
+    assert.strictEqual(report._confrontoReportState.report.recordGiusti.length, 1);
+    //Il numero dei Nuovi non cambia: c'e' solo quella che c'era gia'.
+    assert.deepStrictEqual(codiciNuovi(report, lista), ["3865507"]);
+});
+
+test("una referenza risolta due volte sta fra i Giusti una volta sola, e senza report non si fa niente", () => {
+    const riga = CON_SEGNALAZIONE("5612157");
+    const report = reportConCambiati([]);
+    assert.strictEqual(report._tieniNelReportFraIGiusti(riga), true);
+    assert.strictEqual(report._tieniNelReportFraIGiusti({ ...riga }), false);
+    assert.strictEqual(report._confrontoReportState.report.recordGiusti.length, 1);
+
+    report._confrontoReportState = null;
+    assert.strictEqual(report._tieniNelReportFraIGiusti(riga), false);
+});
+
+test("la riga visibile della whitelist si tiene col suo record completo", () => {
+    const completo = CON_SEGNALAZIONE("5612157");
+    const report = reportConCambiati([]);
+    report._tieniNelReportFraIGiusti({ ...completo, _fullReportRecord: completo });
+    assert.strictEqual(report._confrontoReportState.report.recordGiusti[0], completo);
+});
+
+test("una referenza mai entrata nel report resta fra i Nuovi", () => {
+    const report = reportConCambiati([CON_SEGNALAZIONE("5612157")]);
+    assert.deepStrictEqual(codiciNuovi(report, listaConCodici("5612157", "2421798")), ["2421798"]);
+});
+
+test("il box sparito al ricontrollo fa ancora tornare la referenza fra i Nuovi", () => {
+    const riga = CON_SEGNALAZIONE("5612157");
+    const report = reportConCambiati([riga]);
+    report._tracciaScheda = () => {};
+    report._rimuoviRecordDalReport(riga);
+    assert.deepStrictEqual(codiciNuovi(report, listaConCodici("5612157")), ["5612157"]);
+});
