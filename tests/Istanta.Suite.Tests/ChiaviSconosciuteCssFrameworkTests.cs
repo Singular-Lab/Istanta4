@@ -178,4 +178,22 @@ public class ChiaviSconosciuteCssFrameworkTests
         Assert.True(regole[0]!["evitaTracciaAllineamento"]!["stringiTesti"]!.Value<bool>());
         Assert.Null(regole[1]!["evitaTracciaAllineamento"]!["stringiTesti"]);
     }
+
+    /// IST-641: gli elementi esclusi dal controllo degli angoli arrotondati passano dal modello; dove
+    /// mancano restano assenti.
+    [Fact]
+    public void Esclusi_dagli_angoli_dell_evita_traccia_si_conservano_e_non_si_aggiungono()
+    {
+        const string json = "{\"dbRidimensionamentiAllineamenti\":{\"modificheCssPerKit\":[{\"operazioniPerBox\":[{\"nomiBox\":[\"BOX101\"],"
+            + "\"allineamenti\":[{\"nomeGruppo\":\"Logo_BassieFissi\","
+            + "\"evitaTracciaAllineamento\":{\"evitaTracciaBase\":true,\"useTextBounds\":true,\"distance\":0,\"esclusiDagliAngoli\":[\"*logo_BassieFissi*\"]}},"
+            + "{\"nomeGruppo\":\"Loghi_DX\",\"evitaTracciaAllineamento\":{\"evitaTracciaBase\":true,\"useTextBounds\":true,\"distance\":1}}]}]}]}}";
+
+        var modello = JsonConvert.DeserializeObject<DbFrameworkCss>(json)!;
+        var scritto = JObject.Parse(JsonConvert.SerializeObject(modello, Formatting.None));
+        var regole = (JArray)scritto.SelectToken("dbRidimensionamentiAllineamenti.modificheCssPerKit[0].operazioniPerBox[0].allineamenti")!;
+
+        Assert.Equal(new[] { "*logo_BassieFissi*" }, regole[0]!["evitaTracciaAllineamento"]!["esclusiDagliAngoli"]!.Values<string>());
+        Assert.Null(regole[1]!["evitaTracciaAllineamento"]!["esclusiDagliAngoli"]);
+    }
 }

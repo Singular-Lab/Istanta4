@@ -3456,12 +3456,140 @@ const CssFramework =
             });
         });
 
+        //IST-641: negli angoli arrotondati della base la traccia curva: un elemento dentro il rettangolo
+        //interno puo' superarla con lo spigolo. Dopo i lati, il gruppo si sposta in diagonale del minimo
+        //che riporta dentro l'arco ogni elemento non escluso (esclusiDagliAngoli).
+        var angoli = this.angoliTracciaBase(base, inset + distance);
+        if (angoli.length > 0) {
+            var esclusi = this.elencoEsclusiDagliAngoli(evitaTracciaImpostazioni);
+            var boundsPerAngoli = [];
+            for (var e = 0; e < elementiGruppo.length; e++) {
+                if (esclusi != null && this.elementoNellElenco(elementiGruppo[e].elemento, esclusi)) {
+                    continue;
+                }
+                var b = elementiGruppo[e].bounds;
+                var d = spostamentiPerElemento[e];
+                boundsPerAngoli.push([b[0] + d[1], b[1] + d[0], b[2] + d[1], b[3] + d[0]]);
+            }
+            var diagonale = this.spostamentoAngoliTracciaBase(boundsPerAngoli, angoli, lati);
+            if (diagonale[0] !== 0 || diagonale[1] !== 0) {
+                spostamentiPerElemento = spostamentiPerElemento.map(d => [d[0] + diagonale[0], d[1] + diagonale[1]]);
+            }
+        }
+
         for (var k = 0; k < elementiGruppo.length; k++) {
             if (spostamentiPerElemento[k][0] !== 0 || spostamentiPerElemento[k][1] !== 0) {
                 this.annotaRientroDallaTraccia(elementiGruppo[k].item, elementiGruppo[k].bounds, spostamentiPerElemento[k], baseBounds);
                 elementiGruppo[k].item.move(undefined, spostamentiPerElemento[k]);
             }
         }
+    },
+
+    /// IST-641: le etichette (anche con *) che l'evita traccia esclude dal controllo degli angoli
+    /// arrotondati (evitaTracciaAllineamento.esclusiDagliAngoli). Null se non ce ne sono.
+    elencoEsclusiDagliAngoli(evitaTracciaImpostazioni) {
+        var elenco = evitaTracciaImpostazioni != null && Array.isArray(evitaTracciaImpostazioni.esclusiDagliAngoli)
+            ? evitaTracciaImpostazioni.esclusiDagliAngoli.filter(e => e != null && String(e).trim() !== "")
+            : [];
+        return elenco.length > 0 ? elenco : null;
+    },
+
+    /// IST-641: se l'opzione di un angolo di InDesign (topLeftCornerOption...) e' l'arrotondato. In UXP
+    /// l'enumerazione puo' arrivare come valore di CornerOptions o come nome: si accettano tutti e due.
+    /// L'arrotondato inverso curva verso l'esterno e non e' questo caso.
+    eAngoloArrotondato(opzione) {
+        if (opzione == null) {
+            return false;
+        }
+        var CornerOptions = InDesign != null ? InDesign.CornerOptions : null;
+        if (CornerOptions != null && CornerOptions.ROUNDED_CORNER != null && opzione === CornerOptions.ROUNDED_CORNER) {
+            return true;
+        }
+        var nome = String(opzione).toUpperCase();
+        return nome.indexOf("ROUNDED_CORNER") >= 0 && nome.indexOf("INVERSE") < 0;
+    },
+
+    /// IST-641: gli angoli arrotondati della base, con il centro dell'arco e il raggio dell'arco interno
+    /// della traccia: il raggio dell'angolo meno rientro (lo spessore che entra nella base piu' la distanza
+    /// della regola). sx e sy dicono verso dove sta l'angolo: -1 sinistra/alto, +1 destra/basso. Un angolo
+    /// non arrotondato, o con il raggio non maggiore del rientro, non c'e': li' basta il rettangolo interno.
+    /// Raggio e geometricBounds sono nelle stesse unita' del documento.
+    angoliTracciaBase(base, rientro) {
+        var angoli = [];
+        if (base == null || !base.isValid) {
+            return angoli;
+        }
+        var bounds = base.geometricBounds; // [top, left, bottom, right]
+        var voci = [
+            { nome: "topLeft", sx: -1, sy: -1 },
+            { nome: "topRight", sx: 1, sy: -1 },
+            { nome: "bottomLeft", sx: -1, sy: 1 },
+            { nome: "bottomRight", sx: 1, sy: 1 }
+        ];
+        for (var i = 0; i < voci.length; i++) {
+            var voce = voci[i];
+            var opzione, raggio;
+            try {
+                opzione = base[voce.nome + "CornerOption"];
+                raggio = Number(base[voce.nome + "CornerRadius"]);
+            } catch (e) {
+                continue;
+            }
+            if (!this.eAngoloArrotondato(opzione) || !isFinite(raggio) || raggio - rientro <= 0) {
+                continue;
+            }
+            angoli.push({
+                sx: voce.sx,
+                sy: voce.sy,
+                cx: voce.sx < 0 ? bounds[1] + raggio : bounds[3] - raggio,
+                cy: voce.sy < 0 ? bounds[0] + raggio : bounds[2] - raggio,
+                raggio: raggio - rientro
+            });
+        }
+        return angoli;
+    },
+
+    /// IST-641: lo spostamento [x, y] che porta dentro l'arco interno degli angoli arrotondati i bounds
+    /// [top, left, bottom, right] degli elementi. Conta solo un angolo i cui due lati sono fra quelli da
+    /// evitare (lati, come in spostamentoTracciaBase). Di ogni elemento si guarda il vertice rivolto
+    /// verso l'angolo: e' in contatto se sta oltre il centro dell'arco su tutti e due gli assi e piu'
+    /// lontano del raggio. Il gruppo si sposta verso l'interno della stessa misura sui due assi, del minimo
+    /// che basta: la radice di (a-s)^2 + (b-s)^2 = r^2, oppure il minore fra a e b, quando prima il
+    /// vertice esce dalla zona dell'arco (da li' bastano i lati).
+    spostamentoAngoliTracciaBase(boundsElementi, angoli, lati) {
+        var spostamento = [0, 0];
+        if (boundsElementi.length == 0 || angoli.length == 0) {
+            return spostamento;
+        }
+        for (var i = 0; i < angoli.length; i++) {
+            var angolo = angoli[i];
+            var latoX = lati.x[angolo.sx < 0 ? "inizio" : "fine"];
+            var latoY = lati.y[angolo.sy < 0 ? "inizio" : "fine"];
+            if (!latoX || !latoY) {
+                continue;
+            }
+            var massimo = 0;
+            for (var j = 0; j < boundsElementi.length; j++) {
+                var b = boundsElementi[j];
+                var vx = angolo.sx < 0 ? b[1] : b[3];
+                var vy = angolo.sy < 0 ? b[0] : b[2];
+                var a = (vx - angolo.cx) * angolo.sx;
+                var c = (vy - angolo.cy) * angolo.sy;
+                var r = angolo.raggio;
+                if (a <= 0 || c <= 0 || a * a + c * c <= r * r) {
+                    continue;
+                }
+                var s = Math.min(a, c);
+                var discriminante = 2 * r * r - (a - c) * (a - c);
+                if (discriminante >= 0) {
+                    s = Math.min(s, ((a + c) - Math.sqrt(discriminante)) / 2);
+                }
+                massimo = Math.max(massimo, s);
+            }
+            spostamento[0] -= angolo.sx * massimo;
+            spostamento[1] -= angolo.sy * massimo;
+        }
+        return spostamento;
     },
 
     /// TASK-15145953: prima di spostare il gruppo per la traccia (evitaTracciaAllineamento.stringiTesti),
