@@ -642,6 +642,22 @@
     </div>
 </div>
 
+@* IST-658: la Scheda articolo aperta col clic sul codice, sopra la pagina: la ricerca resta.
+   Il riquadro la carica con ?finestra=1, senza il menu di Istanta. *@
+<div class="modal fade" id="schedaArticoloModal" tabindex="-1" aria-labelledby="schedaArticoloModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" style="max-width:95vw;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="schedaArticoloModalLabel">Scheda articolo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body p-0" style="height:82vh;">
+                <iframe id="schedaArticoloRiquadro" title="Scheda articolo" src="about:blank" style="border:0; width:100%; height:100%;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal per formData -->
 <div class="modal fade" id="formDataModal" tabindex="-1" aria-labelledby="formDataModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable">
@@ -703,6 +719,16 @@
         $(document).on("mouseleave", ".img-preview-hover", function () {
             $("#image-hover-preview").hide();
             $("#image-hover-preview img").attr("src", "");
+        });
+
+        //IST-658: il clic normale sul codice apre la Scheda articolo nella finestra; rotellina, Ctrl e
+        //Cmd la aprono in una nuova scheda, come un link qualunque.
+        $("#lista").on("click", ".a_scheda_articolo", function (e) {
+            ArchivioItem.apriSchedaArticoloInFinestra(e, $(this));
+        });
+
+        $("#schedaArticoloModal").on("hidden.bs.modal", function () {
+            ArchivioItem.chiudiSchedaArticoloInFinestra();
         });
 
         $("#lista").on("click", ".vediUltimeModifiche", function () {

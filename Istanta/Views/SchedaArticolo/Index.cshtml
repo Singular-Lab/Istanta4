@@ -4,6 +4,11 @@
 @using Microsoft.AspNetCore.Html;
 @{
     string[] _extPostProduzione = (string[])ViewBag.extPostProduzione;
+    //IST-658: aperta dalla pagina Archivio in una finestra (?finestra=1): niente menu di Istanta.
+    //La pagina la restituisce il controller e il contesto della Razor Page qui non c'e': ViewData e
+    //ViewContext.HttpContext sono nulli. La richiesta si legge da HttpContextAccessor (in fondo alla
+    //pagina), come per il nonce, e il segnale va in ViewBag, dove lo legge il layout.
+    ViewBag.SenzaMenu = Istanta.Utility.PoliticaContenuti.InFinestra(HttpContextAccessor.HttpContext?.Request.Query[Istanta.Utility.PoliticaContenuti.ParametroFinestra].ToString());
 }
 
 @{

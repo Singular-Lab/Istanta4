@@ -101,6 +101,13 @@
         </div>
     }
 
+    @* IST-658: la Scheda articolo aperta nella finestra della pagina Archivio si disegna senza menu
+       e senza piede: la vista lo dice con ViewBag.SenzaMenu (PoliticaContenuti.InFinestra). *@
+    @{
+        bool _senzaMenu = Equals(ViewBag.SenzaMenu, true);
+    }
+    @if (!_senzaMenu)
+    {
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
@@ -194,6 +201,7 @@
             </div>
         </nav>
     </header>
+    }
     <div class="container masterBodySpread" style="height:100%;">
         <main role="main" class="pb-3">
             @RenderBody()
@@ -206,11 +214,14 @@
             </div>
         </div>
     </div>
+    @if (!_senzaMenu)
+    {
     <footer class="border-top footer text-muted">
         <div class="container">
             &copy; 2022 - Istanta - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+    }
 
 
     <script nonce="@Context.Items["ScriptNonce"]" src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/js/bootstrap-datepicker.min.js" type="text/javascript"></script>

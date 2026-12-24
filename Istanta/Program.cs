@@ -394,22 +394,10 @@ app.Use(async (context, next) => {
 
     //https://unpkg.com/monaco-editor@latest/min/vs/editor/editor.main.js
     //Troppo restrittivo il NONCE
+    //IST-658: la politica sta in Istanta.Utility.PoliticaContenuti, che la prova nei test; la Scheda
+    //articolo e la pagina Archivio sono le sole che si scostano, per la finestra della scheda.
     headers["Content-Security-Policy"] =
-    $"default-src 'self'; " +
-    $"connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.datatables.net https://unpkg.com; " +
-    $"script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.datatables.net https://unpkg.com 'nonce-{nonce}' blob:; " +
-    $"style-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.datatables.net https://unpkg.com 'unsafe-inline'; " +
-    $"font-src 'self' https://cdnjs.cloudflare.com data:; " +
-    $"img-src 'self' "+ olyUrl + " data:; " +
-    $"object-src 'none'; " +
-    $"base-uri 'self'; " +
-    $"frame-ancestors 'none';" +
-    //$"child-src 'none';" +
-    $"frame-src 'none';" +
-    //$"worker-src 'none';" +
-    $"media-src 'none';" +
-    $"manifest-src 'self';"
-    ;
+        Istanta.Utility.PoliticaContenuti.Intestazione(context.Request.Path.Value, nonce, olyUrl);
 
 
 

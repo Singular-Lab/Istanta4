@@ -1283,6 +1283,44 @@ class Archivio {
         });
     }
 
+    /// IST-658: il clic sul codice nella pagina Archivio apre la Scheda articolo in una finestra sopra
+    /// la pagina solo se e' un clic normale, col tasto sinistro e senza Ctrl, Cmd, Maiuscolo o Alt.
+    /// Gli altri li decide il browser con il link: nuova scheda (Ctrl, Cmd), nuova finestra
+    /// (Maiuscolo). La rotellina non arriva qui: fa "auxclick", non "click", e apre la nuova scheda.
+    static apreSchedaInFinestra(evento) {
+        return evento != null && evento.button === 0 &&
+            !evento.ctrlKey && !evento.metaKey && !evento.shiftKey && !evento.altKey;
+    }
+
+    /// L'indirizzo della Scheda articolo per la finestra: quello del link con finestra=1, che la
+    /// disegna senza il menu di Istanta (PoliticaContenuti.InFinestra).
+    static indirizzoSchedaInFinestra(indirizzo) {
+        var base = indirizzo || "";
+        return base + (base.indexOf("?") >= 0 ? "&" : "?") + "finestra=1";
+    }
+
+    /// IST-658: apre la Scheda articolo del link nella finestra della pagina Archivio, senza lasciare
+    /// la pagina: la ricerca e i risultati restano. Torna false, senza toccare niente, quando il clic
+    /// non e' da finestra e il link deve fare il suo lavoro.
+    apriSchedaArticoloInFinestra(evento, link) {
+        if (!Archivio.apreSchedaInFinestra(evento)) {
+            return false;
+        }
+        evento.preventDefault();
+
+        var codice = (link.text() || "").trim();
+        $("#schedaArticoloModalLabel").text("Scheda articolo " + codice);
+        $("#schedaArticoloRiquadro").attr("src", Archivio.indirizzoSchedaInFinestra(link.attr("href")));
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("schedaArticoloModal")).show();
+        return true;
+    }
+
+    /// Alla chiusura la scheda si toglie dal riquadro: la prossima si apre pulita, senza mostrare per
+    /// un attimo quella di prima.
+    chiudiSchedaArticoloInFinestra() {
+        $("#schedaArticoloRiquadro").attr("src", "about:blank");
+    }
+
     ApriGestioneFoto(codice, riga) {
         if (!codice) {
             alert("Codice della riga non trovato");
