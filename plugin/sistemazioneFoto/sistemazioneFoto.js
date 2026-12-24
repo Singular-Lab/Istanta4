@@ -497,6 +497,15 @@ const SistemazioneFoto = {
             if (rientrato != null) {
                 return "riportato nella griglia: " + rientrato.label + " " + rientrato.direzione;
             }
+            //IST-656: anche quando a riportarlo dentro e' l'evita traccia della base, che passa prima del
+            //rientro in griglia: la descrizione uscita dal box non ci sta, anche se la traccia la rimette dentro.
+            var rientriPrima = annotazioniPrima != null && Array.isArray(annotazioniPrima.rientriDallaTraccia)
+                ? annotazioniPrima.rientriDallaTraccia.map(chiave) : [];
+            var dallaTraccia = (Array.isArray(css.rientriDallaTraccia) ? css.rientriDallaTraccia : [])
+                .find(s => rientriPrima.indexOf(chiave(s)) < 0 && regoleRientro.some(r => r.test(s.label)));
+            if (dallaTraccia != null) {
+                return "riportato nella base dalla traccia: " + dallaTraccia.label + " " + dallaTraccia.direzione;
+            }
         }
         //Le etichette si leggono una volta per elemento; validita' e visibilita' solo di quelli che una
         //regola nomina: ogni lettura e' una chiamata a InDesign.
