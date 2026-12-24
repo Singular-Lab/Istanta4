@@ -69,6 +69,12 @@ namespace Istanta.MiddleWare
 
                 await _next(context);
             }
+            else if (req.Path.StartsWithSegments("/api/prestaging"))
+            {
+                //TASK-115c02c7: chiamata del pre-staging, senza sessione Istanta e senza Fico:
+                //la protegge il JWT verificato da PrestagingSyncController.
+                await _next(context);
+            }
             else if (
                 req.Path.ToString().IndexOf("/ACPV/")>=0 ||
                 req.Path.ToString().IndexOf("/FicoProcess/") >= 0)

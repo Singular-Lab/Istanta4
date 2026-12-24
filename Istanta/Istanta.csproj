@@ -31,6 +31,8 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.*" />
     <PackageReference Include="Microsoft.Identity.Client" Version="4.81.0" />
+    <!-- TASK-115c02c7: verifica del JWT del pre-staging. Stessa versione che arriva gia' con OpenIdConnect. -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.0.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageReference Include="Serilog.Sinks.Async" Version="2.1.0" />
