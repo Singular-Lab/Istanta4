@@ -19,7 +19,12 @@ vi.mock('../../logger', () => ({
 vi.mock('../areeCanaliProxy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../areeCanaliProxy')>()),
   caricaProxy: vi.fn(async (): Promise<ProxyNoti> => ({ canali: new Map(), aree: new Map() })),
-  trovaPezzo: vi.fn(async () => null),
+}));
+
+// TASK-2a519749: il dettaglio chiede se il runtime e' figlio di un kit maschera; qui nessuno lo e'
+vi.mock('../kitMaschera', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../kitMaschera')>()),
+  ruoliNeiKitMaschera: vi.fn(async () => new Map()),
 }));
 
 // Spec interfaccia-operatore "Nome leggibile del kit di lavorazione": nella lavorazione della promo

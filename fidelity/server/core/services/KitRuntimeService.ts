@@ -26,39 +26,12 @@ import { RuntimeKit } from '../models/runtime_kit';
 import { TipiDiExport } from '../models/tipi_di_export';
 import { Utente } from '../models/utenti';
 import { origineStoricoPerReport } from '../utils/origineStorico';
-import { chiaveCoppia, coppieMembro, eSuProxy, idPezzo, MESSAGGIO_AVVIO_PROXY, NESSUN_PROXY } from '../../../lib/areeCanali/proxy';
-import { caricaProxy, trovaPezzo } from './areeCanaliProxy';
+import { eSuProxy, MESSAGGIO_AVVIO_PROXY, NESSUN_PROXY } from '../../../lib/areeCanali/proxy';
+import { kitSuCombinazioniRiservate, messaggioCombinazioneRiservata } from '../../../lib/areeCanali/maschera';
+import { caricaProxy } from './areeCanaliProxy';
+import { figliRiservati, kitMascheraDelFiglio, promoHaKitMaschera, ruoliNeiKitMaschera } from './kitMaschera';
 import { nomeKit } from '../../../lib/produzione/nomeKit';
-
-/** Maps a raw PG RuntimeKit (snake_case) to the camelCase shape expected by the client */
-function normalizeRuntimeKitFromPg(raw: any): RUNTIME_KIT {
-  const rawTipi: any[] = raw.tipiDiExportInKit ?? raw.tipi_di_export_in_kit ?? [];
-  return {
-    ...raw,
-    guidId: raw.guidId ?? raw.id,
-    guidArea: raw.guidArea ?? raw.id_area,
-    guidCanale: raw.guidCanale ?? raw.id_canale,
-    guidFormato: raw.guidFormato ?? raw.id_formato,
-    guidIdDesign: raw.guidIdDesign ?? raw.id_design,
-    guidIdRaccoglitore: raw.guidIdRaccoglitore ?? raw.id_raccoglitore,
-    idPromo: raw.idPromo ?? raw.id_promo,
-    tipiDiExportInKit: rawTipi.map((t: any) => ({
-      ...t,
-      tipoDiExportGuidID: t.tipoDiExportGuidID ?? t.tipo_di_export_guid_id,
-      useWebhook: t.useWebhook ?? t.use_webhook,
-      webhookEvents: t.webhookEvents ?? t.webhook_events,
-    })),
-    quantitaCopie: raw.quantitaCopie ?? raw.quantita_copie,
-    filtroContesto: raw.filtroContesto ?? raw.filtro_contesto ?? [],
-    nomeArea: raw.nomeArea ?? raw.nome_area,
-    nomeCanale: raw.nomeCanale ?? raw.nome_canale,
-    codiceArea: raw.codiceArea ?? raw.codice_area,
-    codiceCanale: raw.codiceCanale ?? raw.codice_canale,
-    inizioLavorazione: raw.inizioLavorazione ?? raw.inizio_lavorazione,
-    fineLavorazione: raw.fineLavorazione ?? raw.fine_lavorazione,
-    files: raw.files ?? raw.files_data ?? [],
-  } as RUNTIME_KIT;
-}
+import { normalizeRuntimeKitFromPg } from './runtimeKitNormalizzato';
 
 /** Maps a raw PG DesignKit (snake_case) to camelCase shape expected by the client */
 function normalizeDesignKitFromPg(raw: any): any {
@@ -158,16 +131,14 @@ export class KitRuntimeService implements IKitRuntimeService {
       const canaleIds = Array.from(
         new Set(listaCombinazioniDaIstanta.map(item => item.guidIdCanale).flat().filter(Boolean))
       ) as string[];
-      // Un design proxy vale per le combinazioni dei suoi membri: si cerca anche lui, e piu' sotto si
-      // divide nei pezzi delle combinazioni che la promo ha in Istanta (lib/areeCanali/proxy.ts)
+      // TASK-2a519749: un design maschera (canale o area proxy) vale per le combinazioni dei suoi
+      // membri: si cerca anche lui, e piu' sotto compare una volta per ogni runtime figlio del suo kit
+      // maschera (lib/areeCanali/maschera.ts), o una volta sola se non e' ancora avviato
       const proxy = await caricaProxy();
       const proxyConMembroFra = (mappa: ReadonlyMap<string, readonly string[]>, ids: string[]) =>
         [...mappa].filter(([, membri]) => membri.some(m => ids.includes(m))).map(([id]) => id);
       areaIds.push(...proxyConMembroFra(proxy.aree, areaIds));
       canaleIds.push(...proxyConMembroFra(proxy.canali, canaleIds));
-      const comeElenco = (valore: unknown): string[] => ([] as unknown[]).concat(valore ?? []).filter((v): v is string => typeof v === 'string' && v !== '');
-      const coppieDellaPromo = new Set(listaCombinazioniDaIstanta.flatMap(item =>
-        comeElenco(item.guidIdCanale).flatMap(canale => comeElenco(item.guidIdArea).map(area => chiaveCoppia(canale, area)))));
 
       const [_rawDesignKits, _rawKitRuntime] = await Promise.all([
         DesignKit.findAll({
@@ -187,25 +158,29 @@ export class KitRuntimeService implements IKitRuntimeService {
           raw: true
         }) as unknown as Promise<any[]>
       ]);
-      type DesignPerGestione = DESIGN_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, guidIdDesign?: string, pezzo?: boolean };
-      const resultCreazioneCombinazioneDesign = (_rawDesignKits.map(normalizeDesignKitFromPg) as DesignPerGestione[])
-        .flatMap((design): DesignPerGestione[] => proxy !== NESSUN_PROXY && eSuProxy(design, proxy)
-          ? coppieMembro(design.guidCanale ?? '', design.guidArea ?? '', proxy)
-            .filter(([canale, area]) => coppieDellaPromo.has(chiaveCoppia(canale, area)))
-            .map(([canale, area]) => ({
-              ...design,
-              guidId: idPezzo(design.guidId, canale, area),
-              guidIdDesign: design.guidId,
-              guidCanale: canale,
-              guidArea: area,
-              pezzo: true,
-            }))
-          : [design]);
+      type DesignPerGestione = DESIGN_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, runtimeFiglio?: RUNTIME_KIT };
       const getKitRuntime = _rawKitRuntime.map(normalizeRuntimeKitFromPg);
+      const designNormalizzati = _rawDesignKits.map(normalizeDesignKitFromPg) as DesignPerGestione[];
+      // Senza proxy l'elenco e' quello di sempre: nessun design maschera, nessuna lettura in piu'
+      const designMaschera = proxy === NESSUN_PROXY ? [] : designNormalizzati.filter(design => eSuProxy(design, proxy));
+      const runtimeDeiDesignMaschera = new Map<string, RUNTIME_KIT[]>();
+      for (const runtime of getKitRuntime) {
+        if (runtime.guidIdDesign && designMaschera.some(d => d.guidId === runtime.guidIdDesign)) {
+          runtimeDeiDesignMaschera.set(runtime.guidIdDesign, [...(runtimeDeiDesignMaschera.get(runtime.guidIdDesign) ?? []), runtime]);
+        }
+      }
+      const resultCreazioneCombinazioneDesign = designNormalizzati.flatMap((design): DesignPerGestione[] => {
+        const figli = runtimeDeiDesignMaschera.get(design.guidId);
+        if (!figli || figli.length === 0) return [design];
+        // Un elemento per runtime figlio, sul suo canale e la sua area
+        return figli.map(runtime => ({ ...design, guidCanale: runtime.guidCanale, guidArea: runtime.guidArea, runtimeFiglio: runtime }));
+      });
+      // Badge Pilota / Figlio maschera: solo se nella promo ci sono runtime di design maschera
+      const ruoliMaschera = runtimeDeiDesignMaschera.size > 0
+        ? await ruoliNeiKitMaschera([...runtimeDeiDesignMaschera.values()].flat().map(r => r.guidId))
+        : new Map<string, { idKitMaschera: string; pilota: boolean }>();
 
       const runtimeByDesignId = new Map<string, RUNTIME_KIT>();
-      // I runtime dei pezzi: uno per design proxy, canale e area
-      const runtimeByPezzo = new Map<string, RUNTIME_KIT>();
       const formatoIds = new Set<string>();
       const tipiExportIds = new Set<string>();
       const runtimeIds: string[] = [];
@@ -225,7 +200,6 @@ export class KitRuntimeService implements IKitRuntimeService {
       for (const runtime of getKitRuntime) {
         if (runtime.guidIdDesign) {
           runtimeByDesignId.set(runtime.guidIdDesign, runtime);
-          runtimeByPezzo.set(`${runtime.guidIdDesign}|${chiaveCoppia(runtime.guidCanale, runtime.guidArea)}`, runtime);
         }
         if (runtime.guidFormato) {
           formatoIds.add(runtime.guidFormato);
@@ -399,9 +373,8 @@ export class KitRuntimeService implements IKitRuntimeService {
       }
 
       const arrayMistoPerFrontEnd = resultCreazioneCombinazioneDesign.map((item) => {
-        const kitRuntime = item.pezzo
-          ? runtimeByPezzo.get(`${item.guidIdDesign}|${chiaveCoppia(item.guidCanale, item.guidArea)}`)
-          : runtimeByDesignId.get(item.guidId);
+        const kitRuntime = item.runtimeFiglio ?? runtimeByDesignId.get(item.guidId);
+        const ruoloMaschera = kitRuntime ? ruoliMaschera.get(kitRuntime.guidId) : undefined;
         const tipoLavorazione = formatoTipoById.get(kitRuntime?.guidFormato || item.guidFormato);
         const nome = nomeKit({
           formato: formatoNomeById.get(kitRuntime?.guidFormato || item.guidFormato),
@@ -417,6 +390,8 @@ export class KitRuntimeService implements IKitRuntimeService {
 
           return {
             ...kitRuntime,
+            // TASK-2a519749: solo per i figli di un kit maschera, per i badge Pilota / Figlio maschera
+            ...(ruoloMaschera ? { kitMaschera: { id: ruoloMaschera.idKitMaschera, pilota: ruoloMaschera.pilota } } : {}),
             nome,
             lavorazioneStarted: true,
             nomeCanale: canaleById.get(item.guidCanale) || "",
@@ -438,8 +413,9 @@ export class KitRuntimeService implements IKitRuntimeService {
           };
         }
 
+        const { runtimeFiglio: _nessuno, ...design } = item;
         return {
-          ...item,
+          ...design,
           nome,
           lavorazioneStarted: false,
           nomeCanale: canaleById.get(item.guidCanale) || "",
@@ -527,21 +503,11 @@ export class KitRuntimeService implements IKitRuntimeService {
         // Altrimenti, cerchiamo un kit design con l'id fornito
         const rawDesign2 = await DesignKit.findOne({ where: { id: idKit }, raw: true });
         kitDesign = rawDesign2 ? normalizeDesignKitFromPg(rawDesign2) : null;
-        // Un id che non e' un design puo' essere quello di un pezzo: il design proxy sul canale e
-        // l'area del membro (lib/areeCanali/proxy.ts)
-        const pezzo = kitDesign ? null : await trovaPezzo(idKit);
-        if (pezzo) {
-          const rawDesign3 = await DesignKit.findOne({ where: { id: pezzo.idDesign }, raw: true });
-          kitDesign = rawDesign3
-            ? { ...normalizeDesignKitFromPg(rawDesign3), guidId: idKit, guidIdDesign: pezzo.idDesign, guidCanale: pezzo.idCanale, guidArea: pezzo.idArea }
-            : null;
-        }
         if (kitDesign) {
-          // E poi verifichiamo se esiste un kit runtime associato a quel design kit (o pezzo)
+          // E poi verifichiamo se esiste un kit runtime associato a quel design kit
           const _rawKitRuntime2 = await RuntimeKit.findOne({
             where: {
-              id_design: pezzo ? pezzo.idDesign : kitDesign.guidId,
-              ...(pezzo ? { id_canale: pezzo.idCanale, id_area: pezzo.idArea } : {}),
+              id_design: kitDesign.guidId,
               stato_lavorazione: { [Op.notIn]: [STATO_LAVORAZIONE_KIT_RUNTIME.ELIMINATO] },
               id_promo: idPromo
             },
@@ -560,7 +526,7 @@ export class KitRuntimeService implements IKitRuntimeService {
         });
       }
 
-      // Il runtime sta sulla sua combinazione: per un pezzo di un design proxy e' quella del membro
+      // Il runtime sta sulla sua combinazione: per un figlio di un kit maschera e' quella del membro
       const canale = await Canale.findByPk(kitRuntime?.guidCanale || kitDesign.guidCanale);
       const area = await Area.findByPk(kitRuntime?.guidArea || kitDesign.guidArea);
       const formato = await Formati.findByPk(kitRuntime?.guidFormato || kitDesign.guidFormato);
@@ -590,9 +556,12 @@ export class KitRuntimeService implements IKitRuntimeService {
           validita_dal: promo.dataValues.validita_dal,
           validita_al: promo.dataValues.validita_al
         } : undefined;
+        // TASK-2a519749: un figlio di un kit maschera lo dice, per la sezione Kit maschera della pagina
+        const ruoloMaschera = (await ruoliNeiKitMaschera([kitRuntime.guidId])).get(kitRuntime.guidId);
 
         return {
           ...kitRuntime,
+          ...(ruoloMaschera ? { kitMaschera: { id: ruoloMaschera.idKitMaschera, pilota: ruoloMaschera.pilota } } : {}),
           // import_storico arriva dalla riga grezza.
           origineStorico: origineStoricoPerReport(
             (kitRuntime as RUNTIME_KIT & { import_storico?: ImportStorico | null }).import_storico
@@ -1027,9 +996,8 @@ export class KitRuntimeService implements IKitRuntimeService {
 
   // questa funzione cerca nelle combinazione design
   async getAllKitByAreaCanalePV(data: {
-    // Piu' voci quando chiede Istanta: il canale (o l'area) e i proxy che vi corrispondono
-    idArea?: string | string[],
-    idCanale?: string | string[],
+    idArea?: string,
+    idCanale?: string,
     idPv?: string,
     idPromo?: string,
     idFormato?: string,
@@ -1048,9 +1016,8 @@ export class KitRuntimeService implements IKitRuntimeService {
 
       const whereClause: any = {};
       if (data.id) whereClause.id = data.id;
-      const unaOPiu = (voci: string | string[]) => (Array.isArray(voci) ? { [Op.in]: voci } : voci);
-      if (data.idArea && data.idArea.length > 0) whereClause.id_area = unaOPiu(data.idArea);
-      if (data.idCanale && data.idCanale.length > 0) whereClause.id_canale = unaOPiu(data.idCanale);
+      if (data.idArea) whereClause.id_area = data.idArea;
+      if (data.idCanale) whereClause.id_canale = data.idCanale;
       if (data.idFormato) whereClause.id_formato = data.idFormato;
       if (data.tipoLavorazione) {
         const formati = await Formati.findAll({
@@ -1186,18 +1153,13 @@ export class KitRuntimeService implements IKitRuntimeService {
 
   /** ──────────────── Mutations ──────────────── */
 
-  /**
-   * Crea il runtime del design nella promo, o restituisce quello che c'e' gia'. Con `perCombinazione`
-   * (il pezzo di un design proxy) il runtime esistente deve avere anche lo stesso canale e area: un
-   * design proxy ha un runtime per pezzo.
-   */
-  async createKitRunTime(data: RUNTIME_KIT, opzioni: { perCombinazione?: boolean } = {}) {
+  /** Crea il runtime del design nella promo, o restituisce quello che c'e' gia'. */
+  async createKitRunTime(data: RUNTIME_KIT) {
     try {
       const kit = await RuntimeKit.findOne({
         where: {
           id_design: data.guidIdDesign,
           id_promo: data.idPromo,
-          ...(opzioni.perCombinazione ? { id_canale: data.guidCanale, id_area: data.guidArea } : {}),
         },
         raw: true
       }) as unknown as RUNTIME_KIT;
@@ -1249,9 +1211,23 @@ export class KitRuntimeService implements IKitRuntimeService {
   }
 
   async creaKitRuntimeManuale(idPromo: string, kitDesign: DESIGN_KIT) {
-    // Un design proxy si avvia per pezzo, dal plugin di produzione (lib/areeCanali/proxy.ts)
+    // Un kit maschera si avvia dal plugin di produzione, scegliendo i membri (lib/areeCanali/maschera.ts)
     if (eSuProxy(kitDesign, await caricaProxy())) {
-      throw new BusinessError({ message: MESSAGGIO_AVVIO_PROXY, rule: 'Un kit proxy ha un kit runtime per canale e area membro' });
+      throw new BusinessError({ message: MESSAGGIO_AVVIO_PROXY, rule: 'Un kit maschera si avvia con la scelta dei membri' });
+    }
+    // TASK-2a519749 (contratto §5): la combinazione di un figlio vivo di un kit maschera e' riservata.
+    // Senza kit maschera nella promo il controllo esce alla prima lettura.
+    if (await promoHaKitMaschera(idPromo)) {
+      const coppie = kitSuCombinazioniRiservate([{
+        titolo: kitDesign.titolo,
+        guidIdRaccoglitore: kitDesign.guidIdRaccoglitore ?? (kitDesign as any).id_raccoglitore,
+        guidFormato: kitDesign.guidFormato,
+        guidCanale: kitDesign.guidCanale,
+        guidArea: kitDesign.guidArea,
+      }], await figliRiservati(idPromo));
+      if (coppie.length > 0) {
+        throw new BusinessError({ message: messaggioCombinazioneRiservata(coppie), rule: 'La combinazione di un figlio di un kit maschera e\' riservata' });
+      }
     }
     try {
       const newId = uuidv4();
@@ -1303,8 +1279,8 @@ export class KitRuntimeService implements IKitRuntimeService {
     }
   }
 
-  /** Un runtime per design e promo; per un pezzo di un design proxy (`pezzo`) uno per design, promo, canale e area. */
-  async bulkCreateRuntime(data: (DESIGN_KIT & { idPromo: string; pezzo?: boolean })[], traccia?: Record<string, unknown>): Promise<RUNTIME_KIT[]> {
+  /** Un runtime per design e promo. */
+  async bulkCreateRuntime(data: (DESIGN_KIT & { idPromo: string })[], traccia?: Record<string, unknown>): Promise<RUNTIME_KIT[]> {
     const contestoLog = { context: 'getKitByPromo', ...traccia };
     try {
       const result: (RUNTIME_KIT & { guidIdDesign: string })[] = [];
@@ -1316,8 +1292,7 @@ export class KitRuntimeService implements IKitRuntimeService {
         const existingCombinations = await RuntimeKit.findAll({
           where: {
             id_design: item.guidId,
-            id_promo: item.idPromo,
-            ...(item.pezzo ? { id_canale: item.guidCanale, id_area: item.guidArea } : {}),
+            id_promo: item.idPromo
           },
           raw: true
         }) as unknown as RUNTIME_KIT[];
@@ -1372,7 +1347,7 @@ export class KitRuntimeService implements IKitRuntimeService {
           };
           await RuntimeKit.create(pgData as any);
           const createdRaw = await RuntimeKit.findByPk(newId, { raw: true });
-          result.push({ ...normalizeRuntimeKitFromPg(createdRaw), guidIdDesign: item.guidId } as RUNTIME_KIT & { guidIdDesign: string });
+          result.push({ ...normalizeRuntimeKitFromPg(createdRaw as object), guidIdDesign: item.guidId } as RUNTIME_KIT & { guidIdDesign: string });
           creati++;
           log.info('Runtime creato', {
             ...contestoLog,
@@ -1454,6 +1429,14 @@ export class KitRuntimeService implements IKitRuntimeService {
       if (result.stato_lavorazione === STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO) {
         throw new BusinessError({ message: 'Kit runtime pubblicato, impossibile eliminarlo', rule: 'Kit runtime pubblicato non può essere eliminato' });
       }
+      // TASK-2a519749: il pilota di un kit maschera e' il runtime su cui lavora Istanta
+      const kitMaschera = await kitMascheraDelFiglio(id);
+      if (kitMaschera && kitMaschera.idPilota === id) {
+        throw new BusinessError({
+          message: 'Questo kit è il pilota di un kit maschera: scegli un altro pilota prima di eliminarlo.',
+          rule: 'Il pilota di un kit maschera non si elimina',
+        });
+      }
       result.stato_lavorazione = STATO_LAVORAZIONE_KIT_RUNTIME.ELIMINATO;
       await result.save();
       return result.get({ plain: true });
@@ -1481,6 +1464,14 @@ export class KitRuntimeService implements IKitRuntimeService {
         }
         if (result.stato_lavorazione === STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO) {
           throw new BusinessError({ message: 'Kit runtime pubblicato, errore fatale', rule: 'Kit runtime pubblicato non può essere eliminato' });
+        }
+        // TASK-2a519749: un figlio di un kit maschera resta legato al kit (FK RESTRICT): un messaggio
+        // chiaro invece dell'errore del database
+        if (await kitMascheraDelFiglio(id)) {
+          throw new BusinessError({
+            message: 'Questo kit fa parte di un kit maschera: non si può cancellare né rilavorare da qui.',
+            rule: 'Un figlio di un kit maschera non si cancella',
+          });
         }
         await FilesRuntime.destroy({ where: { id_runtime: id }, transaction: t });
         await RuntimeKit.destroy({ where: { id }, limit: 1, transaction: t });

@@ -555,6 +555,19 @@
                     title="Il nome sotto copertura con cui Correggo salva o cerca la promo. Vuoto: il nome della promo.">
                 </div>
               </div>
+              <!-- TASK-2a519749: export Correggo di una lavorazione maschera con la voce propagazioneKitProxy a "chiedi"
+                   (o assente): l'operatore sceglie se esportare al solo pilota o a tutti i kit del kit maschera. Nessuna
+                   preselezione: senza scelta l'export non parte. ficoProcess.mostraPropagazioneKitProxy la mostra; per
+                   le lavorazioni normali resta nascosta. -->
+              <div class="row" id="rigaPropagazioneKitProxy" style="display: none; flex-direction: column; align-items: stretch; margin-top: 12px; margin-right: 12px;">
+                <label style="color: white; font-size: 12px; margin: 0 0 4px 0;">Kit maschera: a chi va l'export</label>
+                <div style="display: flex; flex-direction: row; margin: 0;">
+                  <button id="propagazioneSoloPilota" style="height: 32px; flex: 1; margin-right: 8px; background-color: #e0e0e0; color: black;"
+                    onclick="ficoProcess.scegliPropagazioneKitProxy('pilota')" title="Esporta solo al kit pilota">Solo pilota</button>
+                  <button id="propagazioneTutti" style="height: 32px; flex: 1; background-color: #e0e0e0; color: black;"
+                    onclick="ficoProcess.scegliPropagazioneKitProxy('tutti')" title="Esporta a tutti i kit del kit maschera">Propaga su tutti</button>
+                </div>
+              </div>
               <div class="row">
                 <sp-action-button id="esportaButton" name="esportaButton" style="margin-top: 24px; color: green;"
                   onclick="esportaMateriale($(this))">Esporta WebPliant (test)</sp-action-button>
@@ -1005,6 +1018,21 @@
         <button style="height:40px; width:250px; border-radius: 0px; margin-top:10px;" onclick="ficoProcess.lavoraKitMassivo()">
           Inizia lavorazione
         </button>
+      </div>
+    </div>
+    <!-- TASK-2a519749: la finestra di avvio di un kit maschera (canale o area proxy), al posto dei risultati della
+         ricerca. Per ogni asse maschera i membri con la casella (disattiva se il membro non e' nei tracciati o non
+         ha combinazioni disponibili) e il radio Pilota, uno per asse. Le righe le scrive ficoProcess
+         (KitProxy.htmlMembri) dallo stato, che non sta nel DOM. Senza Avvia nulla parte. -->
+    <div style="width:100%; display: none;" id="sceltaMascheraKit">
+      <hr>
+      <div style="width:100%;text-align:center;"><h2 id="sceltaMascheraTitolo">Kit maschera</h2></div>
+      <div style="width:100%; margin-bottom: 8px;">Spunta i membri del kit maschera e scegli il pilota di ogni asse: si avvia un kit per ogni combinazione spuntata.</div>
+      <div style="width:100%;" id="sceltaMascheraMembri"></div>
+      <div style="width:100%; color: #c62828; margin-top: 8px; min-height: 16px;" id="sceltaMascheraMessaggio"></div>
+      <div style="width:100%; text-align:center; margin-top: 12px;">
+        <button id="sceltaMascheraAvvia" style="height:40px; width:120px; border-radius: 0px;" onclick="ficoProcess.avviaKitMaschera()">Avvia</button>
+        <button id="sceltaMascheraAnnulla" style="height:40px; width:120px; border-radius: 0px; margin-left: 10px;" onclick="ficoProcess.chiudiSceltaMaschera()">Annulla</button>
       </div>
     </div>
   </div>

@@ -12,7 +12,7 @@ import { GDO } from '../models/gdo';
 import { UtentiGDO } from '../models/utenti_gdo';
 import { ServerUtils } from '../utils/ServerUtils';
 import { scriviSuIstanta } from '../utils/istanta';
-import { membriDaRichiesta, problemiVoce, proxyCheContengono, voceDa } from '../../../lib/areeCanali/proxy';
+import { eProxy, membriDaRichiesta, problemiVoce, proxyCheContengono, voceDa } from '../../../lib/areeCanali/proxy';
 
 export class CanaleController extends BaseController {
   constructor(private canaleService: ICanaleService) {
@@ -118,15 +118,19 @@ export class CanaleController extends BaseController {
         return;
       }
 
-      // Anche un proxy va a Istanta, come un canale qualsiasi: i membri restano in FP
+      // Anche un proxy va a Istanta, come un canale qualsiasi. TASK-2a519749: per un proxy (maschera) va anche
+      // `proxy`, i membri nell'ordine di FP, che il plugin usa per avviare il kit maschera; per le voci
+      // normali il payload resta quello di sempre, senza il campo
       const dataPerIstanta: {
         guidID: string;
         sigla: string;
         nome: string;
+        proxy?: string[];
       } = {
         guidID: data.id,
         sigla: data.sigla,
-        nome: data.nome
+        nome: data.nome,
+        ...(eProxy(membri) ? { proxy: membri } : {}),
       }
       await scriviSuIstanta(req, '/ACPV/salvaCanale', 'PUT', dataPerIstanta);
 

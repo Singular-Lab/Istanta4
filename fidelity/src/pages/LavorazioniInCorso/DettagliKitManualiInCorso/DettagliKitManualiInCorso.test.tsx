@@ -79,3 +79,25 @@ describe("Nome leggibile dei kit della promozione", () => {
     expect(screen.queryByText(/^Codice:/)).not.toBeInTheDocument();
   });
 });
+
+// TASK-2a519749: i figli di un kit maschera si riconoscono nella lista dei kit della promo
+describe("Kit maschera nella lista dei kit", () => {
+  it("il pilota e gli altri figli hanno il loro badge; un kit normale nessuno", async () => {
+    apri("IN_LAVORAZIONE", [
+      { ...KIT_SC, guidId: "rt-pilota", titolo: "RIL CN LA", lavorazioneStarted: true, stato_lavorazione: "IN_LAVORAZIONE", kitMaschera: { id: "km-1", pilota: true } },
+      { ...KIT_SC, guidId: "rt-figlio", titolo: "RIL SS LA", lavorazioneStarted: true, stato_lavorazione: "IN_LAVORAZIONE", kitMaschera: { id: "km-1", pilota: false } },
+      { ...KIT_SC, guidId: "rt-normale", titolo: "VOL CY LA" },
+    ]);
+
+    expect(await screen.findByText("Pilota")).toBeInTheDocument();
+    expect(screen.getAllByText("Figlio maschera")).toHaveLength(1);
+  });
+
+  it("senza kit maschera nessun badge", async () => {
+    apri("IN_LAVORAZIONE");
+
+    expect(await screen.findByText("Volantino SC")).toBeInTheDocument();
+    expect(screen.queryByText("Pilota")).not.toBeInTheDocument();
+    expect(screen.queryByText("Figlio maschera")).not.toBeInTheDocument();
+  });
+});

@@ -25,6 +25,13 @@ namespace IstantaLib
         public string nome { get; set; }
         public string sigla { get; set; }
         public string guidID { get; set; }
+
+        /// <summary>
+        /// TASK-2a519749: i guid dei canali membri, nell'ordine di Fidelity, solo se il canale e' una
+        /// maschera (canale proxy). Per un canale normale resta null e non compare nel JSON.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string> proxy { get; set; }
     }
 
     public class Area
@@ -32,6 +39,13 @@ namespace IstantaLib
         public string nome { get; set; }
         public string sigla { get; set; }
         public string guidID { get; set; }
+
+        /// <summary>
+        /// TASK-2a519749: i guid delle aree membri, nell'ordine di Fidelity, solo se l'area e' una
+        /// maschera (area proxy). Per un'area normale resta null e non compare nel JSON.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string> proxy { get; set; }
     }
 
 

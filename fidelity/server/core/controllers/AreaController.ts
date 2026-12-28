@@ -15,7 +15,7 @@ import { permissionGuard } from '../middleware/permissionGuard';
 import { UtentiGDO } from '../models/utenti_gdo';
 import { ServerUtils } from '../utils/ServerUtils';
 import { scriviSuIstanta } from '../utils/istanta';
-import { membriDaRichiesta, problemiVoce, proxyCheContengono, voceDa } from '../../../lib/areeCanali/proxy';
+import { eProxy, membriDaRichiesta, problemiVoce, proxyCheContengono, voceDa } from '../../../lib/areeCanali/proxy';
 export class AreaController extends BaseController {
   constructor(private areaService: IAreaService, private gdoService: IGdoService) {
     super('/api');
@@ -119,15 +119,19 @@ export class AreaController extends BaseController {
         return;
       }
 
-      // Anche un proxy va a Istanta, come un'area qualsiasi: i membri restano in FP
+      // Anche un proxy va a Istanta, come un'area qualsiasi. TASK-2a519749: per un proxy (maschera) va anche
+      // `proxy`, i membri nell'ordine di FP, che il plugin usa per avviare il kit maschera; per le voci
+      // normali il payload resta quello di sempre, senza il campo
       const dataPerIstanta: {
         guidID: string;
         sigla: string;
         nome: string;
+        proxy?: string[];
       } = {
         guidID: data.id,
         sigla: data.codice,
-        nome: data.nome
+        nome: data.nome,
+        ...(eProxy(membri) ? { proxy: membri } : {}),
       }
       await scriviSuIstanta(req, '/ACPV/salvaArea', 'PUT', dataPerIstanta);
 

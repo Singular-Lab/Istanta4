@@ -361,7 +361,8 @@ namespace Istanta.Controllers
                         }
                         else if (source.idField == "guidIdArea")
                         {
-                            source.content = SingletonConfiguration.DBACPV!.aree.Select(s => new FicoDataSourceItem()
+                            //TASK-2a519749: le aree maschera (proxy) non si scelgono da qui.
+                            source.content = KitMaschera.SenzaMaschere(SingletonConfiguration.DBACPV!.aree).Select(s => new FicoDataSourceItem()
                             {
                                 titolo = s.sigla,
                                 valore = s.guidID
@@ -369,7 +370,8 @@ namespace Istanta.Controllers
                         }
                         else if (source.idField == "guidIdCanale")
                         {
-                            source.content = SingletonConfiguration.DBACPV!.canali.Select(s => new FicoDataSourceItem()
+                            //TASK-2a519749: i canali maschera (proxy) non si scelgono da qui.
+                            source.content = KitMaschera.SenzaMaschere(SingletonConfiguration.DBACPV!.canali).Select(s => new FicoDataSourceItem()
                             {
                                 titolo = s.sigla,
                                 valore = s.guidID
@@ -456,7 +458,8 @@ namespace Istanta.Controllers
                         }
                         else if (source.binding == "aree")
                         {
-                            source.content = SingletonConfiguration.DBACPV!.aree.Select(s => new FicoDataSourceItem()
+                            //TASK-2a519749: le aree maschera (proxy) non si scelgono da qui.
+                            source.content = KitMaschera.SenzaMaschere(SingletonConfiguration.DBACPV!.aree).Select(s => new FicoDataSourceItem()
                             {
                                 titolo = s.sigla,
                                 valore = s.guidID
@@ -464,7 +467,8 @@ namespace Istanta.Controllers
                         }
                         else if (source.binding == "canali")
                         {
-                            source.content = SingletonConfiguration.DBACPV!.canali.Select(s => new FicoDataSourceItem()
+                            //TASK-2a519749: i canali maschera (proxy) non si scelgono da qui.
+                            source.content = KitMaschera.SenzaMaschere(SingletonConfiguration.DBACPV!.canali).Select(s => new FicoDataSourceItem()
                             {
                                 titolo = s.sigla,
                                 valore = s.guidID
@@ -1903,6 +1907,13 @@ namespace Istanta.Controllers
 
                             foreach (FicoRuntimeKit kit in resultFP.content)
                             {
+                                //TASK-2a519749: un kit di un design maschera si riconosce dalla maschera e ha la sua
+                                //lavorazione (una sola riga). I kit normali proseguono qui sotto come prima.
+                                if (KitMaschera.EKitMaschera(kit))
+                                {
+                                    result.records.Add(lavorazioneKitMaschera(kit, guidPromo));
+                                    continue;
+                                }
 
                                 //Controllo se esiste già
                                 PromoLavorazioni? plItem = this.ctx2.PromoLavorazionis.FirstOrDefault(w =>
@@ -1976,6 +1987,181 @@ namespace Istanta.Controllers
             }
 
             return Ok(result);
+        }
+
+        /// <summary>
+        /// TASK-2a519749: la lavorazione di un kit maschera letto da Fidelity. Avviato: la riga con GuidId
+        /// l'id del kit maschera (se Istanta non l'ha ancora, una nuova non salvata con canale/area del
+        /// pilota: la salva iniziaLavorazioneMaschera). Non avviato: una nuova riga non salvata con l'id
+        /// del design e i guid della maschera. Il titolo porta le sigle della maschera.
+        /// </summary>
+        private PromoLavorazioni lavorazioneKitMaschera(FicoRuntimeKit kit, string guidPromo)
+        {
+            Promo? prItem = this.ctx2.Promos.FirstOrDefault(pr => pr.guidID == guidPromo);
+            kit.titolo = KitMaschera.Titolo(prItem?.NomePromo, prItem?.ToStringContext(), SingletonConfiguration.DBACPV?.canali, SingletonConfiguration.DBACPV?.aree, kit.maschera);
+
+            PromoLavorazioni? plItem = null;
+            if (KitMaschera.EAvviato(kit))
+            {
+                string guidIdKitMaschera = kit.maschera!.guidIdKitMaschera;
+                plItem = this.ctx2.PromoLavorazionis.FirstOrDefault(w => w.GuidId == guidIdKitMaschera);
+            }
+
+            if (plItem == null)
+            {
+                plItem = KitMaschera.NuovaRiga(kit, guidPromo, 0, DateTime.Now);
+            }
+            else
+            {
+                KitMaschera.AggiornaRiga(plItem, kit);
+            }
+            return plItem;
+        }
+
+        /// <summary>
+        /// TASK-2a519749: l'avvio di un kit maschera dal Plugin, con i membri scelti e il pilota. Fidelity
+        /// crea il kit maschera e i figli; Istanta crea (o riusa) la lavorazione con GuidId l'id del kit
+        /// maschera e canale/area del pilota. Risponde sempre 200: i rifiuti di Fidelity arrivano in error,
+        /// con combinazioniMancanti, conflitti o sceltaEsistente quando ci sono.
+        /// Il GET iniziaLavorazione dei kit normali resta quello di prima.
+        /// </summary>
+        [HttpPost]
+        [Route("FicoProcess/iniziaLavorazioneMaschera")]
+        public async Task<IActionResult> iniziaLavorazioneMaschera([FromBody] FicoIniziaLavorazioneMascheraRequest richiesta)
+        {
+            FicoCombinazioneKitLocaleResult result = new FicoCombinazioneKitLocaleResult();
+            result.esito = false;
+
+            FICOAccessLevel acLevel = await getAccesslevel();
+
+            if (acLevel != FICOAccessLevel.noSession)
+            {
+                try
+                {
+                    if (richiesta == null || string.IsNullOrEmpty(richiesta.guidPromo) || string.IsNullOrEmpty(richiesta.idDesign))
+                    {
+                        result.error = "Richiesta di avvio del kit maschera incompleta: servono guidPromo e idDesign";
+                        return Ok(result);
+                    }
+
+                    Int16 session = Int16.Parse(SessionIstantaObject.GetSession(HttpContext != null ? HttpContext! : httpContextInRent!));
+                    Utenti? me = this.ctx.Utentis.Where(w => w.Id == session).FirstOrDefault();
+                    FICOLoginResponse loginFico = await FICOMiddleware.login(olUrl, me!, secretKey, olympusUserPolycy, this.ctx, httpClient);
+                    if (loginFico.esito)
+                    {
+                        result.records = new List<PromoLavorazioni>();
+
+                        FicoCombinazioneKitRequest req = KitMaschera.RichiestaAvvio(richiesta);
+                        var contentParam = new StringContent(JsonConvert.SerializeObject(req), Encoding.UTF8, "application/json");
+
+                        httpClient.DefaultRequestHeaders.Clear();
+                        httpClient.DefaultRequestHeaders.Add("Authorization", "Bearer " + loginFico.publicKey);
+
+                        string url = $"{fpUrl}/getKitByPromo";
+                        var response = await httpClient.PutAsync(url, contentParam);
+                        string corpo = await response.Content.ReadAsStringAsync();
+
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            KitMaschera.LeggiRifiuto(corpo, result);
+                            return Ok(result);
+                        }
+
+                        FicoRuntimeKitResponse? resultFP = JsonConvert.DeserializeObject<FicoRuntimeKitResponse>(corpo);
+                        if (resultFP == null || !resultFP.esito)
+                        {
+                            KitMaschera.LeggiRifiuto(corpo, result);
+                            return Ok(result);
+                        }
+
+                        FicoRuntimeKit? kit = resultFP.content?.FirstOrDefault();
+                        if (kit == null || !KitMaschera.EAvviato(kit))
+                        {
+                            result.error = "Fidelity non ha restituito il kit maschera avviato";
+                            return Ok(result);
+                        }
+
+                        Promo? prItem = this.ctx2.Promos.FirstOrDefault(pr => pr.guidID == richiesta.guidPromo);
+                        kit.titolo = KitMaschera.Titolo(prItem?.NomePromo, prItem?.ToStringContext(), SingletonConfiguration.DBACPV?.canali, SingletonConfiguration.DBACPV?.aree, kit.maschera);
+
+                        string guidIdKitMaschera = kit.maschera!.guidIdKitMaschera;
+                        PromoLavorazioni? plItem = this.ctx2.PromoLavorazionis.FirstOrDefault(w => w.GuidId == guidIdKitMaschera);
+                        if (plItem == null)
+                        {
+                            plItem = KitMaschera.NuovaRiga(kit, richiesta.guidPromo, session, DateTime.Now);
+                            this.ctx2.PromoLavorazionis.Add(plItem);
+                        }
+                        else
+                        {
+                            KitMaschera.AggiornaRiga(plItem, kit);
+                        }
+                        this.ctx2.SaveChanges();
+
+                        result.records.Add(plItem);
+                        result.esito = true;
+                    }
+                    else
+                    {
+                        result.error = "Login fico Failed: " + loginFico.error;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    result.error = ex.ToString();
+                }
+            }
+            else
+            {
+                result.error = "No session";
+            }
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// TASK-2a519749: Fidelity ha cambiato il pilota di un kit maschera e lo comunica prima di salvarlo.
+        /// La lavorazione con GuidId l'id del kit maschera prende canale/area del nuovo pilota e il suo
+        /// kit come Meta; se Istanta non ha la lavorazione risponde esito true senza fare nulla.
+        /// </summary>
+        [HttpPost]
+        [Route("FicoProcess/aggiornaPilota")]
+        public async Task<IActionResult> aggiornaPilota([FromBody] FicoAggiornaPilotaRequest richiesta)
+        {
+            BoolResult bRes = new BoolResult();
+
+            FICOAccessLevel acLevel = await getAccesslevel();
+
+            if (acLevel != FICOAccessLevel.noSession)
+            {
+                try
+                {
+                    string? guidIdKitMaschera = richiesta?.guidIdKitMaschera;
+                    PromoLavorazioni? plItem = string.IsNullOrEmpty(guidIdKitMaschera)
+                        ? null
+                        : this.ctx2.PromoLavorazionis.FirstOrDefault(w => w.GuidId == guidIdKitMaschera);
+
+                    if (plItem != null)
+                    {
+                        KitMaschera.AggiornaPilota(plItem, richiesta!.kit);
+                        this.ctx2.SaveChanges();
+                    }
+                    bRes.Esito = true;
+                }
+                catch (Exception ex)
+                {
+                    bRes.error = ex.Message;
+                    bRes.Esito = false;
+                    return BadRequest(bRes);
+                }
+            }
+            else
+            {
+                bRes.error = "no_login";
+                bRes.Esito = false;
+                return Unauthorized(bRes);
+            }
+
+            return Ok(bRes);
         }
 
         //Questa chiamata avviene da plugin indd per dichiarare inizizata la lavorazione di un kit
@@ -2456,7 +2642,7 @@ namespace Istanta.Controllers
 
         [HttpGet]
         [Route("FicoProcess/svuotaMaterialeKitFP/{idKit}/{guidIdTipoExport}")]
-        public async Task<IActionResult> svuotaMaterialeKitFP(int idKit, string guidIdTipoExport)
+        public async Task<IActionResult> svuotaMaterialeKitFP(int idKit, string guidIdTipoExport, [FromQuery] string? propagazione = null, [FromQuery] string? guidPilotaAtteso = null)
         {
             BoolResult result = new BoolResult();
 
@@ -2500,7 +2686,9 @@ namespace Istanta.Controllers
 
                             string? guidId = this.ctx2.PromoLavorazionis.FirstOrDefault(pl => pl.Id == idKit)!.GuidId;
 
-                            string url = $"{fpUrl}/clearAllFilesKitRuntime/{guidId}/{guidIdTipoExport}";
+                            //TASK-2a519749: per le lavorazioni maschera il Plugin aggiunge propagazione e guidPilotaAtteso;
+                            //si inoltrano solo se presenti, altrimenti l'indirizzo resta quello di prima.
+                            string url = $"{fpUrl}/clearAllFilesKitRuntime/{guidId}/{guidIdTipoExport}" + KitMaschera.QueryPropagazione(propagazione, guidPilotaAtteso);
                             var response = await httpClient.DeleteAsync(url);
                             //var response = await hCli.PutAsync(url, content);
 
@@ -2673,6 +2861,14 @@ namespace Istanta.Controllers
                             form.Add(new StringContent(request.nomeFile!), "nomeFile");
                             form.Add(new StringContent(request.guidKitRuntime!), "guidKitRuntime");
                             form.Add(new StringContent(request.tipoExport!), "tipoExport");
+                            //TASK-2a519749: propagazione e guidPilotaAtteso (solo lavorazioni maschera) si inoltrano solo se valorizzati.
+                            foreach (var campoPropagazione in KitMaschera.CampiPropagazione(request.propagazione, request.guidPilotaAtteso))
+                            {
+                                form.Add(new StringContent(campoPropagazione.Value), campoPropagazione.Key);
+                            }
+                            //TASK-2a519749: le copie per Correggo4 di una lavorazione maschera, una per destinatario: partono
+                            //solo dopo l'esito positivo di Fidelity (che rifiuta se il pilota e' cambiato).
+                            List<(string guidKitRuntime, string meta)> copieCorreggo4Maschera = new List<(string guidKitRuntime, string meta)>();
                             Console.WriteLine($"[EXPMAT] 1 ingresso: tipoExport={request.tipoExport} nomeFile=[{request.nomeFile}] guidKit={request.guidKitRuntime} metaNull={(request.meta == null)} metaLen={(request.meta == null ? -1 : request.meta.Length)} fileBytes={arrBytes.Length}");
 
                             //Console.WriteLine($"Meta da inviare per file: {request.nomeFile!}");
@@ -2726,7 +2922,17 @@ namespace Istanta.Controllers
                                         // Si attiva solo se in appsettings esiste "correggo4:url".
                                         // Non puo' influenzare la pubblicazione vera: e' un
                                         // osservatore, non un anello della catena.
-                                        await inviaCopiaACorreggo4(serializedContent, arrBytes, request.nomeFile!, request.guidKitRuntime!);
+                                        //TASK-2a519749: una lavorazione maschera ha il guid del kit maschera, che non riceve mai
+                                        //materiale: a Correggo4 va una copia per destinatario (pilota o figli dal Meta).
+                                        FicoRuntimeKit? kitLavorazione = KitMaschera.KitDalMeta(plItem?.Meta);
+                                        if (KitMaschera.EKitMaschera(kitLavorazione))
+                                        {
+                                            copieCorreggo4Maschera = KitMaschera.CopieCorreggo4(serializedContent, kitLavorazione, request.propagazione, SingletonConfiguration.DBACPV?.canali, SingletonConfiguration.DBACPV?.aree);
+                                        }
+                                        else
+                                        {
+                                            await inviaCopiaACorreggo4(serializedContent, arrBytes, request.nomeFile!, request.guidKitRuntime!);
+                                        }
                                     }
                                     catch (Exception ex2)
                                     {
@@ -2804,6 +3010,12 @@ namespace Istanta.Controllers
                             {
                                 result.esito = true;
                                 result.rispostaServizio = RispostaServizioDaFidelity(await response.Content.ReadAsStringAsync(), true);
+
+                                //TASK-2a519749: vuota per tutte le lavorazioni normali.
+                                foreach (var copia in copieCorreggo4Maschera)
+                                {
+                                    await inviaCopiaACorreggo4(copia.meta, arrBytes, request.nomeFile!, copia.guidKitRuntime);
+                                }
                             }
                             else
                             {

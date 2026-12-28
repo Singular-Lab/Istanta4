@@ -139,6 +139,25 @@ test('il livello dei bollini e\' una voce conosciuta e si scrive in un campo di 
     assert.ok(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN.includes('livelloBollini'));
 });
 
+//TASK-2a519749: la propagazione dell'export Correggo dei kit maschera, un testo (chiedi | pilota | tutti).
+test('la propagazione dei kit maschera e\' una voce di testo conosciuta, nello stesso ordine del Plugin', () => {
+    assert.deepStrictEqual(AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN,
+        ['intervalloPagine', 'promoAlias', 'pagineNascoste', 'simboloCensura', 'livelloBollini', 'propagazioneKitProxy']);
+    assert.deepStrictEqual(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN,
+        ['simboloCensura', 'livelloBollini', 'propagazioneKitProxy']);
+
+    const radice = { settings: { sezioni: [{
+        id: 'esportazioneCorreggo', titolo: 'Esportazione Correggo', voci: [
+            { id: 'propagazioneKitProxy', tipo: 'opzioneExportCorreggo', etichetta: 'Propagazione dei kit maschera', valore: 'pilota', modificabile: true }
+        ]
+    }] } };
+
+    assert.deepStrictEqual(AgenziaPluginVisual.validaImpostazioni(radice.settings.sezioni).avvisi, []);
+    const html = htmlDellaPagina(pagina(radice), 'impostazioni');
+    assert.match(html, /<input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="valore" placeholder="chiedi, pilota o tutti"[^>]*value="pilota">/);
+    assert.ok(!/placeholder="Sigla del logo"/.test(html), 'la propagazione non e\' la sigla di un logo');
+});
+
 //I20-1316: le pagine nascoste e il simbolo di censura, la cui sigla e' un testo.
 test('le voci delle pagine nascoste non danno avvisi, e la sigla del simbolo si scrive in un campo', () => {
     const radice = { settings: { sezioni: [{

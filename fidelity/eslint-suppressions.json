@@ -1489,7 +1489,7 @@
   },
   "server/core/services/KitRuntimeService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 134
+      "count": 132
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
@@ -2484,11 +2484,6 @@
     }
   },
   "src/pages/DettaglioAnteprimaTracciato/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/DettaglioKit/DettaglioKit.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }

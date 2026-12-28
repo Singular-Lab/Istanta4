@@ -3,6 +3,8 @@ const { app, ExportFormat, LocationOptions, FitOptions, CoordinateSpaces, Anchor
 const path = require('path');
 const DnaBox = require('./dnaBox');
 const EsportazioneCorreggo = require('./esportazioneCorreggo');
+//TASK-2a519749: i kit maschera (canali e aree proxy): avvio con la scelta dei membri e propagazione dell'export.
+const KitProxy = require('./kitProxy');
 /// I20-1002: il dialogo con Istanta su promo, kit e lavorazioni, e l'esportazione dei
 /// materiali. "Fico" e' il nome del servizio lato Istanta.
 ///
@@ -34,6 +36,14 @@ const FicoProcess=
     provaSenzaInvioCorreggo:false,
     listaElementiMateriali:[],
     metaLavorazioneCorrente:{},
+    /// TASK-2a519749: la finestra di avvio di un kit maschera aperta: { elemento, maschera, guidPromo, stato,
+    /// inAvvio }, null se chiusa. Lo stato sta qui e non nel DOM: la finestra si ridisegna da qui a ogni mossa.
+    sceltaMascheraCorrente:null,
+    /// TASK-2a519749: la scelta "Solo pilota" / "Propaga su tutti" della scheda Esporta, per l'export Correggo
+    /// di una lavorazione maschera con la voce propagazioneKitProxy a "chiedi". null finche' non si sceglie.
+    propagazioneSceltaKitProxy:null,
+    /// TASK-2a519749: la lavorazione per cui vale propagazioneSceltaKitProxy.
+    lavorazionePropagazioneKitProxy:null,
     /// Scarica da Istanta tutto il set di dati fico. Da richiamare ogni volta che lo si vuole
     /// aggiornare.
     init:function(succesCbk, errorCbk)
@@ -80,6 +90,8 @@ const FicoProcess=
                 {
                     this.metaLavorazioneCorrente = {meta:metaObj, formatoDetails:formatoObj, canaleDetails:canaleObj, areaDetails:areaObj};
                 }
+                //TASK-2a519749: la scelta della propagazione della scheda Esporta segue la lavorazione aperta.
+                this.aggiornaPropagazioneKitProxy();
 
                 console.log("Lavorazione trovata: " + idKitLavorazione);
 
@@ -766,6 +778,8 @@ const FicoProcess=
         console.log("Cerco KIT: " + $("#kitPromoCmb").val() + " - " + $("#kitFormatiCmb").val() + " - " + $("#kitCanaliCmb").val() + " - " + $("#kitAreeCmb").val());
     
         $("#listaKitTrovati").empty();
+        //TASK-2a519749: una nuova ricerca chiude la finestra di avvio di un kit maschera.
+        this.chiudiSceltaMaschera();
     
         let docAperti=(docInLavorazione && docInLavorazione.isValid);
         if (!docAperti) 
@@ -874,6 +888,8 @@ const FicoProcess=
         if (idLavorazioneLocale>0)
         {
             //Scarico diretto il kit
+            //TASK-2a519749: per un kit maschera gia' avviato i details sono quelli freschi della ricerca, con il
+            //pilota di adesso: in Fidelity il pilota si puo' cambiare, e la voce si riscrive con quello.
             let itemsInSearch =  this.cacheKitSearchResult.filter(f=>f.id==idLavorazioneLocale);
     
             if (itemsInSearch.length>0)
@@ -920,6 +936,15 @@ const FicoProcess=
         }
         else
         {
+            //TASK-2a519749: un kit maschera non avviato non parte con iniziaLavorazione: prima l'operatore sceglie
+            //nella finestra di avvio i membri e il pilota (apriSceltaMaschera). Gli altri kit partono come prima.
+            let elementoMaschera = (this.cacheKitSearchResult || []).find(f => f != null && f.guidId == idKit && f.id == 0);
+            let metaMaschera = KitProxy.metaDi(elementoMaschera);
+            if (KitProxy.eMaschera(metaMaschera)) {
+                this.apriSceltaMaschera(elementoMaschera, metaMaschera);
+                return;
+            }
+
             let me=this;
     
             //Inizio la lavorazione
@@ -958,8 +983,171 @@ const FicoProcess=
         }
         
     },
+    /// TASK-2a519749: apre, nella finestra di ricerca kit, la scelta dei membri di un kit maschera non avviato:
+    /// per ogni asse maschera i membri con la casella e il radio Pilota. All'apertura sono spuntati i membri che
+    /// stanno nei tracciati della promo e hanno almeno una combinazione disponibile, e il pilota e' il primo
+    /// spuntato (KitProxy.statoIniziale).
+    apriSceltaMaschera:function(elemento, meta)
+    {
+        let me = this;
+        let guidPromo = $("#kitPromoCmb").val();
+        let promo = (this.listaPromoAperte || []).find(p => p != null && p.guidID == guidPromo);
+        let presenti = KitProxy.guidNeiTracciati(promo != null ? promo.promoTracciatis : []);
+        this.sceltaMascheraCorrente = {
+            elemento: elemento,
+            maschera: meta.maschera,
+            guidPromo: guidPromo,
+            stato: KitProxy.statoIniziale(meta.maschera, presenti),
+            inAvvio: false
+        };
+        $("#sceltaMascheraTitolo").text(meta.maschera.titolo || meta.titolo || "Kit maschera");
+        //Un solo gestore delegato del clic sul contenitore (in UXP il clic delegato arriva): le righe si ridisegnano
+        //a ogni mossa. Azione, asse e guid si leggono con attr, la decisione la prende lo stato, non il DOM.
+        $("#sceltaMascheraMembri").off("click").on("click", "input", function () {
+            me.mossaSceltaMaschera($(this).attr("data-azione"), $(this).attr("data-asse"), $(this).attr("data-guid"));
+        });
+        this.disegnaSceltaMaschera();
+        $("#kitRicercaResult").css("display", "none");
+        $("#sceltaMascheraKit").css("display", "block");
+    },
+
+    /// TASK-2a519749: una casella o un radio della finestra di avvio: spunta/togli un membro o scegli il pilota.
+    mossaSceltaMaschera:function(azione, asse, guid)
+    {
+        let scelta = this.sceltaMascheraCorrente;
+        if (scelta == null || scelta.inAvvio) {
+            return;
+        }
+        if (azione === "spunta") {
+            let membro = (scelta.stato[asse] || []).find(m => m.guid === guid);
+            scelta.stato = KitProxy.spunta(scelta.stato, asse, guid, !(membro != null && membro.spuntato));
+        }
+        else if (azione === "pilota") {
+            scelta.stato = KitProxy.scegliPilota(scelta.stato, asse, guid);
+        }
+        this.disegnaSceltaMaschera();
+    },
+
+    /// TASK-2a519749: le sigle di canali e aree per la finestra di avvio e i messaggi.
+    sigleKitProxy:function()
+    {
+        let me = this;
+        return {
+            canale: (guid) => KitProxy.siglaDi(me.sourceCanali, guid),
+            area: (guid) => KitProxy.siglaDi(me.sourceAree, guid)
+        };
+    },
+
+    /// TASK-2a519749: ridisegna la finestra di avvio dallo stato. Con una scelta che non si puo' avviare il
+    /// messaggio dice perche' e Avvia e' disattivo. messaggioServer, se c'e', e' il rifiuto di Fidelity.
+    disegnaSceltaMaschera:function(messaggioServer = null)
+    {
+        let scelta = this.sceltaMascheraCorrente;
+        if (scelta == null) {
+            return;
+        }
+        let sigle = this.sigleKitProxy();
+        $("#sceltaMascheraMembri").html(KitProxy.htmlMembri(scelta.stato, scelta.maschera, sigle));
+        let verifica = KitProxy.valida(scelta.stato, scelta.maschera, sigle);
+        let messaggio = messaggioServer != null ? messaggioServer : (verifica.valida ? "" : "Non si puo' avviare: " + verifica.messaggio);
+        $("#sceltaMascheraMessaggio").text(messaggio);
+        if (verifica.valida && !scelta.inAvvio) {
+            $("#sceltaMascheraAvvia").removeAttr("disabled");
+        }
+        else {
+            $("#sceltaMascheraAvvia").attr("disabled", "disabled");
+        }
+    },
+
+    /// TASK-2a519749: Avvia della finestra di avvio. Manda a Istanta POST FicoProcess/iniziaLavorazioneMaschera
+    /// con i membri scelti e il pilota; Istanta risponde sempre 200. Con esito positivo la lavorazione (quella del
+    /// pilota) prende il posto del design nella ricerca e si apre come un kit da continuare. Con esito negativo il
+    /// motivo di Fidelity (combinazioni mancanti, combinazioni gia' avviate come kit singoli, scelta diversa da
+    /// quella gia' fatta) resta nella finestra e nel messaggio FIP-25.
+    avviaKitMaschera:function()
+    {
+        let me = this;
+        let scelta = this.sceltaMascheraCorrente;
+        if (scelta == null || scelta.inAvvio) {
+            return;
+        }
+        let sigle = this.sigleKitProxy();
+        if (!KitProxy.valida(scelta.stato, scelta.maschera, sigle).valida) {
+            this.disegnaSceltaMaschera();
+            return;
+        }
+        let payload = KitProxy.payloadAvvio(scelta.guidPromo, scelta.elemento.guidId, scelta.stato);
+        scelta.inAvvio = true;
+        this.disegnaSceltaMaschera("Avvio in corso...");
+
+        const xhr = new XMLHttpRequestClient();
+        xhr.descrizione = "L'avvio del kit maschera";
+        xhr.onload = async (objResult, parsed) => {
+            scelta.inAvvio = false;
+            if (!parsed && typeof objResult === "string") {
+                try {
+                    objResult = JSON.parse(objResult);
+                }
+                catch (e) {
+                    objResult = { esito: false, error: objResult };
+                }
+            }
+            let lavorazione = objResult != null && objResult.esito === true && Array.isArray(objResult.records) ? objResult.records[0] : null;
+            if (lavorazione != null && lavorazione.id > 0) {
+                if (me.sceltaMascheraCorrente !== scelta) {
+                    //La finestra e' stata chiusa nel frattempo: il kit e' avviato, si continua dalla ricerca.
+                    messaggioUtente("Code FIP-29 Kit maschera avviato: per aprirlo cercalo di nuovo e premi CONTINUA", "warning", false, 10);
+                    return;
+                }
+                me.chiudiSceltaMaschera();
+                me.cacheKitSearchResult = (me.cacheKitSearchResult || []).filter(f => f !== scelta.elemento).concat([lavorazione]);
+                await me.lavoraKit(lavorazione.guidId, lavorazione.id);
+                return;
+            }
+            let testo = KitProxy.testoRifiutoAvvio(objResult, sigle);
+            me.disegnaSceltaMaschera(testo);
+            messaggioUtente("Code FIP-25 Kit maschera non avviato: " + testo, "error", false, 10);
+        };
+        xhr.onerror = function (motivo) {
+            scelta.inAvvio = false;
+            let testo = XMLHttpRequestClient.testoErrore(motivo);
+            me.disegnaSceltaMaschera("Avvio non riuscito: " + testo);
+            messaggioUtente("Code FIP-26 Kit maschera non avviato: " + testo, "error", false, 10);
+        };
+        console.log("Inizio lavorazione kit maschera: " + JSON.stringify(payload));
+        xhr.send("FicoProcess/iniziaLavorazioneMaschera", JSON.stringify(payload), "POST", "application/json");
+    },
+
+    /// TASK-2a519749: chiude la finestra di avvio e rimette i risultati della ricerca. Sicura da chiamare a
+    /// finestra gia' chiusa: non tocca niente. La chiamano Annulla, una nuova ricerca e la riapertura della
+    /// finestra di ricerca kit.
+    chiudiSceltaMaschera:function()
+    {
+        if (this.sceltaMascheraCorrente == null) {
+            return;
+        }
+        this.sceltaMascheraCorrente = null;
+        $("#sceltaMascheraMembri").off("click").empty();
+        $("#sceltaMascheraMessaggio").text("");
+        $("#sceltaMascheraKit").css("display", "none");
+        $("#kitRicercaResult").css("display", "block");
+    },
+
     lavoraKitMassivo:async function()
     {
+        //TASK-2a519749: i kit maschera non entrano nell'avvio massivo: ognuno vuole la scelta dei membri e del
+        //pilota, e si avvia da solo con INIZIA, a documento aperto. Gli altri kit partono come prima.
+        let separati = KitProxy.separaMaschere(this.cacheKitSearchResult);
+        if (separati.maschere.length > 0) {
+            this.cacheKitSearchResult = separati.normali;
+            messaggioUtente("Code FIP-27 Avvio massivo: " + separati.maschere.length + (separati.maschere.length == 1 ? " kit maschera saltato" : " kit maschera saltati") +
+                " (" + separati.maschere.map(m => { let meta = KitProxy.metaDi(m); return meta != null && meta.titolo ? meta.titolo : m.guidId; }).join(", ") +
+                "): si avviano uno alla volta con INIZIA, da un documento aperto", "warning", false, 10);
+            if (separati.normali.length == 0) {
+                return false;
+            }
+        }
+
 
         var fd = await selectFile();
         if (fd == null) {
@@ -1283,6 +1471,8 @@ const FicoProcess=
         //TASK-0dd7fb81: i campi dell'export Correggo, solo per Correggo e solo con la voce accesa nelle Impostazioni.
         //TASK-7761b5e1: Correggo si riconosce dal titolo del tipo di export, non dal codice.
         this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.titolo : null);
+        //TASK-2a519749: la scelta Solo pilota / Propaga su tutti, solo per Correggo su una lavorazione maschera.
+        this.mostraPropagazioneKitProxy(res.valido && objTipoExport != null ? objTipoExport.titolo : null);
 
         if (res.valido == false) {
             this.disattivaPulsanteExport();
@@ -1329,6 +1519,56 @@ const FicoProcess=
         if (!visibili.promoAlias) {
             $("#aliasPromoCorreggo").val("");
         }
+    },
+
+    /// TASK-2a519749: mostra nella scheda Esporta la scelta "Solo pilota" / "Propaga su tutti" se la lavorazione
+    /// e' maschera, il tipo di export e' Correggo e la voce propagazioneKitProxy e' "chiedi" (o manca); la
+    /// nasconde altrimenti. Con azzera la scelta riparte vuota (nessuna preselezione): al cambio del tipo di export
+    /// e della lavorazione. Per le lavorazioni normali la riga resta nascosta.
+    mostraPropagazioneKitProxy: function (titoloExport, azzera = true) {
+        const meta = this.metaLavorazioneCorrente != null ? this.metaLavorazioneCorrente.meta : null;
+        const chiede = KitProxy.chiedePropagazione(meta, titoloExport,
+            pluginMiddleware.valoreImpostazione(EsportazioneCorreggo.SEZIONE, KitProxy.VOCE_PROPAGAZIONE));
+        if (azzera || !chiede) {
+            this.propagazioneSceltaKitProxy = null;
+        }
+        this.disegnaPropagazioneKitProxy();
+        $("#rigaPropagazioneKitProxy").css("display", chiede ? "flex" : "none");
+    },
+
+    /// TASK-2a519749: rimostra (o nasconde) la scelta della propagazione per il tipo di export scelto quando si
+    /// rilegge la lavorazione aperta. La scelta fatta resta se la lavorazione e' la stessa (una rilettura del
+    /// documento non la cancella), riparte vuota se e' cambiata. Non deve mai fermare chi la chiama.
+    aggiornaPropagazioneKitProxy: function () {
+        try {
+            const cambiata = this.lavorazionePropagazioneKitProxy !== idKitLavorazione;
+            this.lavorazionePropagazioneKitProxy = idKitLavorazione;
+            const guid = $("#cmbTipiDiExport").val();
+            const tipo = this.sourceTipiExport != null && this.sourceTipiExport.content != null
+                ? this.sourceTipiExport.content.find(te => te.guidID == guid) : null;
+            this.mostraPropagazioneKitProxy(tipo != null ? tipo.titolo : null, cambiata);
+        }
+        catch (e) {
+            console.error("TASK-2a519749: scelta della propagazione non aggiornata: " + e);
+        }
+    },
+
+    /// TASK-2a519749: i pulsanti Solo pilota / Propaga su tutti della scheda Esporta.
+    scegliPropagazioneKitProxy: function (propagazione) {
+        if (propagazione !== KitProxy.PROPAGAZIONE_PILOTA && propagazione !== KitProxy.PROPAGAZIONE_TUTTI) {
+            return;
+        }
+        this.propagazioneSceltaKitProxy = propagazione;
+        this.disegnaPropagazioneKitProxy();
+    },
+
+    /// TASK-2a519749: evidenzia il pulsante scelto; lo stato sta in propagazioneSceltaKitProxy, lo stile si scrive.
+    disegnaPropagazioneKitProxy: function () {
+        const scelta = this.propagazioneSceltaKitProxy;
+        $("#propagazioneSoloPilota").css("background-color", scelta === KitProxy.PROPAGAZIONE_PILOTA ? "#2680eb" : "#e0e0e0")
+            .css("color", scelta === KitProxy.PROPAGAZIONE_PILOTA ? "white" : "black");
+        $("#propagazioneTutti").css("background-color", scelta === KitProxy.PROPAGAZIONE_TUTTI ? "#2680eb" : "#e0e0e0")
+            .css("color", scelta === KitProxy.PROPAGAZIONE_TUTTI ? "white" : "black");
     },
 
     creaBannerAvviso: function (siglaExport) {
@@ -1679,7 +1919,11 @@ const FicoProcess=
             }
 
 
-            xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ guidExport, null, "GET");
+            //TASK-2a519749: per una lavorazione maschera lo svuotamento porta propagazione ("tutti": fuori da Correggo
+            //non si chiede) e pilota atteso; per le altre la query e' vuota e la chiamata e' quella di prima.
+            const campiKitProxy = KitProxy.campiExport(me.metaLavorazioneCorrente != null ? me.metaLavorazioneCorrente.meta : null,
+                KitProxy.propagazioneExport(exportTemplate.titolo, null));
+            xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ guidExport + KitProxy.queryStringSvuotamento(campiKitProxy), null, "GET");
 
 
         }
@@ -1860,6 +2104,12 @@ const FicoProcess=
             fd.append("nomeFile", item.fileOnlyName);
             let metaStr=JSON.stringify(item.meta);
             fd.append("meta", metaStr);
+            //TASK-2a519749: propagazione e pilota atteso solo per una lavorazione maschera (Meta della voce, la
+            //stessa di guidKitRuntime); fuori da Correggo la propagazione e' sempre "tutti". Altrimenti nessun campo.
+            const tipoKitProxy = me.sourceTipiExport != null && me.sourceTipiExport.content != null ? me.sourceTipiExport.content.find(te => te.guidID == guidExport) : null;
+            const campiKitProxy = KitProxy.campiExport(KitProxy.metaDi(file.find(f=>f.file == app.activeDocument.name).details),
+                KitProxy.propagazioneExport(tipoKitProxy != null ? tipoKitProxy.titolo : null, null));
+            Object.keys(campiKitProxy).forEach(k => fd.append(k, campiKitProxy[k]));
     
             
             const fileBuffer = fs.readFileSync(item.fileName);
@@ -2363,6 +2613,24 @@ const FicoProcess=
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         let aliasDeiBox = {};
 
+        //TASK-2a519749: per una lavorazione maschera la propagazione (solo pilota o tutti i figli) dalla voce
+        //propagazioneKitProxy; con "chiedi" vale la scelta della scheda Esporta, e senza scelta l'export si ferma
+        //prima di svuotare. Per le altre lavorazioni nessun campo nuovo e nessuna domanda.
+        const metaKitProxy = ficoProcess.metaLavorazioneCorrente != null ? ficoProcess.metaLavorazioneCorrente.meta : null;
+        let propagazioneKitProxy = KitProxy.propagazioneExport(tipoExportObj.titolo,
+            pluginMiddleware.valoreImpostazione(EsportazioneCorreggo.SEZIONE, KitProxy.VOCE_PROPAGAZIONE));
+        if (KitProxy.eMaschera(metaKitProxy) && propagazioneKitProxy === KitProxy.PROPAGAZIONE_CHIEDI) {
+            propagazioneKitProxy = ficoProcess.propagazioneSceltaKitProxy;
+            if (propagazioneKitProxy == null) {
+                ficoProcess.mostraPropagazioneKitProxy(tipoExportObj.titolo);
+                hideLoading();
+                messaggioUtente("Code FIP-28 Esportazione verso Correggo non avviata: scegli nella scheda Esporta se esportare " +
+                    "al solo pilota (Solo pilota) o a tutti i kit del kit maschera (Propaga su tutti).", "error");
+                return;
+            }
+        }
+        const campiKitProxy = KitProxy.campiExport(metaKitProxy, propagazioneKitProxy);
+
 
         let xhrSvuota= new XMLHttpRequestClient();
         xhrSvuota.onload = async (objResult, parsed) => {
@@ -2746,6 +3014,10 @@ const FicoProcess=
                     fd.append("nomeFile", fileName);//Da togliere .pdf appena si sitema la NC
                     //let metaStr=JSON.stringify(meta);
                     fd.append("meta", meta);
+                    //TASK-2a519749: propagazione e pilota atteso solo per una lavorazione maschera (Meta della voce, la
+                    //stessa di guidKitRuntime), con la propagazione decisa prima di svuotare.
+                    const campiInvioKitProxy = KitProxy.campiExport(KitProxy.metaDi(objLavorazione.details), propagazioneKitProxy);
+                    Object.keys(campiInvioKitProxy).forEach(k => fd.append(k, campiInvioKitProxy[k]));
 
                     showLoading("Creazione file...");
                     await Utility.sleep(500);
@@ -2833,7 +3105,7 @@ const FicoProcess=
             return;
         }
 
-        xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ tipoExportObj.guidID, null, "GET");
+        xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ tipoExportObj.guidID + KitProxy.queryStringSvuotamento(campiKitProxy), null, "GET");
 
 
 

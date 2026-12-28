@@ -5727,6 +5727,198 @@
       "indici": [],
       "vincoliUnici": []
     },
+    "kit_maschera": {
+      "colonne": {
+        "aree_scelte": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid[]",
+          "unico": false
+        },
+        "canali_scelti": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid[]",
+          "unico": false
+        },
+        "createdat": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_area": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_canale": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_design": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_formato": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_pilota": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id",
+            "onDelete": "RESTRICT",
+            "onUpdate": null,
+            "tabella": "runtime_kit"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_promo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "id_raccoglitore": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "tipi_di_export_in_kit": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "titolo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "updatedat": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "id_promo",
+            "id_design"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "kit_maschera_id_promo_id_design",
+          "unico": true
+        }
+      ],
+      "vincoliUnici": []
+    },
+    "kit_maschera_figli": {
+      "colonne": {
+        "id_kit_maschera": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "kit_maschera"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_runtime": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id",
+            "onDelete": "RESTRICT",
+            "onUpdate": null,
+            "tabella": "runtime_kit"
+          },
+          "tipo": "uuid",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "id_runtime"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "kit_maschera_figli_id_runtime",
+          "unico": true
+        }
+      ],
+      "vincoliUnici": []
+    },
     "lavori_in_background": {
       "colonne": {
         "annullamento_richiesto": {

@@ -546,6 +546,12 @@ namespace AgenziaLib
 
             FicoNamingConventionCombinazione ncComb = ncDB.combinazioni.FirstOrDefault(nc => nc.guidId == tItem.guidIdNamingConvention);
 
+            //TASK-2a519749: per un kit maschera la libreria del cliente sceglie la strada dei nomi; per un
+            //kit normale, o senza istanza, resta Pilota: il comportamento di prima.
+            StradaNomiMaschera strada = StradaNomiMaschera.Pilota;
+            if (kit?.maschera != null && istanzaAg != null)
+                strada = istanzaAg.StradaNomiMaschera(kit, tItem);
+
             if (ncComb != null)
             {
                 StringBuilder sb = new StringBuilder();
@@ -574,6 +580,13 @@ namespace AgenziaLib
                             {
                                 //Cerco nel contesto di tracciato
                                 string nomeChiave = chiave.Split('.')[1];
+                                //TASK-2a519749: canale e area di un kit maschera con la strada Maschera o Composta.
+                                string siglaMaschera = SiglaAsseMaschera(strada, kit, acpvDB, nomeChiave);
+                                if (siglaMaschera != null)
+                                {
+                                    sb.Append(siglaMaschera);
+                                    continue;
+                                }
                                 string valChiave = tracciatoContext.FirstOrDefault(pc => pc.nome_field == nomeChiave).user_value;
                                 if (GLOBAL_VARIABLES_FICO.keyAreaContext.Contains(nomeChiave) && acpvDB != null)
                                     sb.Append(acpvDB.aree.FirstOrDefault(a => a.guidID == valChiave).sigla);
@@ -594,7 +607,11 @@ namespace AgenziaLib
                                 }
                                 else if (nomeChiave == "titolo")
                                 {
-                                    sb.Append(kit.titolo.Replace(" ", "_").Replace("/", "_").Replace("\\", "_").Replace(":", "_").Replace("*", "_").Replace("?", "_").Replace("\"", "_").Replace("<", "_").Replace(">", "_").Replace("|", "_").Replace(",", "_"));
+                                    //TASK-2a519749: con la strada Maschera il titolo e' quello del kit maschera.
+                                    string titoloKit = strada == StradaNomiMaschera.Maschera && !string.IsNullOrEmpty(kit?.maschera?.titolo)
+                                        ? kit.maschera.titolo
+                                        : kit.titolo;
+                                    sb.Append(titoloKit.Replace(" ", "_").Replace("/", "_").Replace("\\", "_").Replace(":", "_").Replace("*", "_").Replace("?", "_").Replace("\"", "_").Replace("<", "_").Replace(">", "_").Replace("|", "_").Replace(",", "_"));
                                 }
                                 else if (nomeChiave == "Declinazioni")
                                 {
@@ -671,6 +688,44 @@ namespace AgenziaLib
                 else
                     return "none";
             }
+        }
+
+        /// <summary>
+        /// TASK-2a519749: la sigla di un componente canale o area (chiavi di keyCanaleContext/keyAreaContext)
+        /// per un kit maschera. Maschera: la sigla ACPV del canale/area della maschera. Composta: le sigle
+        /// ACPV dei membri scelti, nell'ordine dato, una accanto all'altra senza separatore. null quando
+        /// vale il comportamento di prima: strada Pilota, kit senza maschera, componente che non e' canale
+        /// o area, ACPV mancante, oppure (Composta) kit maschera senza scelta.
+        /// </summary>
+        public static string SiglaAsseMaschera(StradaNomiMaschera strada, FicoRuntimeKit kit, DbACPV acpvDB, string nomeChiave)
+        {
+            FicoMascheraKit maschera = kit?.maschera;
+            if (strada == StradaNomiMaschera.Pilota || maschera == null || acpvDB == null || string.IsNullOrEmpty(nomeChiave))
+                return null;
+
+            bool area = GLOBAL_VARIABLES_FICO.keyAreaContext.Contains(nomeChiave);
+            bool canale = !area && GLOBAL_VARIABLES_FICO.keyCanaleContext.Contains(nomeChiave);
+            if (!area && !canale)
+                return null;
+
+            if (strada == StradaNomiMaschera.Maschera)
+            {
+                return area
+                    ? acpvDB.aree?.FirstOrDefault(a => a.guidID == maschera.guidAreaMaschera)?.sigla ?? ""
+                    : acpvDB.canali?.FirstOrDefault(c => c.guidID == maschera.guidCanaleMaschera)?.sigla ?? "";
+            }
+
+            if (strada == StradaNomiMaschera.Composta)
+            {
+                if (maschera.scelta == null)
+                    return null;
+                List<string> membri = (area ? maschera.scelta.aree : maschera.scelta.canali) ?? new List<string>();
+                return area
+                    ? string.Concat(membri.Select(g => acpvDB.aree?.FirstOrDefault(a => a.guidID == g)?.sigla ?? ""))
+                    : string.Concat(membri.Select(g => acpvDB.canali?.FirstOrDefault(c => c.guidID == g)?.sigla ?? ""));
+            }
+
+            return null;
         }
     }
 

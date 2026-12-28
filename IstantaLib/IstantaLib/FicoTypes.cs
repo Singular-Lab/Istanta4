@@ -145,6 +145,100 @@ namespace IstantaLib
         public List<ArticoloInKit> records { get; set; } = new List<ArticoloInKit>();
 
         public List<FileDesignInKit> files { get; set; }
+
+        /// <summary>
+        /// TASK-2a519749: presente solo se il kit nasce da un design su canale e/o area maschera (proxy).
+        /// Per i kit normali resta null e non compare nel JSON, che resta quello di prima.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public FicoMascheraKit maschera { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: il kit maschera (puntatore) di un design su canale e/o area maschera. Non e' un
+    /// runtime e non riceve mai materiale: indica i figli, cioe' i runtime reali uno per combinazione
+    /// canale x area scelta, e fra loro il pilota. Stesso JSON in Fidelity, Istanta e Plugin.
+    /// </summary>
+    public class FicoMascheraKit
+    {
+        /// L'id del kit_maschera in Fidelity; null se il kit maschera non e' ancora avviato.
+        public string guidIdKitMaschera { get; set; }
+        /// Il canale del design (maschera o normale).
+        public string guidCanaleMaschera { get; set; }
+        /// L'area del design (maschera o normale).
+        public string guidAreaMaschera { get; set; }
+        /// Il titolo del kit maschera (del design).
+        public string titolo { get; set; }
+        /// I membri dell'asse canale, nell'ordine di Fidelity ([guidCanale] se il canale non e' maschera).
+        public List<string> canali { get; set; } = new List<string>();
+        /// I membri dell'asse area, nell'ordine di Fidelity ([guidArea] se l'area non e' maschera).
+        public List<string> aree { get; set; } = new List<string>();
+        /// Il prodotto canali x aree completo, con la disponibilita' di ogni combinazione.
+        public List<FicoMascheraCombinazione> combinazioni { get; set; } = new List<FicoMascheraCombinazione>();
+
+        /// Solo se avviato: i membri scelti, nell'ordine di Fidelity.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public FicoSelezioneMaschera scelta { get; set; }
+        /// Solo se avviato: il figlio pilota.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public FicoMascheraFiglio pilota { get; set; }
+        /// Solo se avviato: tutti i figli vivi, pilota compreso.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<FicoMascheraFiglio> figli { get; set; }
+        /// Solo se avviato: i tipi di export del kit maschera.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<TipoDiExportInKit> tipiDiExportInKit { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: una coppia canale/area di un kit maschera.
+    /// </summary>
+    public class FicoMascheraCoppia
+    {
+        public string guidCanale { get; set; }
+        public string guidArea { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: una combinazione del prodotto canali x aree; disponibile se esiste in Fidelity
+    /// come combinazione canale/area attiva.
+    /// </summary>
+    public class FicoMascheraCombinazione : FicoMascheraCoppia
+    {
+        public bool disponibile { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: una combinazione gia' occupata da un runtime vivo della promo (risposta 409 di
+    /// Fidelity all'avvio di un kit maschera).
+    /// </summary>
+    public class FicoMascheraConflitto : FicoMascheraCoppia
+    {
+        public string titolo { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: un figlio (runtime reale) di un kit maschera.
+    /// </summary>
+    public class FicoMascheraFiglio
+    {
+        public string guidIdRuntime { get; set; }
+        public string guidCanale { get; set; }
+        public string guidArea { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: i membri scelti per un kit maschera, e il pilota quando serve (avvio e scelta
+    /// gia' esistente). In "scelta" del kit maschera i campi del pilota sono assenti.
+    /// </summary>
+    public class FicoSelezioneMaschera
+    {
+        public List<string> canali { get; set; } = new List<string>();
+        public List<string> aree { get; set; } = new List<string>();
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string pilotaCanale { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string pilotaArea { get; set; }
     }
 
     public class FicoRuntimeFromFPRequest
