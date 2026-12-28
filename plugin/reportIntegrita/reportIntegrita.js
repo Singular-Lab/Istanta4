@@ -2433,26 +2433,31 @@ const ReportIntegrita = {
         piano.senzaLavoro.forEach(v => { esiti[v.chiave] = true; });
 
         indesignEvents.setBusy(true);
+        //Segnalazioni L2: i box rifatti e tolti dalle correzioni, per il Report Integrita' alla fine.
+        this._boxDiCorreggo = { rifatti: [], tolti: [] };
         try {
-            for (let i = 0; i < piano.box.length; i++) {
-                const p = piano.box[i];
-                showLoading("Correzioni di Correggo: box " + (i + 1) + " di " + piano.box.length);
-                try {
-                    await this._applicaCorrezioniAlBox(p, esiti, motivi, derivati);
+            //Segnalazioni L2: le letture delle segnalazioni che ogni box chiede si fanno una volta alla fine.
+            await this._conLettureSegnalazioniRinviate(async () => {
+                for (let i = 0; i < piano.box.length; i++) {
+                    const p = piano.box[i];
+                    showLoading("Correzioni di Correggo: box " + (i + 1) + " di " + piano.box.length);
+                    try {
+                        await this._applicaCorrezioniAlBox(p, esiti, motivi, derivati);
+                    }
+                    catch (e) {
+                        const motivo = e && e.message ? e.message : String(e);
+                        p.voci.forEach(v => { if (esiti[v.chiave] == null) esiti[v.chiave] = false; });
+                        motivi.push(p.basecode + ": " + motivo);
+                        console.error("Code RIC-04 Correzioni di Correggo sul box " + p.basecode + ":", e);
+                    }
                 }
-                catch (e) {
-                    const motivo = e && e.message ? e.message : String(e);
-                    p.voci.forEach(v => { if (esiti[v.chiave] == null) esiti[v.chiave] = false; });
-                    motivi.push(p.basecode + ": " + motivo);
-                    console.error("Code RIC-04 Correzioni di Correggo sul box " + p.basecode + ":", e);
-                }
-            }
 
-            //I20-1233: gli scambi del menabo' avanzato, dopo le correzioni dei box.
-            for (let i = 0; i < piano.scambi.length; i++) {
-                showLoading("Menabò avanzato: pagina " + piano.scambi[i].pagina);
-                await this._applicaScambiDellaPagina(piano.scambi[i], esiti, motivi);
-            }
+                //I20-1233: gli scambi del menabo' avanzato, dopo le correzioni dei box.
+                for (let i = 0; i < piano.scambi.length; i++) {
+                    showLoading("Menabò avanzato: pagina " + piano.scambi[i].pagina);
+                    await this._applicaScambiDellaPagina(piano.scambi[i], esiti, motivi);
+                }
+            });
 
             let chiuse = [];
             const daChiudere = sezioneCorreggo.correzioniDaChiudere(voci, esiti);
@@ -2496,6 +2501,20 @@ const ReportIntegrita = {
             hideLoading();
             indesignEvents.setBusy(false);
             this._correggo.inCorso = false;
+        }
+        //Segnalazioni L2 (come IST-640 per Reimpagina e azioni sul box): le righe dei box rifatti da Correggo
+        //si ricontrollano nel report, e possono anche prendere segnalazioni nuove; quelle dei box usciti dal
+        //volantino da sistemare vanno fra i Risolti.
+        const diCorreggo = this._boxDiCorreggo;
+        this._boxDiCorreggo = null;
+        if (diCorreggo != null) {
+            try {
+                await this.boxSistematiFuoriDalReport(diCorreggo.rifatti, "correggo");
+                await this.boxTolteDalPlugin(diCorreggo.tolti, "uscitaVolantino");
+            }
+            catch (e) {
+                console.error("Code RIC-10 Report Integrità non aggiornato dopo le correzioni di Correggo:", e);
+            }
         }
         //Le chiuse spariscono, le altre restano con lo stato di Correggo4.
         await this.importaCorrezioniCorreggo();
@@ -2657,7 +2676,23 @@ const ReportIntegrita = {
         if (esito == null || (esito.boxFinale || esito.boxAggiunto) == null) {
             return "il box non e' stato reimpaginato";
         }
+        this._segnaBoxDiCorreggo(esito.boxFinale || esito.boxAggiunto);
         return null;
+    },
+
+    /// Segnalazioni L2: durante la conferma delle correzioni di Correggo (_boxDiCorreggo non null) tiene un box
+    /// rifatto, o i dna dei box tolti (tolti), per il Report Integrita' alla fine della conferma.
+    _segnaBoxDiCorreggo(box, tolti = null) {
+        const raccolta = this._boxDiCorreggo;
+        if (raccolta == null) {
+            return;
+        }
+        if (box != null) {
+            raccolta.rifatti.push(box);
+        }
+        if (Array.isArray(tolti)) {
+            raccolta.tolti.push(...tolti);
+        }
     },
 
     /// I20-1233: il box vivo di una referenza in pagina. Un Reimpagina lascia il box di prima su
@@ -2899,7 +2934,7 @@ const ReportIntegrita = {
             const params = schedaRef.parametriAzioniDelBox(records, azioni, valori, "tutto");
             const dettaglio = { item: box, pagRef: box.parentPage, codiceGruppo: p.basecode, idRec: idRec };
             //I20-1233: dopo il cambio sul server il box si rifa' come Reimpagina box, dalla scheda riletta.
-            await schedaRef.cambioStrutturaleSulBox(params, dettaglio, async () => {
+            const esitoCambio = await schedaRef.cambioStrutturaleSulBox(params, dettaglio, async () => {
                 const aggiornati = await this._leggiSchedaRefAggiornata(p.basecode, idRec);
                 if (aggiornati == null) {
                     throw new Error("scheda della referenza non riletta dopo il cambio");
@@ -2907,6 +2942,8 @@ const ReportIntegrita = {
                 const esito = await schedaRef.rifaiBox(aggiornati, box);
                 return esito != null ? (esito.boxFinale || esito.boxAggiunto || null) : null;
             });
+            //Segnalazioni L2: il box rifatto o, se la referenza e' uscita dal volantino, il dna del box tolto.
+            this._segnaBoxDiCorreggo(esitoCambio != null ? esitoCambio.box : null, esitoCambio != null ? esitoCambio.tolti : null);
             riesce(daRifare);
             segnaDerivati();
         }
@@ -2917,6 +2954,7 @@ const ReportIntegrita = {
             if (rifatto == null || (rifatto.boxFinale || rifatto.boxAggiunto) == null) {
                 throw new Error("il box non e' stato reimpaginato");
             }
+            this._segnaBoxDiCorreggo(rifatto.boxFinale || rifatto.boxAggiunto);
             riesce(daRifare);
             segnaDerivati();
         }
@@ -3679,7 +3717,8 @@ const ReportIntegrita = {
         this._azioneReportInCorso = true;
         this._azioneSuSelezionatiInCorso = true;
         try {
-            await this._conEventiFermi(async () => {
+            //Segnalazioni L2: le letture delle segnalazioni che ogni box chiede si fanno una volta alla fine.
+            await this._conLettureSegnalazioniRinviate(() => this._conEventiFermi(async () => {
                 for (const record of validi) {
                     const payloadId = this._payloadIdDelRecord(record);
                     const payload = payloadId != null ? this._getConfrontoPayload(payloadId) : null;
@@ -3694,7 +3733,7 @@ const ReportIntegrita = {
                         console.error("Azione " + azione + " sul box selezionato non riuscita:", err);
                     }
                 }
-            });
+            }));
         }
         finally {
             this._azioneSuSelezionatiInCorso = false;
@@ -4265,6 +4304,10 @@ const ReportIntegrita = {
             //Il box nuovo resta selezionato, come dopo ogni reimpaginazione.
             Utility.selezionaBox(boxNuovo);
 
+            //Segnalazioni L2: il box si rifa' come operazione massiva, che non rilegge le segnalazioni: le
+            //rileggono qui la schermata, se aperta, e l'icona, per la pagina di prima e quella del box nuovo.
+            this._aggiornaSchermataDopoIlReport([numeroPagina].concat(this._paginaDelBox(boxNuovo)));
+
             console.log("Fix completato", payload);
 
         } catch (err) {
@@ -4555,6 +4598,10 @@ const ReportIntegrita = {
                 if (box == null || box.isValid !== true || visti.has(box.id)) {
                     return;
                 }
+                //Segnalazioni L2: la versione precedente tenuta di un box non e' il box: non e' di nessuna riga.
+                if (VersionePrecedente.eVersionePrecedente(box)) {
+                    return;
+                }
                 const dna = Utility.getDnaOfBox(box);
                 const codiceGruppo = dna != null ? String(dna.codice_gruppo == null ? "" : dna.codice_gruppo).trim() : "";
                 if (codiceGruppo === "") {
@@ -4576,6 +4623,106 @@ const ReportIntegrita = {
             }
         });
         return validi;
+    },
+
+    /// Segnalazioni L2: i dna dei box, da leggere prima di toglierli dalla pagina (boxTolteDalPlugin):
+    /// [{ codiceGruppo, idRec, idLavRec, pagina }]. I box senza dna, i non validi e le versioni
+    /// precedenti non ci sono. Non lancia.
+    dnaDeiBox(boxes) {
+        try {
+            return this._boxRifattiConDna(boxes).map(voce => voce.dna);
+        }
+        catch (err) {
+            console.error("Dna dei box per il report non letti:", err);
+            return [];
+        }
+    },
+
+    /// Segnalazioni L2: il Plugin ha tolto dei box dalla pagina fuori dal report: Elimina dal pannello o
+    /// dal tracciato, svuota pagina o menabo', uscita dal volantino, Raggruppa e Sgruppa. voci sono i
+    /// dna dei box letti prima di toglierli (dnaDeiBox). Ogni box trova la sua riga come un box rifatto.
+    /// Con come null la riga esce dal report: la referenza e' ancora da impaginare, e torna fra i Nuovi
+    /// se e' primaria nella lista e nessun'altra riga ha il suo codice gruppo (IST-650: i Nuovi si
+    /// calcolano per differenza). Con come, una chiave di reportIntegritaAvvio.COME_RISOLTA, la riga che
+    /// era da sistemare (Cambiati, Con errori, Usciti) va fra i Risolti; una Giusta o gia' Risolta resta
+    /// dov'e'. In entrambi i casi la referenza non torna fra i Nuovi. Report aperto o chiuso, come
+    /// boxSistematiFuoriDalReport, e tace negli stessi casi. Nessuna lettura del server: le righe si
+    /// spostano soltanto. Torna quante righe ha cambiato.
+    async boxTolteDalPlugin(voci, come = null) {
+        if (this.schedaDalReportAperta() || this.azioneReportInCorso()) {
+            return 0;
+        }
+        const daGuardare = (Array.isArray(voci) ? voci : [])
+            .filter(dna => dna != null && String(dna.codiceGruppo == null ? "" : dna.codiceGruppo).trim() !== "")
+            .map(dna => ({ box: null, dna }));
+        if (daGuardare.length === 0) {
+            return 0;
+        }
+
+        const aperto = this.reportIntegritaAperto() && this._confrontoReportState?.report != null;
+        let wrapper = null;
+        if (!aperto) {
+            wrapper = this.leggiReportIntegritaLocale();
+            if (wrapper == null || wrapper.report == null) {
+                return 0;
+            }
+        }
+
+        const testoCome = come == null ? null : (reportIntegritaAvvio.COME_RISOLTA[come] || come);
+        const statoPrima = this._confrontoReportState;
+        if (!aperto) {
+            this._confrontoReportState = {
+                report: wrapper.report,
+                createdAt: wrapper.createdAt,
+                createdAtLabel: wrapper.createdAtLabel,
+                uiPrefs: wrapper.uiPrefs || {},
+                activeList: "report",
+                activeTab: 0,
+                whitelist: null
+            };
+        }
+
+        let cambiate = 0;
+        this._azioneReportInCorso = true;
+        try {
+            this._righeDeiBoxRifatti(daGuardare).forEach(voce => {
+                if (testoCome == null) {
+                    this._rimuoviRecordDalReport(voce.record);
+                    cambiate++;
+                    return;
+                }
+                const categoria = this._categoriaDelRecord(voce.record);
+                if (reportIntegritaAvvio.CATEGORIE_DA_SISTEMARE.indexOf(categoria) >= 0) {
+                    this._mettiFraIRisolti(voce.record, testoCome);
+                    cambiate++;
+                }
+            });
+            if (cambiate > 0) {
+                if (aperto) {
+                    this._saveCurrentReportAndWhitelist();
+                }
+                else {
+                    this.salvaReportIntegritaLocale(wrapper.report, { createdAt: wrapper.createdAt, uiPrefs: wrapper.uiPrefs || {} });
+                }
+            }
+        }
+        catch (err) {
+            console.error("Code CNF-98 Report Integrità non aggiornato dopo i box tolti:", err);
+        }
+        finally {
+            if (!aperto) {
+                this._confrontoReportState = statoPrima;
+            }
+            this._azioneReportInCorso = false;
+        }
+
+        if (cambiate > 0 && aperto && this.reportIntegritaAperto()) {
+            this._refreshConfrontoReportUi();
+            await this._riscriviCsvDelReport();
+        }
+        console.log("Report integrità: " + cambiate + " righe " + (testoCome == null ? "tolte" : "fra i Risolti (" + testoCome + ")")
+            + " per " + daGuardare.length + " box tolti" + (aperto ? "" : " (report chiuso)"));
+        return cambiate;
     },
 
     /// IST-640: per ogni box rifatto la sua riga del report (reportIntegritaAvvio.rigaDelBoxRifatto),
@@ -4978,6 +5125,8 @@ const ReportIntegrita = {
         const totale = queue.length;
         let completati = 0;
         const startedAt = Date.now();
+        //Segnalazioni L2: le pagine riempite, da rileggere una volta alla fine.
+        const pagineRiempite = [];
 
         try {
             await this._updateMassiveLoadingNuovi(completati, totale, startedAt);
@@ -5009,6 +5158,7 @@ const ReportIntegrita = {
 
                 const impaginatiInQuestaPagina = [];
                 const paginaNome = String(nuovaPagina.name || "").trim();
+                pagineRiempite.push(paginaNome);
 
                 for (let i = 0; i < boxInGriglia.length; i++) {
                     if (queue.length === 0) break;
@@ -5068,6 +5218,43 @@ const ReportIntegrita = {
 
         } finally {
             hideLoading();
+            //Segnalazioni L2: l'impaginazione massiva non rilegge le segnalazioni: schermata e icona, una volta.
+            this._aggiornaSchermataDopoIlReport(pagineRiempite);
+        }
+    },
+
+    /// Segnalazioni L2: dopo un'azione del report che rifa' dei box come operazione massiva (Fix, Impagina
+    /// tutti i nuovi), la schermata delle segnalazioni, se aperta, e l'icona del menabo' rileggono le pagine
+    /// toccate, una volta (SchermataSegnalazioni.aggiornaDopoOperazione). Non lancia.
+    _aggiornaSchermataDopoIlReport(pagine) {
+        try {
+            if (typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null
+                && typeof SchermataSegnalazioni.aggiornaDopoOperazione === "function") {
+                SchermataSegnalazioni.aggiornaDopoOperazione(pagine);
+            }
+        }
+        catch (err) {
+            console.error("Segnalazioni non rilette dopo l'azione del report:", err);
+        }
+    },
+
+    /// Segnalazioni L2: esegue operazione con le letture delle segnalazioni rinviate alla fine
+    /// (SchermataSegnalazioni.conLettureRinviate); senza la schermata, la esegue e basta.
+    async _conLettureSegnalazioniRinviate(operazione) {
+        if (typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null
+            && typeof SchermataSegnalazioni.conLettureRinviate === "function") {
+            return await SchermataSegnalazioni.conLettureRinviate(operazione);
+        }
+        return await operazione();
+    },
+
+    /// Segnalazioni L2: il nome della pagina del box, in un elenco; vuoto se il box non la dice.
+    _paginaDelBox(box) {
+        try {
+            return box != null && box.isValid && box.parentPage != null ? [String(box.parentPage.name)] : [];
+        }
+        catch (err) {
+            return [];
         }
     },
 

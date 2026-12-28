@@ -1145,6 +1145,7 @@ const griglia = {
             var esito = await this.ricalcaElementi(elementi, referenze);
 
             stampaSegnalazioni(esito.report);
+            this.avvisaVisteDelRicalco(pagName, esito.boxes);
             //Il messaggio di stampaSegnalazioni lo copre GRD-46, che percio' riporta anche il loro numero.
             var testo = "Code GRD-46 Ricalco: " + esito.ricalcati + " box ricalcati";
             if (esito.senzaReferenza > 0) {
@@ -1181,12 +1182,30 @@ const griglia = {
         }
     },
 
+    /// Segnalazioni L2: dopo il ricalco la schermata delle segnalazioni, se aperta, e l'icona del menabo'
+    /// rileggono la pagina, una volta; il Report Integrita' aperto riprende dal bollino i numeri dei box
+    /// rifatti (vociDelBoxCambiate: niente server, niente file). Non lancia.
+    avvisaVisteDelRicalco(pagName, boxes) {
+        try {
+            if (typeof schedaRef.aggiornaSchermataDopoOperazione === "function") {
+                schedaRef.aggiornaSchermataDopoOperazione([pagName]);
+            }
+            if (typeof ReportIntegrita !== "undefined" && ReportIntegrita != null && typeof ReportIntegrita.vociDelBoxCambiate === "function") {
+                (Array.isArray(boxes) ? boxes : []).forEach(box => ReportIntegrita.vociDelBoxCambiate(box));
+            }
+        }
+        catch (e) {
+            console.error("Code GRD-51 Segnalazioni non rilette dopo il ricalco:", e);
+        }
+    },
+
     /// TASK-77c2d9c3: ricalca gli elementi della mappatura, ognuno nella cella che ricalcaConteggio gli ha
     /// assegnato (boxAssegnato), con la referenza letta prima (referenze, parallelo agli elementi). Un box in errore si salta e il ricalco va avanti con gli altri: il suo
     /// bollino dice l'errore (GRD-44). Un elemento senza cella non si tocca e si conta.
     /// Restituisce i conteggi e il report delle segnalazioni da stampare.
     async ricalcaElementi(elementi, referenze) {
-        var esito = { ricalcati: 0, senzaReferenza: 0, senzaCella: 0, errori: 0, report: { segnalazioni: [] } };
+        //Segnalazioni L2: boxes sono i box rifatti, per la schermata delle segnalazioni e il Report Integrita'.
+        var esito = { ricalcati: 0, senzaReferenza: 0, senzaCella: 0, errori: 0, report: { segnalazioni: [] }, boxes: [] };
         //Gli id si leggono prima di rifare i box: il bollino ne fa un gruppo nuovo (Utility.addBollinoCustom)
         //e i riferimenti di prima non valgono piu'.
         var idAperto = this.idDelBoxDellaScheda();
@@ -1222,6 +1241,7 @@ const griglia = {
                     codiceGruppo = dna.codice_gruppo;
                 }
                 box = finalizzaSegnalazioni(esito.report, codiceGruppo, box);
+                esito.boxes.push(box);
                 if (idAperto != null && idPrima === idAperto) {
                     this.aggiornaBoxDellaScheda(box);
                 }

@@ -1357,6 +1357,9 @@ const schedaRef = {
         const finali = [];
         //IST-640: i box rifatti davvero, per il Report Integrita'.
         const rifatti = [];
+        //Segnalazioni L2: le pagine dei box prima delle azioni, e i dna dei box usciti dal volantino.
+        const pagineToccate = me.pagineDeiBox(boxes.map(b => b.dettaglio != null ? b.dettaglio.item : null));
+        const tolti = [];
 
         try {
             for (let i = 0; i < boxes.length; i++) {
@@ -1371,6 +1374,9 @@ const schedaRef = {
                     if (esito.box != null) {
                         finali.push(esito.box);
                         rifatti.push(esito.box);
+                    }
+                    else if (Array.isArray(esito.tolti)) {
+                        tolti.push(...esito.tolti);
                     }
                     esiti.push({ voce: voce, ok: true });
                 }
@@ -1390,6 +1396,10 @@ const schedaRef = {
         messaggioUtente("Code SRF-139 " + riepilogo.testo, riepilogo.tipo, false, 8);
         await me.avvisaReportDeiBoxRifatti(rifatti, "azioneSulBox");
         me.selezionaBoxDellaSelezioneMultipla(finali);
+        //Segnalazioni L2: la schermata e l'icona si rileggono una volta per tutte le pagine toccate; le
+        //righe dei box usciti dal volantino vanno fra i Risolti del report.
+        me.aggiornaSchermataDopoOperazione(pagineToccate.concat(me.pagineDeiBox(finali)));
+        await me.avvisaReportDeiBoxTolti(tolti, "uscitaVolantino");
     },
 
     /// Un cambio strutturale su un box della selezione: lo manda a Istanta e rifa' il box, come
@@ -1420,13 +1430,15 @@ const schedaRef = {
                     const boxPrecedente = dettaglio.item;
                     const itemRef = objResult.item;
                     if (itemRef == null) {
+                        //Segnalazioni L2: il dna del box, letto prima di toglierlo, per il Report Integrita'.
+                        const tolti = this.dnaDeiBoxPerIlReport([boxPrecedente]);
                         //Come per un box solo: la referenza non va piu' impaginata.
                         if (boxPrecedente != null && boxPrecedente.isValid) {
                             boxPrecedente.remove();
                         }
                         //Il gruppo e' uscito dal volantino: passa nella sezione dei fuori volantino della lista.
                         await FuoriVolantino.aggiornaDopoUscita(params);
-                        resolve({ box: null });
+                        resolve({ box: null, tolti: tolti });
                         return;
                     }
 
@@ -1495,36 +1507,41 @@ const schedaRef = {
             return;
         }
 
-        const esiti = [];
-        const finali = [];
-        try {
-            for (let i = 0; i < boxes.length; i++) {
-                indesignEvents.setBusy(true);
-                showLoading("Reimpaginazione del box " + (i + 1) + " di " + boxes.length);
-                try {
-                    const esito = await me.rifaiBox(boxes[i].records, boxes[i].dettaglio.item);
-                    const nuovo = esito != null ? (esito.boxFinale || esito.boxAggiunto) : null;
-                    if (nuovo == null) {
-                        throw new Error("il box non e' stato reimpaginato");
+        //Segnalazioni L2: ogni box rifatto chiederebbe la lettura della sua pagina; si legge una volta alla fine.
+        await me.conLettureSegnalazioniRinviate(async () => {
+            const esiti = [];
+            const finali = [];
+            const pagineToccate = me.pagineDeiBox(boxes.map(b => b.dettaglio != null ? b.dettaglio.item : null));
+            try {
+                for (let i = 0; i < boxes.length; i++) {
+                    indesignEvents.setBusy(true);
+                    showLoading("Reimpaginazione del box " + (i + 1) + " di " + boxes.length);
+                    try {
+                        const esito = await me.rifaiBox(boxes[i].records, boxes[i].dettaglio.item);
+                        const nuovo = esito != null ? (esito.boxFinale || esito.boxAggiunto) : null;
+                        if (nuovo == null) {
+                            throw new Error("il box non e' stato reimpaginato");
+                        }
+                        finali.push(nuovo);
+                        esiti.push({ voce: voci[i], ok: true });
                     }
-                    finali.push(nuovo);
-                    esiti.push({ voce: voci[i], ok: true });
-                }
-                catch (e) {
-                    console.error("Reimpagina " + voci[i].codice + ":", e);
-                    esiti.push({ voce: voci[i], ok: false, motivo: e && e.message ? e.message : e });
+                    catch (e) {
+                        console.error("Reimpagina " + voci[i].codice + ":", e);
+                        esiti.push({ voce: voci[i], ok: false, motivo: e && e.message ? e.message : e });
+                    }
                 }
             }
-        }
-        finally {
-            indesignEvents.setBusy(false);
-            hideLoading();
-        }
+            finally {
+                indesignEvents.setBusy(false);
+                hideLoading();
+            }
 
-        const riepilogo = me.riepilogoSelezioneMultipla("Box reimpaginati", esiti);
-        messaggioUtente("Code SRF-141 " + riepilogo.testo, riepilogo.tipo, false, 8);
-        await me.avvisaReportDeiBoxRifatti(finali, "reimpaginaPagina");
-        me.selezionaBoxDellaSelezioneMultipla(finali);
+            const riepilogo = me.riepilogoSelezioneMultipla("Box reimpaginati", esiti);
+            messaggioUtente("Code SRF-141 " + riepilogo.testo, riepilogo.tipo, false, 8);
+            await me.avvisaReportDeiBoxRifatti(finali, "reimpaginaPagina");
+            me.selezionaBoxDellaSelezioneMultipla(finali);
+            me.aggiornaSchermataDopoOperazione(pagineToccate.concat(me.pagineDeiBox(finali)));
+        });
     },
 
     /// Il Ricollega della selezione multipla, quando tutti i box sono da ricollegare.
@@ -6713,6 +6730,91 @@ const schedaRef = {
         }
     },
 
+    /// Segnalazioni L2: i box tolti dalla pagina dal Plugin (uscita dal volantino, Raggruppa, Sgruppa,
+    /// Elimina, svuotamenti) vanno al Report Integrita', aperto o salvato
+    /// (ReportIntegrita.boxTolteDalPlugin). voci sono i loro dna, letti prima di toglierli
+    /// (dnaDeiBoxPerIlReport). come null: la riga esce dal report e la referenza torna fra i Nuovi;
+    /// con una chiave di COME_RISOLTA la riga da sistemare va fra i Risolti. Tace con la scheda aperta
+    /// dal report. Non lancia.
+    async avvisaReportDeiBoxTolti(voci, come = null) {
+        try {
+            if (typeof ReportIntegrita === "undefined" || ReportIntegrita == null
+                || typeof ReportIntegrita.boxTolteDalPlugin !== "function"
+                || (typeof ReportIntegrita.schedaDalReportAperta === "function" && ReportIntegrita.schedaDalReportAperta())) {
+                return 0;
+            }
+            const tolti = (Array.isArray(voci) ? voci : []).filter(voce => voce != null);
+            if (tolti.length === 0) {
+                return 0;
+            }
+            return await ReportIntegrita.boxTolteDalPlugin(tolti, come);
+        }
+        catch (e) {
+            console.error("Code SRF-206 Report Integrita' non aggiornato dopo i box tolti: " + e);
+            return 0;
+        }
+    },
+
+    /// Segnalazioni L2: i dna dei box per il Report Integrita' (ReportIntegrita.dnaDeiBox), da leggere
+    /// prima di toglierli dalla pagina. Vuoto senza report caricato o se non si leggono. Non lancia.
+    dnaDeiBoxPerIlReport(boxes) {
+        try {
+            if (typeof ReportIntegrita === "undefined" || ReportIntegrita == null || typeof ReportIntegrita.dnaDeiBox !== "function") {
+                return [];
+            }
+            return ReportIntegrita.dnaDeiBox((Array.isArray(boxes) ? boxes : []).filter(box => box != null));
+        }
+        catch (e) {
+            console.error("Code SRF-207 Dna dei box per il report non letti: " + e);
+            return [];
+        }
+    },
+
+    /// Segnalazioni L2: i nomi delle pagine dei box validi, senza doppioni. Si leggono prima di toccare i
+    /// box: un box tolto o rifatto non dice piu' la sua pagina.
+    pagineDeiBox(boxes) {
+        const pagine = [];
+        (Array.isArray(boxes) ? boxes : []).forEach(box => {
+            try {
+                if (box != null && box.isValid && box.parentPage != null) {
+                    const nome = String(box.parentPage.name);
+                    if (nome !== "" && pagine.indexOf(nome) < 0) {
+                        pagine.push(nome);
+                    }
+                }
+            }
+            catch (e) {
+                //un box che non dice la sua pagina non ne aggiunge
+            }
+        });
+        return pagine;
+    },
+
+    /// Segnalazioni L2: dopo un'operazione del Plugin sui box fuori dall'impaginazione del box singolo, la
+    /// schermata delle segnalazioni, se aperta, e l'icona del menabo' si rileggono per le pagine toccate
+    /// (SchermataSegnalazioni.aggiornaDopoOperazione): una lettura sola. Non lancia.
+    aggiornaSchermataDopoOperazione(pagine) {
+        try {
+            if (typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null
+                && typeof SchermataSegnalazioni.aggiornaDopoOperazione === "function") {
+                SchermataSegnalazioni.aggiornaDopoOperazione(pagine);
+            }
+        }
+        catch (e) {
+            console.error("Code SRF-208 Segnalazioni non rilette dopo l'operazione sui box: " + e);
+        }
+    },
+
+    /// Segnalazioni L2: esegue operazione con le letture delle segnalazioni rinviate alla fine
+    /// (SchermataSegnalazioni.conLettureRinviate); senza la schermata, la esegue e basta.
+    async conLettureSegnalazioniRinviate(operazione) {
+        if (typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null
+            && typeof SchermataSegnalazioni.conLettureRinviate === "function") {
+            return await SchermataSegnalazioni.conLettureRinviate(operazione);
+        }
+        return await operazione();
+    },
+
     aggiornaPulsanteSegnalazioni() {
         try {
             $("#segnalazioniBoxButton").remove();
@@ -8803,12 +8905,19 @@ const schedaRef = {
                     let itemRef = objResult.item;
 
                     if(itemRef == null){
+                        //Segnalazioni L2: pagina e dna del box, letti prima di toglierlo.
+                        const pagineTolte = me.pagineDeiBox([box]);
+                        const tolti = me.dnaDeiBoxPerIlReport([box]);
                         //rimuoviamo dall'impaginato il box
                         if(box != null){
                             box.remove();
                         }
                         //Il gruppo e' uscito dal volantino: passa nella sezione dei fuori volantino della lista.
                         await FuoriVolantino.aggiornaDopoUscita(params);
+                        //Segnalazioni L2: le sue segnalazioni escono dalla schermata e dall'icona, e la sua riga
+                        //da sistemare va fra i Risolti del report.
+                        me.aggiornaSchermataDopoOperazione(pagineTolte);
+                        await me.avvisaReportDeiBoxTolti(tolti, "uscitaVolantino");
                         hideLoading();
                         indesignEvents.setBusy(false);
                         return;
@@ -8835,6 +8944,8 @@ const schedaRef = {
                         Utility.selezionaBox(boxRimasto);
                         //IST-640: il Report Integrita' ricontrolla la riga del box.
                         await me.avvisaReportDeiBoxRifatti([boxRimasto], "azioneSulBox");
+                        //Segnalazioni L2: la schermata e l'icona rileggono la pagina del box rifatto.
+                        me.aggiornaSchermataDopoOperazione([String(pagCoinvolta.name)].concat(me.pagineDeiBox([boxRimasto])));
                     }
                 }
                 else {
@@ -9337,11 +9448,20 @@ const schedaRef = {
                     listElementiNonImpaginati = res.listElementiNonImpaginati;
                 }
 
+                //Segnalazioni L2: pagina e dna del box originale, letti prima di toglierlo.
+                const pagineSgruppate = me.pagineDeiBox([me.refSelected.item]);
+                const sgruppati = me.dnaDeiBoxPerIlReport([me.refSelected.item]);
+
                 //rimuoviamo il box originale
                 me.refSelected.item.remove();
                 me.resetRefSelected();
 
                 indesignEvents.resetLastSelection();
+
+                //Segnalazioni L2: la schermata e l'icona rileggono la pagina dei box nuovi, senza il box
+                //originale; la sua riga da sistemare va fra i Risolti del report.
+                me.aggiornaSchermataDopoOperazione(pagineSgruppate);
+                await me.avvisaReportDeiBoxTolti(sgruppati, "sgruppata");
 
                 hideLoading();
 
@@ -9537,6 +9657,10 @@ const schedaRef = {
                 return null;
             }
         });
+        //Segnalazioni L2: pagine e dna dei box da togliere, letti prima di impaginare il box nuovo.
+        const me = this;
+        const pagineRaggruppate = me.pagineDeiBox(boxDaTogliere || []);
+        const raggruppati = me.dnaDeiBoxPerIlReport(boxDaTogliere || []);
         return new Promise(resolve => {
             var params = "";
             for (var i = 0; i < listaCodiciConId.length; i++) {
@@ -9599,6 +9723,10 @@ const schedaRef = {
                             daTogliere.remove();
                         }
                     }
+                    //Segnalazioni L2: la schermata e l'icona rileggono le pagine del box nuovo e dei box tolti;
+                    //le righe da sistemare dei box tolti vanno fra i Risolti del report.
+                    me.aggiornaSchermataDopoOperazione(pagineRaggruppate.concat(pagina != null && pagina.name != null ? [String(pagina.name)] : []));
+                    await me.avvisaReportDeiBoxTolti(raggruppati, "raggruppata");
                     resolve({ esito: true, gruppo: itemRef });
                 }
                 catch (e) {
