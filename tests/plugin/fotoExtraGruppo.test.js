@@ -136,7 +136,8 @@ test("Estendi: il server, il box, la domanda del fix e via l'avviso", () => {
     const passi = [
         'await me.richiestaFotoExtra("SyncFoto/EstendiFotoExtra/0", formData, "PUT", false, true);',
         "FotoExtraGruppo.estendiInMemoria(me.schedeRefDati, parziale);",
-        "box = FotoExtraGruppo.togliSegnalazioneParziale(box, parziale.guidId);",
+        //L3: la FEX-01 si toglie dalla scheda, che rilegge le voci e avvisa le altre viste.
+        "box = me.togliSegnalazioneParzialeDallaScheda(box, parziale.guidId);",
         "me.impaginaFotoExtra(parziale.nome, parseInt(parziale.tipo), box, pathLavorazione, primario.recordInTracciato, sigla);",
         'Eseguire il fix della referenza?',
         "await fixRefImpaginata(true);"
@@ -151,7 +152,9 @@ test("Estendi: il server, il box, la domanda del fix e via l'avviso", () => {
 
     const elimina = foto.slice(foto.indexOf("    async eliminaFotoExtraParziale(parziale, box) {"), foto.indexOf("    impaginaFotoExtra("));
     assert.ok(elimina.includes('await me.richiestaFotoExtra("SyncFoto/RimuoviFoto/0", formData, "PUT", false, true);'));
-    assert.ok(elimina.includes("FotoExtraGruppo.togliSegnalazioneParziale(box, parziale.guidId)"));
+    assert.ok(elimina.includes("me.togliSegnalazioneParzialeDallaScheda(box, parziale.guidId)"));
+    const togli = foto.slice(foto.indexOf("    togliSegnalazioneParzialeDallaScheda(box, guidId) {"));
+    assert.ok(togli.substring(0, togli.indexOf("\n    },")).includes("FotoExtraGruppo.togliSegnalazioneParziale(box, guidId)"));
 });
 
 test("la selezione multipla e le differenze usano le foto extra del gruppo", () => {
