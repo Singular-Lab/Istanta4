@@ -733,7 +733,7 @@ namespace AgenziaLib
         /// La nota da riportare nell'avviso, con i <br> come spazi come nel revisore, oppure null se
         /// l'avviso non serve: referenza singola o non primaria, nota che non chiede l'esempio, testo
         /// dell'esempio compilato, o box che per regola esce senza esempio (sconto linea forzato fuori
-        /// da EXTRA, takeaway).
+        /// da EXTRA, sconto linea da regola della cura persona con prezzi diversi, takeaway).
         public static string? SenzaTesto(string? notaEsempio, string? testoEsempio, bool gruppo, bool primario, bool esempioEscluso)
         {
             if (!gruppo || !primario || esempioEscluso || !NotaChiedeEsempio(notaEsempio) || !string.IsNullOrWhiteSpace(testoEsempio))
@@ -5281,6 +5281,8 @@ namespace AgenziaLib
                             codice_gruppo != codice_referenza,
                             recItem.TryGetValue("StatoSelezione", out var statoSelezioneEsempio) && statoSelezioneEsempio != null && Convert.ToByte(statoSelezioneEsempio) == (byte)1,
                             isTakeway || esempioEsclusoScontoLinea ||
+                            //IST-662: lo sconto linea da regola (cura persona con prezzi diversi) toglie l'esempio dalla descrizione.
+                            mismatchPrezzi ||
                             //IST-657: le ref EXTRA non hanno le descrizioni revisionate.
                             EsempioEdro21.RepartoExtra(recItem.ContainsKey(GLOBAL_VARIABLES.keySiglaReparto) ? recItem[GLOBAL_VARIABLES.keySiglaReparto]?.ToString() : null));
                         if (esempioSenzaTesto != null)

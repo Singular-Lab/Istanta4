@@ -120,4 +120,25 @@ public class EsempioSenzaTestoEdro21Tests
     {
         Assert.Contains("gemelli esempio", AvvisiDelGruppo(GruppoSenzaTesto("24")));
     }
+
+    /// IST-662: un gruppo della cura persona con meccanica ALL e nota esempio senza testo. Con i prezzi
+    /// offerta diversi esce a sconto linea da regola, senza esempio nella descrizione: niente avviso.
+    private static EsportazioneEdro21BoxVecchiTests.Caso CuraPersonaSenzaTesto(string prezzoSecondoMembro) => new()
+    {
+        Id = "esempio-senza-testo-cura-persona-" + prezzoSecondoMembro, Box = "BOX1", Combinazione = "PERCENTO_MM_ALL",
+        Segmento = EsportazioneEdro21BoxVecchiTests.SegmentoPersona, Reparto = "09", ScontoMM = 30,
+        NotaEsempio = "raggruppa<br>esempio", PrezzoSecondoMembro = prezzoSecondoMembro
+    };
+
+    [Fact]
+    public void Nell_esportazione_lo_sconto_linea_da_regola_esce_senza_avviso()
+    {
+        Assert.All(AvvisiDelGruppo(CuraPersonaSenzaTesto("1,99")), Assert.Null);
+    }
+
+    [Fact]
+    public void Nell_esportazione_la_cura_persona_con_lo_stesso_prezzo_porta_l_avviso()
+    {
+        Assert.Contains("raggruppa esempio", AvvisiDelGruppo(CuraPersonaSenzaTesto("1,39")));
+    }
 }
