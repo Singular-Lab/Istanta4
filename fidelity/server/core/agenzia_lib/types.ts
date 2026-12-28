@@ -6,6 +6,7 @@ import type { DatiReportVolantino, IntestazioneReport, PaletteReport, SezioneRep
 import type { ParteDescrizione, TestiDescrizioneBox } from "../../../lib/insightVolantino/tipi.js";
 import type { LetturaReferenzaAgenzia } from "./lettura-referenza.js";
 import type { DatoApi } from "../utils/catalogoDatiApi.js";
+import type { AmbitoGdo } from "../accessi/contestoAccesso.js";
 
 // ── Tipi di base ──────────────────────────────────────────────────────────────
 
@@ -164,6 +165,13 @@ export interface ExternalAuthContext {
   source: 'oidc' | 'saml' | 'service';
   allowedEmailDomains?: readonly string[] | null;
   allowedUserTypes?: readonly string[] | null;
+}
+
+/** I codici, tutti facoltativi, con cui il cliente indica i volantini da aprire. */
+export interface CodiciCollegamentoVolantini {
+  codicePromo?: string;
+  codiceCanale?: string;
+  codiceArea?: string;
 }
 
 // ── Opzioni report per cliente ────────────────────────────────────────────────
@@ -524,6 +532,13 @@ export interface IAgenziaLib {
    * null quando il nome non ha un codice.
    */
   codiceIniziativaPromo?: (nomePromo: string) => string | null;
+
+  /**
+   * Pagina interna dei volantini a cui porta il collegamento esterno del cliente, dai suoi codici (spec
+   * gestione-metodi-accesso, "Collegamento esterno CONAD CNO verso i volantini"). Opzionale: senza, il
+   * collegamento risponde 404.
+   */
+  paginaCollegamentoVolantini?: (codici: CodiciCollegamentoVolantini, ambito: AmbitoGdo) => Promise<string>;
 
   /**
    * I nomi con cui l'agenzia scrive prezzo, barrato e sconto nei box stampati (spec insight-volantino,

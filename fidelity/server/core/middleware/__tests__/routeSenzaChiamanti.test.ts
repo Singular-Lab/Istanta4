@@ -61,6 +61,8 @@ const MAI_DA_MARCARE = [
   // IdP
   'GET /api/auth/oidc/callback',
   'POST /api/auth/saml/acs/:codice',
+  // Collegamento esterno di CONAD CNO
+  'GET /api/auth/conadcno/volantini',
   'GET /api/auth/saml/metadata/:codice',
   // Display del punto vendita
   'GET /api/display/files',

@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../db', () => ({ sequelize: { query: vi.fn() } }));
+
+import { paginaCollegamentoVolantini, type RigaCollegamento } from '../collegamento-volantini';
+
+const GDO = { idGdo: 'gdo-1' };
+const SS = { id_canale: 'id-ss', codice_canale: 'SS' };
+const CY = { id_canale: 'id-cy', codice_canale: 'CY' };
+const TO = { id_area: 'id-to', codice_area: 'TO' };
+const EM = { id_area: 'id-em', codice_area: 'EM' };
+
+const riga = (id: string, nome: string, altro: Partial<RigaCollegamento> = {}): RigaCollegamento => ({
+  id_promo: id, nome_promo: nome, stato_promo: 'VALIDA', validita_dal: '2026-12-01T00:00:00Z', ...SS, ...TO, ...altro,
+});
+
+const pagina = (codici: Parameters<typeof paginaCollegamentoVolantini>[0], righe: RigaCollegamento[] = []) =>
+  paginaCollegamentoVolantini(codici, GDO, async () => righe);
+
+describe('conadcno: pagina del collegamento esterno verso i volantini', () => {
+  it('senza codici apre Volantini Attivi senza leggere nulla', async () => {
+    const leggi = vi.fn();
+    expect(await paginaCollegamentoVolantini({}, GDO, leggi)).toBe('/volantini/attivi');
+    expect(leggi).not.toHaveBeenCalled();
+  });
+
+  it('legge solo nell\'ambito di GDO dell\'utente', async () => {
+    const leggi = vi.fn().mockResolvedValue([]);
+    await paginaCollegamentoVolantini({ codicePromo: 'P2620' }, GDO, leggi);
+    expect(leggi).toHaveBeenCalledWith(GDO, 'P2620');
+  });
+
+  it('senza codicePromo filtra Volantini Attivi per canale e area', async () => {
+    const righe = [riga('p1', 'P2620_KIT'), riga('p2', 'P2621_KIT', { ...CY, ...EM })];
+    expect(await pagina({ codiceCanale: 'cy', codiceArea: 'TO' }, righe)).toBe('/volantini/attivi?canale=id-cy&area=id-to');
+    expect(await pagina({ codiceArea: 'TO' }, righe)).toBe('/volantini/attivi?area=id-to');
+  });
+
+  it('apre la promozione dal codice iniziativa o dal nome intero, senza distinguere le maiuscole', async () => {
+    const righe = [riga('p1', 'P2620_KIT_TOSCANA')];
+    expect(await pagina({ codicePromo: 'p2620' }, righe)).toBe('/volantini/promozioni/p1');
+    expect(await pagina({ codicePromo: 'P2620_KIT_TOSCANA' }, righe)).toBe('/volantini/promozioni/p1');
+    expect(await pagina({ codicePromo: 'P2620', codiceCanale: 'SS', codiceArea: 'TO' }, righe))
+      .toBe('/volantini/promozioni/p1?canale=id-ss&area=id-to');
+  });
+
+  it('un codice solo contenuto nel nome non basta: cerca il codice in Volantini Attivi', async () => {
+    expect(await pagina({ codicePromo: 'P262' }, [riga('p1', 'P2620_KIT')])).toBe('/volantini/attivi?cerca=P262');
+  });
+
+  it('un codice sconosciuto resta un testo da cercare, mai un indirizzo', async () => {
+    expect(await pagina({ codicePromo: 'https://altro.it/?a=1&b' })).toBe('/volantini/attivi?cerca=https%3A%2F%2Faltro.it%2F%3Fa%3D1%26b');
+  });
+
+  it('un canale o un\'area che la promozione non ha non filtrano', async () => {
+    expect(await pagina({ codicePromo: 'P2620', codiceCanale: 'XX', codiceArea: 'TO' }, [riga('p1', 'P2620_KIT')]))
+      .toBe('/volantini/promozioni/p1?area=id-to');
+  });
+
+  describe('piu\' promozioni con lo stesso codice', () => {
+    it('sceglie quella con un volantino del canale e dell\'area chiesti', async () => {
+      const righe = [riga('p1', 'P2620_KIT_EMILIA', EM), riga('p2', 'P2620_KIT_TOSCANA', { stato_promo: 'ARCHIVIATA' })];
+      expect(await pagina({ codicePromo: 'P2620', codiceArea: 'TO' }, righe)).toBe('/volantini/promozioni/p2?area=id-to');
+    });
+
+    it('preferisce quella in corso, poi la prossima, poi la piu\' recente conclusa', async () => {
+      const vecchia = riga('vecchia', 'P2620_A', { stato_promo: 'ARCHIVIATA', validita_dal: '2026-01-01T00:00:00Z' });
+      const recente = riga('recente', 'P2620_B', { stato_promo: 'ARCHIVIATA', validita_dal: '2026-06-01T00:00:00Z' });
+      const lontana = riga('lontana', 'P2620_C', { stato_promo: 'PIANIFICATA', validita_dal: '2027-06-01T00:00:00Z' });
+      const vicina = riga('vicina', 'P2620_D', { stato_promo: 'PIANIFICATA', validita_dal: '2027-01-01T00:00:00Z' });
+      const inCorso = riga('in-corso', 'P2620_E');
+      const apre = (righe: RigaCollegamento[]) => pagina({ codicePromo: 'P2620' }, righe);
+
+      expect(await apre([vecchia, recente, lontana, vicina, inCorso])).toBe('/volantini/promozioni/in-corso');
+      expect(await apre([vecchia, recente, lontana, vicina])).toBe('/volantini/promozioni/vicina');
+      expect(await apre([vecchia, recente])).toBe('/volantini/promozioni/recente');
+    });
+  });
+});

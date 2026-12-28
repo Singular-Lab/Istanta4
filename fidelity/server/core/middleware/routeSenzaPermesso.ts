@@ -92,6 +92,7 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   r('GET', '/api/auth-providers', 'accesso', 'metodi di accesso della pagina di login'),
   r('GET', '/api/auth/oidc/authorize/:codice', 'accesso'),
   r('GET', '/api/auth/oidc/callback', 'accesso'),
+  r('GET', '/api/auth/conadcno/volantini', 'accesso', 'collegamento esterno CONAD CNO: 404 per gli altri clienti'),
   r('GET', '/api/auth/oidc/fake-callback', 'accesso'),
   r('GET', '/api/auth/saml/authorize/:codice', 'accesso'),
   r('POST', '/api/auth/saml/acs/:codice', 'accesso'),
