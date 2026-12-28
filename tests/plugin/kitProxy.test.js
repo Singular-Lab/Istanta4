@@ -9,8 +9,9 @@
  *   disponibile blocca l'avvio con "manca la combinazione CY·TO: togli un membro o rivedi le liste caricate".
  * - L'avvio massivo salta i kit maschera e lo dice.
  * - L'export di una lavorazione maschera porta propagazione e guidPilotaAtteso (invio e svuotamento); per
- *   Correggo la propagazione viene dalla voce propagazioneKitProxy (chiedi, pilota, tutti), per gli altri tipi
- *   e' sempre "tutti". Le lavorazioni normali non cambiano.
+ *   Correggo la propagazione viene dalla casella "Esporta solo pilota" della scheda Esporta (TASK-fa294d39:
+ *   compare solo per Correggo su una lavorazione maschera, parte spenta; accesa pilota, spenta tutti), per gli
+ *   altri tipi e' sempre "tutti". Le lavorazioni normali non cambiano.
  *
  * kitProxy.js e' puro e si carica com'e'. ficoProcess.js e indexNew.js fanno require('indesign'): i pezzi si
  * prendono dal sorgente, come negli altri test del Plugin.
@@ -294,25 +295,34 @@ const META_MASCHERA = {
 };
 const META_NORMALE = { titolo: "Promo CN/LA", guidCanale: "c-cn", guidArea: "a-la" };
 
-test("propagazione: Correggo dalla voce (chiedi se assente o sconosciuta), gli altri export sempre tutti", () => {
-    assert.strictEqual(KitProxy.propagazioneExport("Correggo", "pilota"), "pilota");
-    assert.strictEqual(KitProxy.propagazioneExport(" CORREGGO ", " Tutti "), "tutti");
-    assert.strictEqual(KitProxy.propagazioneExport("Correggo", "chiedi"), "chiedi");
-    assert.strictEqual(KitProxy.propagazioneExport("Correggo", null), "chiedi");
-    assert.strictEqual(KitProxy.propagazioneExport("Correggo", "boh"), "chiedi");
-    assert.strictEqual(KitProxy.propagazioneExport("Correggo", true), "chiedi");
-    assert.strictEqual(KitProxy.propagazioneExport("VOL", "pilota"), "tutti");
-    assert.strictEqual(KitProxy.propagazioneExport("Web", null), "tutti");
-    assert.strictEqual(KitProxy.propagazioneExport(null, "pilota"), "tutti");
+//TASK-fa294d39: la casella "Esporta solo pilota" al posto della voce di testo chiedi/pilota/tutti.
+test("propagazione: Correggo dalla casella (accesa pilota, spenta tutti), gli altri export sempre tutti", () => {
+    assert.strictEqual(KitProxy.propagazioneExport("Correggo", true), "pilota");
+    assert.strictEqual(KitProxy.propagazioneExport(" CORREGGO ", true), "pilota");
+    assert.strictEqual(KitProxy.propagazioneExport("Correggo", false), "tutti");
+    assert.strictEqual(KitProxy.propagazioneExport("Correggo", null), "tutti");
+    assert.strictEqual(KitProxy.propagazioneExport("Correggo", undefined), "tutti");
+    assert.strictEqual(KitProxy.propagazioneExport("Correggo", "pilota"), "tutti", "solo true e' la casella accesa");
+    assert.strictEqual(KitProxy.propagazioneExport("Correggo", "true"), "tutti", "solo true e' la casella accesa");
+    assert.strictEqual(KitProxy.propagazioneExport("VOL", true), "tutti");
+    assert.strictEqual(KitProxy.propagazioneExport("Web", false), "tutti");
+    assert.strictEqual(KitProxy.propagazioneExport(null, true), "tutti");
 });
 
-test("la domanda Solo pilota / Propaga su tutti solo per Correggo, su una lavorazione maschera, con chiedi", () => {
-    assert.strictEqual(KitProxy.chiedePropagazione(META_MASCHERA, "Correggo", null), true);
-    assert.strictEqual(KitProxy.chiedePropagazione(META_MASCHERA, "Correggo", "chiedi"), true);
-    assert.strictEqual(KitProxy.chiedePropagazione(META_MASCHERA, "Correggo", "pilota"), false);
-    assert.strictEqual(KitProxy.chiedePropagazione(META_MASCHERA, "VOL", null), false);
-    assert.strictEqual(KitProxy.chiedePropagazione(META_NORMALE, "Correggo", null), false);
-    assert.strictEqual(KitProxy.chiedePropagazione(null, "Correggo", null), false);
+test("niente piu' domanda: il valore chiedi e la funzione che decideva quando chiedere non ci sono", () => {
+    assert.strictEqual(KitProxy.PROPAGAZIONE_CHIEDI, undefined);
+    assert.strictEqual(KitProxy.chiedePropagazione, undefined);
+    assert.strictEqual(KitProxy.VOCE_PROPAGAZIONE, undefined, "nessuna voce delle Impostazioni");
+    assert.strictEqual(KitProxy.VOCE_SOLO_PILOTA, undefined, "nessuna voce delle Impostazioni");
+});
+
+test("la casella Esporta solo pilota compare solo per Correggo su una lavorazione maschera", () => {
+    assert.strictEqual(KitProxy.mostraSoloPilota(META_MASCHERA, "Correggo"), true);
+    assert.strictEqual(KitProxy.mostraSoloPilota(META_MASCHERA, " CORREGGO "), true);
+    assert.strictEqual(KitProxy.mostraSoloPilota(META_MASCHERA, "Export Volantino"), false);
+    assert.strictEqual(KitProxy.mostraSoloPilota(META_MASCHERA, null), false);
+    assert.strictEqual(KitProxy.mostraSoloPilota(META_NORMALE, "Correggo"), false);
+    assert.strictEqual(KitProxy.mostraSoloPilota(null, "Correggo"), false, "nessuna lavorazione");
 });
 
 test("i campi dell'export ci sono solo per le lavorazioni maschera", () => {
@@ -407,9 +417,8 @@ test("Avvia manda il POST iniziaLavorazioneMaschera in JSON e, riuscito, continu
 
 test("la finestra di avvio: stato fuori dal DOM, niente alert/confirm, niente letture di stile", () => {
     const metodi = ["apriSceltaMaschera:function(elemento, meta)", "mossaSceltaMaschera:function(azione, asse, guid, acceso)",
-        "disegnaSceltaMaschera:function(messaggioServer = null)", "avviaKitMaschera:function()", "chiudiSceltaMaschera:function()",
-        "mostraPropagazioneKitProxy: function (titoloExport, azzera = true)", "scegliPropagazioneKitProxy: function (propagazione)",
-        "disegnaPropagazioneKitProxy: function ()"].map(corpoMetodo).join("\n");
+        "disegnaSceltaMaschera:function(messaggioServer = null)", "avviaKitMaschera:function()", "chiudiSceltaMaschera:function()"]
+        .map(corpoMetodo).join("\n");
     assert.doesNotMatch(metodi, /\balert\(|\bconfirm\(|\bprompt\(/);
     assert.doesNotMatch(metodi, /\.data\(/);
     assert.doesNotMatch(metodi, /\.css\("[a-z-]+"\)/, "lo stile si scrive soltanto");
@@ -439,7 +448,7 @@ test("la finestra di avvio sta in index.html, nascosta, con Avvia e Annulla", ()
 test("export normale: svuotamento e invio portano i campi della maschera solo tramite KitProxy", () => {
     const esporta = FICO.substring(FICO.indexOf("    esportaMateriale:async function(guidExport, callBack, paginaRestart = null)"),
         FICO.indexOf("    copiaPerIlBox: function (record)"));
-    assert.match(esporta, /const campiKitProxy = KitProxy\.campiExport\(me\.metaLavorazioneCorrente != null \? me\.metaLavorazioneCorrente\.meta : null,\s*KitProxy\.propagazioneExport\(exportTemplate\.titolo, null\)\);/);
+    assert.match(esporta, /const campiKitProxy = KitProxy\.campiExport\(me\.metaLavorazioneCorrente != null \? me\.metaLavorazioneCorrente\.meta : null,\s*KitProxy\.propagazioneExport\(exportTemplate\.titolo, false\)\);/);
     assert.ok(esporta.includes('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ guidExport + KitProxy.queryStringSvuotamento(campiKitProxy), null, "GET");'));
 
     const invio = corpoMetodo("processFPExport:async function(inx, job, guidExport, callBack)");
@@ -447,35 +456,149 @@ test("export normale: svuotamento e invio portano i campi della maschera solo tr
     assert.match(invio, /Object\.keys\(campiKitProxy\)\.forEach\(k => fd\.append\(k, campiKitProxy\[k\]\)\);[\s\S]*xhr\.sendFiles\("FicoProcess\/esportaMateriale", fd, "POST"\);/);
 });
 
-test("export Correggo: la propagazione si decide prima di svuotare, e con chiedi senza scelta si ferma", () => {
+//TASK-fa294d39: la propagazione viene dalla casella della scheda Esporta, senza domande e senza blocchi (niente FIP-28).
+test("export Correggo: la propagazione si legge dalla casella prima di svuotare, e l'export non si ferma", () => {
     const inizio = FICO.indexOf("processCorreggoExport: async function");
     const correggo = FICO.substring(inizio, FICO.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/', inizio) + 300);
-    const decisione = correggo.indexOf("let propagazioneKitProxy = KitProxy.propagazioneExport(tipoExportObj.titolo,");
-    const blocco = correggo.indexOf('messaggioUtente("Code FIP-28 Esportazione verso Correggo non avviata');
+    const decisione = correggo.indexOf("const propagazioneKitProxy = KitProxy.propagazioneExport(tipoExportObj.titolo,");
     const svuota = correggo.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/');
-    assert.ok(decisione > 0 && decisione < blocco && blocco < svuota);
-    assert.match(correggo, /pluginMiddleware\.valoreImpostazione\(EsportazioneCorreggo\.SEZIONE, KitProxy\.VOCE_PROPAGAZIONE\)/);
-    assert.match(correggo, /if \(KitProxy\.eMaschera\(metaKitProxy\) && propagazioneKitProxy === KitProxy\.PROPAGAZIONE_CHIEDI\) \{\s*propagazioneKitProxy = ficoProcess\.propagazioneSceltaKitProxy;\s*if \(propagazioneKitProxy == null\) \{/);
+    assert.ok(decisione > 0 && decisione < svuota);
+    assert.match(correggo, /KitProxy\.propagazioneExport\(tipoExportObj\.titolo,\s*KitProxy\.mostraSoloPilota\(metaKitProxy, tipoExportObj\.titolo\) && ficoProcess\.soloPilotaKitProxy === true\);/);
+    assert.ok(!/valoreImpostazione\([^)]*(SOLO_PILOTA|PROPAGAZIONE)/.test(FICO), "nessuna voce delle Impostazioni");
+    assert.ok(!FICO.includes("FIP-28"), "nessun blocco per la scelta mancante");
+    assert.ok(!FICO.includes("propagazioneSceltaKitProxy"), "nessuna scelta della scheda Esporta");
     assert.ok(correggo.includes('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ tipoExportObj.guidID + KitProxy.queryStringSvuotamento(campiKitProxy), null, "GET");'));
     const pdf = correggo.indexOf('fd.append("meta", meta);');
     const campi = correggo.indexOf("Object.keys(campiInvioKitProxy).forEach(k => fd.append(k, campiInvioKitProxy[k]));");
     assert.ok(pdf > 0 && campi > pdf && campi < correggo.indexOf('xhr.sendFiles("FicoProcess/esportaMateriale", fd, "POST");'));
 });
 
-test("la scelta Solo pilota / Propaga su tutti: nascosta, senza preselezione, aggiornata dal tipo di export", () => {
-    assert.match(HTML, /<div class="row" id="rigaPropagazioneKitProxy" style="display: none;/);
-    assert.match(HTML, /onclick="ficoProcess\.scegliPropagazioneKitProxy\('pilota'\)"[^>]*>Solo pilota<\/button>/);
-    assert.match(HTML, /onclick="ficoProcess\.scegliPropagazioneKitProxy\('tutti'\)"[^>]*>Propaga su tutti<\/button>/);
-    assert.match(FICO, /\n {4}propagazioneSceltaKitProxy:null,\n/);
-    const mostra = corpoMetodo("mostraPropagazioneKitProxy: function (titoloExport, azzera = true)");
-    assert.match(mostra, /if \(azzera \|\| !chiede\) \{\s*this\.propagazioneSceltaKitProxy = null;\s*\}/);
-    //Una rilettura della stessa lavorazione non cancella la scelta; una lavorazione diversa si'.
-    const aggiorna = corpoMetodo("aggiornaPropagazioneKitProxy: function ()");
-    assert.match(aggiorna, /const cambiata = this\.lavorazionePropagazioneKitProxy !== idKitLavorazione;/);
-    assert.match(aggiorna, /this\.mostraPropagazioneKitProxy\(tipo != null \? tipo\.titolo : null, cambiata\);/);
-    assert.match(mostra, /\$\("#rigaPropagazioneKitProxy"\)\.css\("display", chiede \? "flex" : "none"\);/);
-    const scelta = FICO.substring(FICO.indexOf("selezionatoTipoDiExport: function"), FICO.indexOf("creaBannerAvviso: function"));
-    assert.ok(scelta.includes("this.mostraPropagazioneKitProxy(res.valido && objTipoExport != null ? objTipoExport.titolo : null);"));
+test("la scheda Esporta non chiede piu' Solo pilota / Propaga su tutti", () => {
+    assert.ok(!HTML.includes('id="rigaPropagazioneKitProxy"'));
+    assert.ok(!HTML.includes("scegliPropagazioneKitProxy"));
+    assert.ok(!/(mostra|aggiorna|scegli|disegna)PropagazioneKitProxy/.test(FICO));
+});
+
+/* ---- TASK-fa294d39: la casella "Esporta solo pilota" della scheda Esporta ---- */
+
+test("la casella sta in index.html sotto la tendina dei tipi di export, nascosta, prima dei campi di Correggo", () => {
+    const tendina = HTML.indexOf('<sp-picker id="cmbTipiDiExport"');
+    const riga = HTML.indexOf('<div class="row" id="rigaSoloPilotaKitProxy" style="display: none;');
+    const opzioni = HTML.indexOf('<div class="row" id="opzioniExportCorreggo"');
+    assert.ok(tendina > 0 && riga > tendina && riga < opzioni);
+    assert.match(HTML, /<input type="checkbox" id="soloPilotaKitProxy" checked[^>]*onchange="ficoProcess\.cambiaSoloPilotaKitProxy\(\)">/);
+    assert.match(FICO, /\n {4}soloPilotaKitProxy:true,\n/, "parte accesa anche nello stato");
+    assert.match(HTML, /<label for="soloPilotaKitProxy"[^>]*>Esporta solo pilota<\/label>/);
+});
+
+test("la scelta del tipo di export e la lettura della lavorazione aggiornano la casella", () => {
+    const scelta = corpoMetodo("selezionatoTipoDiExport: function ()");
+    assert.ok(scelta.includes("this.mostraSoloPilotaKitProxy(res.valido && objTipoExport != null ? objTipoExport.titolo : null);"));
+    const lettura = corpoMetodo("checklavorazioneSelezionata:async function()");
+    const meta = lettura.indexOf("this.metaLavorazioneCorrente = {meta:metaObj");
+    const aggiorna = lettura.indexOf("this.aggiornaSoloPilotaKitProxy();");
+    assert.ok(meta > 0 && aggiorna > meta);
+});
+
+/// I metodi della casella presi dal sorgente, con un jQuery e un document finti e la lavorazione aperta in ctx.
+function schedaEsporta(meta) {
+    const pagina = { display: null, tipo: "0" };
+    const casella = { checked: true };
+    const ctx = { idKitLavorazione: 10 };
+    const $ = (selettore) => ({
+        css: (nome, valore) => { if (selettore === "#rigaSoloPilotaKitProxy" && nome === "display") { pagina.display = valore; } },
+        val: () => pagina.tipo
+    });
+    const documento = { getElementById: (id) => id === "soloPilotaKitProxy" ? casella : null };
+    const metodo = (intestazione) => {
+        const testo = corpoMetodo(intestazione).replace(/\bidKitLavorazione\b/g, "ctx.idKitLavorazione");
+        const parametri = testo.substring(testo.indexOf("(") + 1, testo.indexOf(")"));
+        return new Function("$", "KitProxy", "document", "ctx", "return function(" + parametri + ")" + testo.substring(testo.indexOf("{")) + ";")($, KitProxy, documento, ctx);
+    };
+    const oggetto = {
+        soloPilotaKitProxy: true,
+        lavorazioneSoloPilotaKitProxy: null,
+        metaLavorazioneCorrente: { meta: meta },
+        sourceTipiExport: { content: [{ guidID: "t-cor", titolo: "Correggo" }, { guidID: "t-vol", titolo: "Export Volantino" }] },
+        tipoDiExportValido: metodo("tipoDiExportValido: function (guidID)"),
+        mostraSoloPilotaKitProxy: metodo("mostraSoloPilotaKitProxy: function (titoloExport, azzera = true)"),
+        aggiornaSoloPilotaKitProxy: metodo("aggiornaSoloPilotaKitProxy: function ()"),
+        cambiaSoloPilotaKitProxy: metodo("cambiaSoloPilotaKitProxy: function ()")
+    };
+    const operatore = (acceso) => { casella.checked = acceso; oggetto.cambiaSoloPilotaKitProxy(); };
+    return { oggetto, pagina, casella, ctx, operatore };
+}
+
+test("casella: compare accesa con Correggo su una maschera, e l'operatore la spegne", () => {
+    const meta = Object.assign({}, META_MASCHERA, { tipiDiExportInKit: [{ tipoDiExportGuidID: "t-cor" }, { tipoDiExportGuidID: "t-vol" }] });
+    const { oggetto, pagina, casella, operatore } = schedaEsporta(meta);
+    pagina.tipo = "t-cor";
+    oggetto.mostraSoloPilotaKitProxy("Correggo");
+    assert.strictEqual(pagina.display, "flex");
+    assert.strictEqual(casella.checked, true);
+    assert.strictEqual(oggetto.soloPilotaKitProxy, true);
+    operatore(false);
+    assert.strictEqual(oggetto.soloPilotaKitProxy, false);
+    operatore(true);
+    assert.strictEqual(oggetto.soloPilotaKitProxy, true);
+});
+
+test("casella: una rilettura della stessa lavorazione la lascia com'e'; un'altra lavorazione la riaccende", () => {
+    const meta = Object.assign({}, META_MASCHERA, { tipiDiExportInKit: [{ tipoDiExportGuidID: "t-cor" }] });
+    const { oggetto, pagina, casella, ctx, operatore } = schedaEsporta(meta);
+    pagina.tipo = "t-cor";
+    oggetto.aggiornaSoloPilotaKitProxy();
+    assert.strictEqual(pagina.display, "flex");
+    assert.strictEqual(casella.checked, true);
+    operatore(false);
+    oggetto.aggiornaSoloPilotaKitProxy();
+    oggetto.aggiornaSoloPilotaKitProxy();
+    assert.strictEqual(oggetto.soloPilotaKitProxy, false, "il Plugin rilegge spesso la stessa lavorazione");
+    assert.strictEqual(casella.checked, false);
+    ctx.idKitLavorazione = 11;
+    oggetto.aggiornaSoloPilotaKitProxy();
+    assert.strictEqual(oggetto.soloPilotaKitProxy, true);
+    assert.strictEqual(casella.checked, true);
+});
+
+test("casella: riparte accesa a ogni scelta del tipo di export, e con un altro tipo sparisce", () => {
+    const meta = Object.assign({}, META_MASCHERA, { tipiDiExportInKit: [{ tipoDiExportGuidID: "t-cor" }, { tipoDiExportGuidID: "t-vol" }] });
+    const { oggetto, pagina, casella, operatore } = schedaEsporta(meta);
+    oggetto.mostraSoloPilotaKitProxy("Correggo");
+    operatore(false);
+    oggetto.mostraSoloPilotaKitProxy("Export Volantino");
+    assert.strictEqual(pagina.display, "none");
+    oggetto.mostraSoloPilotaKitProxy("Correggo");
+    assert.strictEqual(pagina.display, "flex");
+    assert.strictEqual(casella.checked, true);
+    assert.strictEqual(oggetto.soloPilotaKitProxy, true);
+});
+
+test("casella: su un kit normale non compare, neanche con Correggo", () => {
+    const meta = Object.assign({}, META_NORMALE, { tipiDiExportInKit: [{ tipoDiExportGuidID: "t-cor" }] });
+    const { oggetto, pagina } = schedaEsporta(meta);
+    pagina.tipo = "t-cor";
+    oggetto.aggiornaSoloPilotaKitProxy();
+    assert.strictEqual(pagina.display, "none");
+    oggetto.mostraSoloPilotaKitProxy("Correggo");
+    assert.strictEqual(pagina.display, "none");
+});
+
+test("casella: nascosta non conta, l'export Correggo la legge solo dove compare", () => {
+    //Lo stesso calcolo di processCorreggoExport: kit normale con la casella accesa, la propagazione resta "tutti".
+    const decidi = (meta, titolo, casella) => KitProxy.propagazioneExport(titolo, KitProxy.mostraSoloPilota(meta, titolo) && casella === true);
+    assert.strictEqual(decidi(META_MASCHERA, "Correggo", true), "pilota");
+    assert.strictEqual(decidi(META_MASCHERA, "Correggo", false), "tutti");
+    assert.strictEqual(decidi(META_NORMALE, "Correggo", true), "tutti");
+    assert.strictEqual(decidi(META_MASCHERA, "Export Volantino", true), "tutti");
+});
+
+test("casella: Correggo non abilitato sul kit non la mostra", () => {
+    const meta = Object.assign({}, META_MASCHERA, { tipiDiExportInKit: [{ tipoDiExportGuidID: "t-vol" }] });
+    const { oggetto, pagina } = schedaEsporta(meta);
+    pagina.tipo = "t-cor";
+    oggetto.aggiornaSoloPilotaKitProxy();
+    assert.strictEqual(pagina.display, "none");
 });
 
 /* ---- TASK-fa294d39: caselle e radio della finestra di avvio, dall'evento change ---- */

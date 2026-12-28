@@ -139,23 +139,22 @@ test('il livello dei bollini e\' una voce conosciuta e si scrive in un campo di 
     assert.ok(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN.includes('livelloBollini'));
 });
 
-//TASK-2a519749: la propagazione dell'export Correggo dei kit maschera, un testo (chiedi | pilota | tutti).
-test('la propagazione dei kit maschera e\' una voce di testo conosciuta, nello stesso ordine del Plugin', () => {
+//TASK-fa294d39: la propagazione dei kit maschera non e' una voce: la decide la casella della scheda Esporta del Plugin.
+test('le opzioni Correggo conosciute sono cinque, nello stesso ordine del Plugin', () => {
     assert.deepStrictEqual(AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN,
-        ['intervalloPagine', 'promoAlias', 'pagineNascoste', 'simboloCensura', 'livelloBollini', 'propagazioneKitProxy']);
-    assert.deepStrictEqual(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN,
-        ['simboloCensura', 'livelloBollini', 'propagazioneKitProxy']);
+        ['intervalloPagine', 'promoAlias', 'pagineNascoste', 'simboloCensura', 'livelloBollini']);
+    assert.deepStrictEqual(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN, ['simboloCensura', 'livelloBollini']);
+});
 
-    const radice = { settings: { sezioni: [{
-        id: 'esportazioneCorreggo', titolo: 'Esportazione Correggo', voci: [
-            { id: 'propagazioneKitProxy', tipo: 'opzioneExportCorreggo', etichetta: 'Propagazione dei kit maschera', valore: 'pilota', modificabile: true }
-        ]
-    }] } };
-
-    assert.deepStrictEqual(AgenziaPluginVisual.validaImpostazioni(radice.settings.sezioni).avvisi, []);
-    const html = htmlDellaPagina(pagina(radice), 'impostazioni');
-    assert.match(html, /<input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="valore" placeholder="chiedi, pilota o tutti"[^>]*value="pilota">/);
-    assert.ok(!/placeholder="Sigla del logo"/.test(html), 'la propagazione non e\' la sigla di un logo');
+test('propagazioneKitProxy ed esportaSoloPilota danno l\'avviso di opzione non gestita', () => {
+    const sezioni = [{ id: 'esportazioneCorreggo', titolo: 'Esportazione Correggo', voci: [
+        { id: 'propagazioneKitProxy', tipo: 'opzioneExportCorreggo', etichetta: 'Propagazione', valore: 'pilota', modificabile: true },
+        { id: 'esportaSoloPilota', tipo: 'opzioneExportCorreggo', etichetta: 'Esporta solo pilota', valore: true, modificabile: true }
+    ] }];
+    const avvisi = AgenziaPluginVisual.validaImpostazioni(sezioni).avvisi.map(a => a.messaggio);
+    assert.deepStrictEqual(avvisi, [
+        "Il Plugin non gestisce l'opzione dell'export Correggo «propagazioneKitProxy»: mostrera' la voce disattivata.",
+        "Il Plugin non gestisce l'opzione dell'export Correggo «esportaSoloPilota»: mostrera' la voce disattivata."]);
 });
 
 //I20-1316: le pagine nascoste e il simbolo di censura, la cui sigla e' un testo.

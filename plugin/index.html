@@ -527,6 +527,14 @@
                   </sp-menu>
                 </sp-picker>
               </div>
+              <!-- TASK-fa294d39: export Correggo di una lavorazione maschera (kit su un canale o un'area proxy). Accesa,
+                   il materiale va al solo kit pilota; spenta, a tutti i kit del kit maschera. Compare solo per Correggo
+                   su una lavorazione maschera e parte accesa: ficoProcess.mostraSoloPilotaKitProxy. -->
+              <div class="row" id="rigaSoloPilotaKitProxy" style="display: none; flex-direction: row; align-items: center; justify-content: flex-start; margin-top: 12px; margin-right: 12px;">
+                <input type="checkbox" id="soloPilotaKitProxy" checked style="vertical-align: middle; margin: 0 6px 0 0;"
+                  onchange="ficoProcess.cambiaSoloPilotaKitProxy()">
+                <label for="soloPilotaKitProxy" style="color: white; font-size: 12px; margin: 0;">Esporta solo pilota</label>
+              </div>
               <!-- TASK-0dd7fb81: le opzioni dell'export CORREGGO, accese per cliente nelle Impostazioni
                    (sezione esportazioneCorreggo). ficoProcess.mostraOpzioniCorreggo le mostra o le nasconde.
                    TASK-1cbe82be: align-items stretch, perche' .row allinea a flex-end e in colonna vuol dire a
@@ -553,19 +561,6 @@
                   <input type="text" id="aliasPromoCorreggo" placeholder="Facoltativo"
                     style="width: 100%; height: 32px; font-size: 14px; box-sizing: border-box;"
                     title="Il nome sotto copertura con cui Correggo salva o cerca la promo. Vuoto: il nome della promo.">
-                </div>
-              </div>
-              <!-- TASK-2a519749: export Correggo di una lavorazione maschera con la voce propagazioneKitProxy a "chiedi"
-                   (o assente): l'operatore sceglie se esportare al solo pilota o a tutti i kit del kit maschera. Nessuna
-                   preselezione: senza scelta l'export non parte. ficoProcess.mostraPropagazioneKitProxy la mostra; per
-                   le lavorazioni normali resta nascosta. -->
-              <div class="row" id="rigaPropagazioneKitProxy" style="display: none; flex-direction: column; align-items: stretch; margin-top: 12px; margin-right: 12px;">
-                <label style="color: white; font-size: 12px; margin: 0 0 4px 0;">Kit maschera: a chi va l'export</label>
-                <div style="display: flex; flex-direction: row; margin: 0;">
-                  <button id="propagazioneSoloPilota" style="height: 32px; flex: 1; margin-right: 8px; background-color: #e0e0e0; color: black;"
-                    onclick="ficoProcess.scegliPropagazioneKitProxy('pilota')" title="Esporta solo al kit pilota">Solo pilota</button>
-                  <button id="propagazioneTutti" style="height: 32px; flex: 1; background-color: #e0e0e0; color: black;"
-                    onclick="ficoProcess.scegliPropagazioneKitProxy('tutti')" title="Esporta a tutti i kit del kit maschera">Propaga su tutti</button>
                 </div>
               </div>
               <div class="row">

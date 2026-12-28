@@ -28,10 +28,6 @@ const EsportazioneCorreggo = require("./esportazioneCorreggo");
 
 const KitProxy = {
 
-    /// La voce delle Impostazioni (sezione esportazioneCorreggo) con la propagazione dell'export Correggo.
-    VOCE_PROPAGAZIONE: "propagazioneKitProxy",
-
-    PROPAGAZIONE_CHIEDI: "chiedi",
     PROPAGAZIONE_PILOTA: "pilota",
     PROPAGAZIONE_TUTTI: "tutti",
 
@@ -301,24 +297,20 @@ const KitProxy = {
         return parti.join(" · ");
     },
 
-    /// La propagazione dell'export di una lavorazione maschera, dal titolo del tipo di export e dal valore della
-    /// voce propagazioneKitProxy: per l'export Correggo "pilota" o "tutti" come dice la voce, "chiedi" se la voce
-    /// manca o ha un altro valore; per tutti gli altri tipi di export "tutti", senza domande.
-    propagazioneExport(titoloExport, valoreVoce) {
-        if (!EsportazioneCorreggo.eCorreggo(titoloExport)) {
-            return this.PROPAGAZIONE_TUTTI;
-        }
-        const valore = valoreVoce == null ? "" : String(valoreVoce).trim().toLowerCase();
-        if (valore === this.PROPAGAZIONE_PILOTA || valore === this.PROPAGAZIONE_TUTTI) {
-            return valore;
-        }
-        return this.PROPAGAZIONE_CHIEDI;
+    /// TASK-fa294d39: vero se la scheda Esporta deve mostrare la casella "Esporta solo pilota": lavorazione di un
+    /// kit maschera e tipo di export Correggo. Per i kit normali e gli altri tipi di export resta nascosta.
+    mostraSoloPilota(meta, titoloExport) {
+        return this.eMaschera(meta) && EsportazioneCorreggo.eCorreggo(titoloExport);
     },
 
-    /// Vero se la scheda Esporta deve chiedere "Solo pilota" / "Propaga su tutti": lavorazione maschera, export
-    /// Correggo e voce a "chiedi" (o assente).
-    chiedePropagazione(meta, titoloExport, valoreVoce) {
-        return this.eMaschera(meta) && this.propagazioneExport(titoloExport, valoreVoce) === this.PROPAGAZIONE_CHIEDI;
+    /// La propagazione dell'export di una lavorazione maschera, dal titolo del tipo di export e dalla casella
+    /// "Esporta solo pilota" della scheda Esporta (TASK-fa294d39): per l'export Correggo "pilota" se la casella
+    /// e' accesa (true), "tutti" se e' spenta; per tutti gli altri tipi di export "tutti". Nessuna domanda.
+    propagazioneExport(titoloExport, soloPilota) {
+        if (EsportazioneCorreggo.eCorreggo(titoloExport) && soloPilota === true) {
+            return this.PROPAGAZIONE_PILOTA;
+        }
+        return this.PROPAGAZIONE_TUTTI;
     },
 
     /// I campi da aggiungere all'invio (FicoProcess/esportaMateriale) e allo svuotamento: { propagazione,

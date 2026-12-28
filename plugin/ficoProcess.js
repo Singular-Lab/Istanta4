@@ -39,11 +39,11 @@ const FicoProcess=
     /// TASK-2a519749: la finestra di avvio di un kit maschera aperta: { elemento, maschera, guidPromo, stato,
     /// inAvvio }, null se chiusa. Lo stato sta qui e non nel DOM: la finestra si ridisegna da qui a ogni mossa.
     sceltaMascheraCorrente:null,
-    /// TASK-2a519749: la scelta "Solo pilota" / "Propaga su tutti" della scheda Esporta, per l'export Correggo
-    /// di una lavorazione maschera con la voce propagazioneKitProxy a "chiedi". null finche' non si sceglie.
-    propagazioneSceltaKitProxy:null,
-    /// TASK-2a519749: la lavorazione per cui vale propagazioneSceltaKitProxy.
-    lavorazionePropagazioneKitProxy:null,
+    /// TASK-fa294d39: la casella "Esporta solo pilota" della scheda Esporta, per l'export Correggo di una lavorazione
+    /// maschera: true accesa (solo il pilota), false spenta (tutti i kit). Parte accesa.
+    soloPilotaKitProxy:true,
+    /// TASK-fa294d39: la lavorazione per cui vale soloPilotaKitProxy.
+    lavorazioneSoloPilotaKitProxy:null,
     /// Scarica da Istanta tutto il set di dati fico. Da richiamare ogni volta che lo si vuole
     /// aggiornare.
     init:function(succesCbk, errorCbk)
@@ -90,9 +90,8 @@ const FicoProcess=
                 {
                     this.metaLavorazioneCorrente = {meta:metaObj, formatoDetails:formatoObj, canaleDetails:canaleObj, areaDetails:areaObj};
                 }
-                //TASK-2a519749: la scelta della propagazione della scheda Esporta segue la lavorazione aperta.
-                this.aggiornaPropagazioneKitProxy();
-
+                //TASK-fa294d39: la casella Esporta solo pilota segue la lavorazione aperta.
+                this.aggiornaSoloPilotaKitProxy();
                 console.log("Lavorazione trovata: " + idKitLavorazione);
 
                 if (formatoObj == null || canaleObj == null || areaObj == null)
@@ -1469,8 +1468,8 @@ const FicoProcess=
         //TASK-0dd7fb81: i campi dell'export Correggo, solo per Correggo e solo con la voce accesa nelle Impostazioni.
         //TASK-7761b5e1: Correggo si riconosce dal titolo del tipo di export, non dal codice.
         this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.titolo : null);
-        //TASK-2a519749: la scelta Solo pilota / Propaga su tutti, solo per Correggo su una lavorazione maschera.
-        this.mostraPropagazioneKitProxy(res.valido && objTipoExport != null ? objTipoExport.titolo : null);
+        //TASK-fa294d39: la casella Esporta solo pilota, solo per Correggo su una lavorazione maschera; riparte accesa.
+        this.mostraSoloPilotaKitProxy(res.valido && objTipoExport != null ? objTipoExport.titolo : null);
 
         if (res.valido == false) {
             this.disattivaPulsanteExport();
@@ -1519,54 +1518,43 @@ const FicoProcess=
         }
     },
 
-    /// TASK-2a519749: mostra nella scheda Esporta la scelta "Solo pilota" / "Propaga su tutti" se la lavorazione
-    /// e' maschera, il tipo di export e' Correggo e la voce propagazioneKitProxy e' "chiedi" (o manca); la
-    /// nasconde altrimenti. Con azzera la scelta riparte vuota (nessuna preselezione): al cambio del tipo di export
-    /// e della lavorazione. Per le lavorazioni normali la riga resta nascosta.
-    mostraPropagazioneKitProxy: function (titoloExport, azzera = true) {
+    /// TASK-fa294d39: mostra sotto la tendina la casella "Esporta solo pilota" se la lavorazione e' di un kit
+    /// maschera e il tipo di export e' Correggo (KitProxy.mostraSoloPilota); la nasconde altrimenti. Con azzera la
+    /// casella riparte accesa: alla scelta del tipo di export e quando cambia la lavorazione; nascosta torna accesa
+    /// per quando ricompare. Lo stato sta in soloPilotaKitProxy e la casella lo riflette. Nascosta non conta:
+    /// l'export Correggo la legge solo dove compare.
+    mostraSoloPilotaKitProxy: function (titoloExport, azzera = true) {
         const meta = this.metaLavorazioneCorrente != null ? this.metaLavorazioneCorrente.meta : null;
-        const chiede = KitProxy.chiedePropagazione(meta, titoloExport,
-            pluginMiddleware.valoreImpostazione(EsportazioneCorreggo.SEZIONE, KitProxy.VOCE_PROPAGAZIONE));
-        if (azzera || !chiede) {
-            this.propagazioneSceltaKitProxy = null;
+        const mostra = KitProxy.mostraSoloPilota(meta, titoloExport);
+        if (azzera || !mostra) {
+            this.soloPilotaKitProxy = true;
         }
-        this.disegnaPropagazioneKitProxy();
-        $("#rigaPropagazioneKitProxy").css("display", chiede ? "flex" : "none");
+        const casella = document.getElementById("soloPilotaKitProxy");
+        if (casella != null) {
+            casella.checked = this.soloPilotaKitProxy;
+        }
+        $("#rigaSoloPilotaKitProxy").css("display", mostra ? "flex" : "none");
     },
 
-    /// TASK-2a519749: rimostra (o nasconde) la scelta della propagazione per il tipo di export scelto quando si
-    /// rilegge la lavorazione aperta. La scelta fatta resta se la lavorazione e' la stessa (una rilettura del
-    /// documento non la cancella), riparte vuota se e' cambiata. Non deve mai fermare chi la chiama.
-    aggiornaPropagazioneKitProxy: function () {
+    /// TASK-fa294d39: rimostra (o nasconde) la casella per il tipo di export scelto quando si rilegge la lavorazione
+    /// aperta. La scelta resta se la lavorazione e' la stessa (il Plugin la rilegge spesso), riparte accesa se e'
+    /// cambiata. Non deve mai fermare chi la chiama.
+    aggiornaSoloPilotaKitProxy: function () {
         try {
-            const cambiata = this.lavorazionePropagazioneKitProxy !== idKitLavorazione;
-            this.lavorazionePropagazioneKitProxy = idKitLavorazione;
-            const guid = $("#cmbTipiDiExport").val();
-            const tipo = this.sourceTipiExport != null && this.sourceTipiExport.content != null
-                ? this.sourceTipiExport.content.find(te => te.guidID == guid) : null;
-            this.mostraPropagazioneKitProxy(tipo != null ? tipo.titolo : null, cambiata);
+            const cambiata = this.lavorazioneSoloPilotaKitProxy !== idKitLavorazione;
+            this.lavorazioneSoloPilotaKitProxy = idKitLavorazione;
+            const res = this.tipoDiExportValido($("#cmbTipiDiExport").val());
+            this.mostraSoloPilotaKitProxy(res.valido && res.objTipoExport != null ? res.objTipoExport.titolo : null, cambiata);
         }
         catch (e) {
-            console.error("TASK-2a519749: scelta della propagazione non aggiornata: " + e);
+            console.error("TASK-fa294d39: casella Esporta solo pilota non aggiornata: " + e);
         }
     },
 
-    /// TASK-2a519749: i pulsanti Solo pilota / Propaga su tutti della scheda Esporta.
-    scegliPropagazioneKitProxy: function (propagazione) {
-        if (propagazione !== KitProxy.PROPAGAZIONE_PILOTA && propagazione !== KitProxy.PROPAGAZIONE_TUTTI) {
-            return;
-        }
-        this.propagazioneSceltaKitProxy = propagazione;
-        this.disegnaPropagazioneKitProxy();
-    },
-
-    /// TASK-2a519749: evidenzia il pulsante scelto; lo stato sta in propagazioneSceltaKitProxy, lo stile si scrive.
-    disegnaPropagazioneKitProxy: function () {
-        const scelta = this.propagazioneSceltaKitProxy;
-        $("#propagazioneSoloPilota").css("background-color", scelta === KitProxy.PROPAGAZIONE_PILOTA ? "#2680eb" : "#e0e0e0")
-            .css("color", scelta === KitProxy.PROPAGAZIONE_PILOTA ? "white" : "black");
-        $("#propagazioneTutti").css("background-color", scelta === KitProxy.PROPAGAZIONE_TUTTI ? "#2680eb" : "#e0e0e0")
-            .css("color", scelta === KitProxy.PROPAGAZIONE_TUTTI ? "white" : "black");
+    /// TASK-fa294d39: l'operatore ha acceso o spento la casella "Esporta solo pilota".
+    cambiaSoloPilotaKitProxy: function () {
+        const casella = document.getElementById("soloPilotaKitProxy");
+        this.soloPilotaKitProxy = casella != null && casella.checked === true;
     },
 
     creaBannerAvviso: function (siglaExport) {
@@ -1920,7 +1908,7 @@ const FicoProcess=
             //TASK-2a519749: per una lavorazione maschera lo svuotamento porta propagazione ("tutti": fuori da Correggo
             //non si chiede) e pilota atteso; per le altre la query e' vuota e la chiamata e' quella di prima.
             const campiKitProxy = KitProxy.campiExport(me.metaLavorazioneCorrente != null ? me.metaLavorazioneCorrente.meta : null,
-                KitProxy.propagazioneExport(exportTemplate.titolo, null));
+                KitProxy.propagazioneExport(exportTemplate.titolo, false));
             xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ guidExport + KitProxy.queryStringSvuotamento(campiKitProxy), null, "GET");
 
 
@@ -2106,7 +2094,7 @@ const FicoProcess=
             //stessa di guidKitRuntime); fuori da Correggo la propagazione e' sempre "tutti". Altrimenti nessun campo.
             const tipoKitProxy = me.sourceTipiExport != null && me.sourceTipiExport.content != null ? me.sourceTipiExport.content.find(te => te.guidID == guidExport) : null;
             const campiKitProxy = KitProxy.campiExport(KitProxy.metaDi(file.find(f=>f.file == app.activeDocument.name).details),
-                KitProxy.propagazioneExport(tipoKitProxy != null ? tipoKitProxy.titolo : null, null));
+                KitProxy.propagazioneExport(tipoKitProxy != null ? tipoKitProxy.titolo : null, false));
             Object.keys(campiKitProxy).forEach(k => fd.append(k, campiKitProxy[k]));
     
             
@@ -2611,22 +2599,12 @@ const FicoProcess=
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         let aliasDeiBox = {};
 
-        //TASK-2a519749: per una lavorazione maschera la propagazione (solo pilota o tutti i figli) dalla voce
-        //propagazioneKitProxy; con "chiedi" vale la scelta della scheda Esporta, e senza scelta l'export si ferma
-        //prima di svuotare. Per le altre lavorazioni nessun campo nuovo e nessuna domanda.
+        //TASK-2a519749: per una lavorazione maschera la propagazione (solo pilota o tutti i figli).
+        //TASK-fa294d39: la decide la casella "Esporta solo pilota" della scheda Esporta (accesa: pilota; spenta:
+        //tutti), che conta solo dove compare. Per le altre lavorazioni nessun campo nuovo.
         const metaKitProxy = ficoProcess.metaLavorazioneCorrente != null ? ficoProcess.metaLavorazioneCorrente.meta : null;
-        let propagazioneKitProxy = KitProxy.propagazioneExport(tipoExportObj.titolo,
-            pluginMiddleware.valoreImpostazione(EsportazioneCorreggo.SEZIONE, KitProxy.VOCE_PROPAGAZIONE));
-        if (KitProxy.eMaschera(metaKitProxy) && propagazioneKitProxy === KitProxy.PROPAGAZIONE_CHIEDI) {
-            propagazioneKitProxy = ficoProcess.propagazioneSceltaKitProxy;
-            if (propagazioneKitProxy == null) {
-                ficoProcess.mostraPropagazioneKitProxy(tipoExportObj.titolo);
-                hideLoading();
-                messaggioUtente("Code FIP-28 Esportazione verso Correggo non avviata: scegli nella scheda Esporta se esportare " +
-                    "al solo pilota (Solo pilota) o a tutti i kit del kit maschera (Propaga su tutti).", "error");
-                return;
-            }
-        }
+        const propagazioneKitProxy = KitProxy.propagazioneExport(tipoExportObj.titolo,
+            KitProxy.mostraSoloPilota(metaKitProxy, tipoExportObj.titolo) && ficoProcess.soloPilotaKitProxy === true);
         const campiKitProxy = KitProxy.campiExport(metaKitProxy, propagazioneKitProxy);
 
 
@@ -3013,7 +2991,7 @@ const FicoProcess=
                     //let metaStr=JSON.stringify(meta);
                     fd.append("meta", meta);
                     //TASK-2a519749: propagazione e pilota atteso solo per una lavorazione maschera (Meta della voce, la
-                    //stessa di guidKitRuntime), con la propagazione decisa prima di svuotare.
+                    //stessa di guidKitRuntime), con la propagazione decisa prima di svuotare (TASK-fa294d39: dalla casella Esporta solo pilota).
                     const campiInvioKitProxy = KitProxy.campiExport(KitProxy.metaDi(objLavorazione.details), propagazioneKitProxy);
                     Object.keys(campiInvioKitProxy).forEach(k => fd.append(k, campiInvioKitProxy[k]));
 
