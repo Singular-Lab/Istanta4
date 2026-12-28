@@ -36,6 +36,30 @@ describe('conadcno: pagina del collegamento esterno verso i volantini', () => {
     expect(await pagina({ codiceArea: 'TO' }, righe)).toBe('/volantini/attivi?area=id-to');
   });
 
+  it('senza codicePromo apre il primo periodo che ha volantini del canale e dell\'area', async () => {
+    const attiva = riga('p1', 'P2620_KIT', EM);
+    const prossima = riga('p2', 'P2621_KIT', { stato_promo: 'IN_LAVORAZIONE' });
+    const conclusa = riga('p3', 'P2610_KIT', { stato_promo: 'ARCHIVIATA' });
+    const diCy = riga('p4', 'P2611_KIT', { stato_promo: 'ARCHIVIATA', ...CY });
+
+    expect(await pagina({ codiceArea: 'TO' }, [conclusa, prossima, attiva])).toBe('/volantini/prossimi?area=id-to');
+    expect(await pagina({ codiceArea: 'TO' }, [conclusa, attiva])).toBe('/volantini/storico?area=id-to');
+    expect(await pagina({ codiceArea: 'TO' }, [conclusa, prossima, riga('p5', 'P2622_KIT')])).toBe('/volantini/attivi?area=id-to');
+    // Il canale e l'area devono essere dello stesso volantino
+    expect(await pagina({ codiceCanale: 'CY', codiceArea: 'TO' }, [attiva, prossima, diCy]))
+      .toBe('/volantini/storico?canale=id-cy&area=id-to');
+  });
+
+  it('senza un canale o un\'area riconosciuti apre Volantini Attivi', async () => {
+    expect(await pagina({ codiceCanale: 'XX' }, [riga('p1', 'P2610_KIT', { stato_promo: 'ARCHIVIATA' })])).toBe('/volantini/attivi');
+  });
+
+  it('apre la promozione riconosciuta in qualunque periodo', async () => {
+    for (const stato_promo of ['IN_LAVORAZIONE', 'VALIDA', 'ARCHIVIATA']) {
+      expect(await pagina({ codicePromo: 'P2620' }, [riga('p1', 'P2620_KIT', { stato_promo })])).toBe('/volantini/promozioni/p1');
+    }
+  });
+
   it('apre la promozione dal codice iniziativa o dal nome intero, senza distinguere le maiuscole', async () => {
     const righe = [riga('p1', 'P2620_KIT_TOSCANA')];
     expect(await pagina({ codicePromo: 'p2620' }, righe)).toBe('/volantini/promozioni/p1');
@@ -46,6 +70,13 @@ describe('conadcno: pagina del collegamento esterno verso i volantini', () => {
 
   it('un codice solo contenuto nel nome non basta: cerca il codice in Volantini Attivi', async () => {
     expect(await pagina({ codicePromo: 'P262' }, [riga('p1', 'P2620_KIT')])).toBe('/volantini/attivi?cerca=P262');
+  });
+
+  it('cerca il codice parziale nel primo periodo che ha promozioni con quel testo', async () => {
+    const prossima = riga('p1', 'P2620_KIT', { stato_promo: 'IN_LAVORAZIONE' });
+    const conclusa = riga('p2', 'P2621_KIT', { stato_promo: 'ARCHIVIATA' });
+    expect(await pagina({ codicePromo: 'P262' }, [conclusa, prossima])).toBe('/volantini/prossimi?cerca=P262');
+    expect(await pagina({ codicePromo: 'P262' }, [conclusa])).toBe('/volantini/storico?cerca=P262');
   });
 
   it('un codice sconosciuto resta un testo da cercare, mai un indirizzo', async () => {
