@@ -392,7 +392,8 @@ test('nella finestra le segnalazioni stanno nella loro sezione e si risolvono co
     //I20-1138: dal box che "Risolvi" passa, aggiornato se il bollino l'ha rigruppato.
     assert.match(scheda, /SchermataSegnalazioni\.elencoVociDelBox\(box, voci, function \(dopo\) \{[\s\S]{0,400}?me\.leggiVociBollino\(attuale\);[\s\S]{0,400}?me\.aggiornaPulsanteSegnalazioni\(\);[\s\S]{0,200}?SchermataSegnalazioni\.controllaPagine\(\[attuale\.parentPage\.name\]\);/);
     //All'apertura della scheda si legge il bollino e se ne tiene conto per aprirsi da sola.
-    assert.match(scheda, /me\.leggiVociBollino\(box\);\s*me\.aggiornaPulsanteSegnalazioni\(\);[\s\S]{0,300}?me\.deveAprirsiDaSola\(segnalazioniDellaScheda, codice, me\.vociBollinoInMemoria\(\)\)/);
+    //IST-664: e se i ricontrolli dell'apertura hanno cambiato le voci, lo sanno schermata e report.
+    assert.match(scheda, /me\.leggiVociBollino\(box\);\s*me\.aggiornaPulsanteSegnalazioni\(\);\s*\/\/[^\n]*\n\s*me\.avvisaVisteDelleVociCambiate\(box, vociPrimaDeiRicontrolli\);[\s\S]{0,300}?me\.deveAprirsiDaSola\(segnalazioniDellaScheda, codice, me\.vociBollinoInMemoria\(\)\)/);
 
     //Schermata e scheda usano le stesse righe e lo stesso "Risolvi tutte".
     //I20-1211: con un filtro scelto le righe fuori dal filtro si saltano, sempre con l'indice del bollino.

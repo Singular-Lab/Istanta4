@@ -5812,6 +5812,35 @@ const ReportIntegrita = {
         }
     },
 
+    /// IST-664: la scheda ref ha cambiato le voci del bollino di un box (ricontrolli all'apertura: CSF-013
+    /// non piu' vere, segnalazioni sul dato spente). Con il report aperto la riga del box, ritrovata per
+    /// dna come per i box rifatti, rilegge il numero delle segnalazioni dal bollino e il report si
+    /// ridisegna. E' il canale leggero: niente server, niente preanalisi, niente file; il report chiuso
+    /// riprende i numeri dai bollini quando si riapre. Tace con la scheda aperta dal report (che si
+    /// ricontrolla alla chiusura), durante un'azione del report e nella vista whitelist. Torna quante
+    /// righe ha aggiornato.
+    vociDelBoxCambiate(box) {
+        try {
+            if (!this.reportIntegritaAperto() || this.schedaDalReportAperta() || this.azioneReportInCorso()) {
+                return 0;
+            }
+            const state = this._confrontoReportState;
+            if (state == null || state.report == null || state.activeList === "whitelist") {
+                return 0;
+            }
+            const abbinati = this._righeDeiBoxRifatti(this._boxRifattiConDna([box]));
+            abbinati.forEach(abbinato => this._aggiornaSegnalazioniDelRecord(abbinato.record, abbinato.box));
+            if (abbinati.length > 0) {
+                this._refreshConfrontoReportUi();
+            }
+            return abbinati.length;
+        }
+        catch (err) {
+            console.error("Voci del box cambiate non riportate nel report:", err);
+            return 0;
+        }
+    },
+
     //I20-981: il confronto del Report Integrita', box per box.
     //Prima questa funzione serviva due flussi: il report e il "Fix integrità" senza report.
     //Il secondo e' stato rimosso dal picker su richiesta, e con lui sono spariti il ramo che

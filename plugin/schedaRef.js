@@ -3601,11 +3601,17 @@ const schedaRef = {
             const segnalazioniDellaScheda = me.segnalazioniInMemoria() || [];
             //I20-1081: il box di un tipo diverso da quello del dato si dice subito, in rosso.
             me.avvisaDifferenzeGravi(segnalazioniDellaScheda);
+            //IST-664: le voci del bollino prima dei ricontrolli, per sapere se le altre viste vanno avvisate.
+            const vociPrimaDeiRicontrolli = me.vociDelBollinoDi(box);
             //I20-1178: prima le CSF-013 del bollino si rimisurano, e quelle non piu' vere si tolgono.
             box = me.ricontrollaConflittiDelBollino(box);
+            //IST-661: e si tolgono le segnalazioni personalizzate sul record che sul dato non scattano piu'.
+            box = me.ricontrollaSegnalazioniDelRecord(box);
             //I20-1056, lotto 4: anche le segnalazioni di impaginazione del bollino del box.
             me.leggiVociBollino(box);
             me.aggiornaPulsanteSegnalazioni();
+            //IST-664: se i ricontrolli hanno tolto qualcosa lo sanno anche la schermata e il report.
+            me.avvisaVisteDelleVociCambiate(box, vociPrimaDeiRicontrolli);
 
             //I20-992: proposta una volta per scheda. Si segna prima del setTimeout, perche'
             //quello che conta e' la decisione presa qui: se si segnasse dentro la finestra,
@@ -3749,6 +3755,8 @@ const schedaRef = {
             //sparisce se non resta altro, ma nessuna finestra torna davanti da sola.
             this.dimenticaSegnalazioni();
             await this.selectSchedaRef(1);
+            //IST-664: il dato del box e' cambiato: il report sposta la riga fra i Risolti, se lo e'.
+            await this.avvisaReportDeiBoxRifatti([this.refSelected != null ? this.refSelected.item : box], "scheda");
         }
         catch (error) {
             console.error(error);
@@ -5399,9 +5407,14 @@ const schedaRef = {
                     //I20-1301: non chiedono le differenze che il box aveva gia', identiche, ne' il testo
                     //della descrizione appena scritto qui sopra.
                     if (salvatoSuIstanta) {
-                        me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec, differenzePrecedenti).then(rifatto => {
+                        me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec, differenzePrecedenti).then(async rifatto => {
                             if (rifatto && me.boxReimpaginato != null && me.boxReimpaginato.isValid && typeof me.seguiBoxRicostruito === "function") {
                                 me.seguiBoxRicostruito(me.boxReimpaginato);
+                            }
+                            //IST-664: il box rifatto il report lo sa gia' dalla reimpaginazione; quello
+                            //solo salvato glielo dice la scheda, prima di ricaricarsi.
+                            if (!rifatto) {
+                                await me.avvisaReportDeiBoxRifatti([me.refSelected != null && me.refSelected.item != null ? me.refSelected.item : box], "scheda");
                             }
                             me.initSchedaRef(me.refSelected);
                         });
@@ -6272,12 +6285,109 @@ const schedaRef = {
             if (this.refSelected != null && this.refSelected.item === box) {
                 this.refSelected.item = dopo;
             }
+            this.seguiNelleVisteControllate(box, dopo);
             SchermataSegnalazioni.seguiBoxRigruppato(box, dopo, eraSelezionato);
             return dopo;
         }
         catch (e) {
             console.error("Code SRF-145 Segnalazioni di conflitto del bollino non ricontrollate: " + e);
             return box;
+        }
+    },
+
+    /// IST-664: le voci del bollino di un box, senza toccare quelle che la scheda tiene in memoria.
+    vociDelBollinoDi(box) {
+        try {
+            return box != null && typeof Segnalazioni !== "undefined" ? Segnalazioni.leggiDalBox(box) : [];
+        }
+        catch (e) {
+            console.error("Code SRF-202 Segnalazioni del bollino non lette: " + e);
+            return [];
+        }
+    },
+
+    /// IST-661: all'apertura della scheda, e a ogni ritorno sulla schermata di edit, dal bollino si
+    /// tolgono le segnalazioni personalizzate sui campi del record (Edro21: ESM-01, NCT-01, NIM-01) che
+    /// sul dato di adesso non scattano piu': per esempio l'esempio compilato nel revisore, che toglie
+    /// esempio_senza_testo dal dato. Si guarda il tracciato del primario come all'impaginazione (il
+    /// sottogruppo, se c'e'). Si toglie soltanto: le segnalazioni nascono all'impaginazione, e una voce
+    /// risolta a mano non deve tornare. Con le segnalazioni disattivate, o senza dato, non si tocca
+    /// niente. Se il bollino si riscrive il box si rigruppa: si segue come per le CSF-013, e si
+    /// restituisce il box da usare. Non lancia.
+    ricontrollaSegnalazioniDelRecord(box) {
+        try {
+            if (box == null || !box.isValid || typeof Segnalazioni === "undefined" || this.segnalazioniDisattivate()) {
+                return box;
+            }
+            const spenti = Segnalazioni.codiciPersonalizzatiSpenti(
+                pluginMiddleware.getSegnalazioniPersonalizzate(),
+                this.tracciatoDelPrimario(this.schedeRefDati),
+                (campo, valore) => pluginMiddleware.segnalazioniPersonalizzate(campo, valore));
+            if (spenti.length === 0) {
+                return box;
+            }
+            const eraSelezionato = SchermataSegnalazioni.eSelezionato(box);
+            const esito = Segnalazioni.aggiornaVociFoto(box, spenti, []);
+            const dopo = esito.box != null ? esito.box : box;
+            if (dopo === box || !dopo.isValid) {
+                return box;
+            }
+            if (this.refSelected != null && this.refSelected.item === box) {
+                this.refSelected.item = dopo;
+            }
+            this.seguiNelleVisteControllate(box, dopo);
+            SchermataSegnalazioni.seguiBoxRigruppato(box, dopo, eraSelezionato);
+            return dopo;
+        }
+        catch (e) {
+            console.error("Code SRF-203 Segnalazioni personalizzate del bollino non ricontrollate: " + e);
+            return box;
+        }
+    },
+
+    /// IST-664: la scheda aperta dalla schermata delle segnalazioni o dal report tiene il suo box, e
+    /// il vigilante lo controlla: se il bollino lo rigruppa, quel riferimento va spostato sul box
+    /// nuovo, altrimenti il vigilante lo crede perso e riaggancia la scheda mentre si sta caricando.
+    seguiNelleVisteControllate(prima, dopo) {
+        try {
+            if (prima == null || dopo == null || prima === dopo) {
+                return;
+            }
+            const schermata = typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null ? SchermataSegnalazioni._schedaAperta : null;
+            if (schermata != null && schermata.box === prima) {
+                schermata.box = dopo;
+            }
+            const report = typeof ReportIntegrita !== "undefined" && ReportIntegrita != null ? ReportIntegrita._schedaDalReport : null;
+            if (report != null && report.box === prima) {
+                report.box = dopo;
+            }
+        }
+        catch (e) {
+            console.error("Code SRF-204 Box rigruppato non seguito dalla vista controllata: " + e);
+        }
+    },
+
+    /// IST-664: se le voci del bollino non sono piu' quelle di prima, le altre viste le rileggono: la
+    /// schermata delle segnalazioni (colonna, icona e segnalino della pagina) e, se e' aperto, il
+    /// Report Integrita' (ReportIntegrita.vociDelBoxCambiate, senza server e senza scrivere il file).
+    /// Il report chiuso le rilegge dai bollini quando si riapre. Non lancia.
+    avvisaVisteDelleVociCambiate(box, vociPrima) {
+        try {
+            if (box == null || !box.isValid || typeof Segnalazioni === "undefined"
+                || Segnalazioni.stesseVoci(vociPrima, this.vociBollinoInMemoria())) {
+                return false;
+            }
+            if (box.parentPage != null) {
+                SchermataSegnalazioni.controllaPagine([box.parentPage.name]);
+            }
+            if (typeof ReportIntegrita !== "undefined" && ReportIntegrita != null && typeof ReportIntegrita.vociDelBoxCambiate === "function") {
+                ReportIntegrita.vociDelBoxCambiate(box);
+            }
+            return true;
+        }
+        catch (e) {
+            console.error("Code SRF-205 Viste delle segnalazioni non avvisate: " + e);
+            return false;
         }
     },
 
@@ -6583,8 +6693,12 @@ const schedaRef = {
     /// la scheda non cambia niente. come: "reimpaginaPagina" o "azioneSulBox".
     async avvisaReportDeiBoxRifatti(boxes, come) {
         try {
-            if (this.apertaDalReport === true || typeof ReportIntegrita === "undefined" || ReportIntegrita == null
-                || typeof ReportIntegrita.boxSistematiFuoriDalReport !== "function") {
+            //IST-664: si tace solo con la scheda aperta dal report, che si ricontrolla da se' alla
+            //chiusura. Aperta dalla schermata delle segnalazioni (anche lei in vista controllata,
+            //apertaDalReport) il report lo deve sapere.
+            if (typeof ReportIntegrita === "undefined" || ReportIntegrita == null
+                || typeof ReportIntegrita.boxSistematiFuoriDalReport !== "function"
+                || (typeof ReportIntegrita.schedaDalReportAperta === "function" && ReportIntegrita.schedaDalReportAperta())) {
                 return 0;
             }
             const rifatti = (Array.isArray(boxes) ? boxes : []).filter(box => box != null);
@@ -7906,6 +8020,8 @@ const schedaRef = {
             //La schermata di edit e la preanalisi leggono il box: si rifanno, come dopo la descrizione.
             this.dimenticaSegnalazioni();
             await this.selectSchedaRef(1);
+            //IST-664: come dopo la descrizione del server.
+            await this.avvisaReportDeiBoxRifatti([this.refSelected != null ? this.refSelected.item : box], "scheda");
         }
         catch (error) {
             console.error(error);

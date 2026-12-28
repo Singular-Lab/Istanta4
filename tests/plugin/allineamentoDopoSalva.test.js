@@ -300,7 +300,8 @@ test("dopo la descrizione nel box, prima di ricaricare la scheda; non nel cambio
         "ordine: cambio strutturale (ramo a parte), descrizione nel box, controllo, ricarica della scheda");
     assert.strictEqual(salva.split("allineaBoxDopoSalvataggioScheda(").length - 1, 1);
     //Box rifatto: la scheda segue il box nuovo e si ricarica su quello; altrimenti si ricarica come prima.
-    assert.match(salva, /if \(salvatoSuIstanta\) \{\s*me\.allineaBoxDopoSalvataggioScheda\([^)]*\)\.then\(rifatto => \{\s*if \(rifatto && me\.boxReimpaginato != null && me\.boxReimpaginato\.isValid && typeof me\.seguiBoxRicostruito === "function"\) \{\s*me\.seguiBoxRicostruito\(me\.boxReimpaginato\);\s*\}\s*me\.initSchedaRef\(me\.refSelected\);\s*\}\);\s*return;\s*\}/);
+    //IST-664: il box solo salvato lo dice al report prima di ricaricarsi (quello rifatto lo dice la reimpaginazione).
+    assert.match(salva, /if \(salvatoSuIstanta\) \{\s*me\.allineaBoxDopoSalvataggioScheda\([^)]*\)\.then\(async rifatto => \{\s*if \(rifatto && me\.boxReimpaginato != null && me\.boxReimpaginato\.isValid && typeof me\.seguiBoxRicostruito === "function"\) \{\s*me\.seguiBoxRicostruito\(me\.boxReimpaginato\);\s*\}\s*(?:\/\/[^\n]*\n\s*)*if \(!rifatto\) \{\s*await me\.avvisaReportDeiBoxRifatti\(\[[^\]]+\], "scheda"\);\s*\}\s*me\.initSchedaRef\(me\.refSelected\);\s*\}\);\s*return;\s*\}/);
 });
 
 test("appena Istanta conferma, le caselle non sono piu' modificate: prima del controllo del box", () => {
