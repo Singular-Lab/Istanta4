@@ -513,11 +513,7 @@ export class PromoService implements IPromoService {
     context: any,
     meta?: unknown
   }, idGDO: string, req: ExpressRequest): Promise<PromoResponseDTO> {
-    const scadenza = dayjs(data.dataDiScadenza, "DD/MM/YYYY");
     const inizioValidita = dayjs(data.dataDiInizio, "DD/MM/YYYY");
-    if (scadenza.isValid() && inizioValidita.isValid() && !scadenza.isBefore(inizioValidita)) {
-      throw new BadRequestError({ message: 'La data di scadenza deve essere precedente alla data di inizio validità' });
-    }
 
     // promo.gdo decide chi vede la promo: con un id che non e' una GDO (prima arrivava l'id dell'utente)
     // la promo nasceva invisibile alla sua GDO. Si rifiuta prima di Istanta, che la registrerebbe.

@@ -24,29 +24,19 @@ export type CampoData = 'dal' | 'al' | 'consegna';
 
 const piu = (giorno: string | null, giorni: number): string | null => (giorno === null ? null : aggiungiGiorni(giorno, giorni));
 
-/**
- * Di quanti giorni può spostarsi l'inizio della validità all'indietro: la consegna non viene mai dopo
- * l'inizio della validità, come nella modifica della promo. Una promozione che già non rispetta la
- * regola non ha limite, per non farla saltare.
- */
-const minimoPerLaConsegna = (date: DatePromo): number =>
-  date.consegna !== null && date.consegna <= date.dal ? giorniFra(date.dal, date.consegna) : Number.NEGATIVE_INFINITY;
-
 /** Le date dopo un trascinamento di `giorni` giorni (negativi verso sinistra), entro i limiti. */
 export function applicaTrascinamento(date: DatePromo, tipo: Trascinamento, giorni: number): DatePromo {
   const intero = Math.round(giorni);
   if (tipo === 'sposta') {
-    const passo = Math.max(intero, minimoPerLaConsegna(date));
-    return { ...date, dal: aggiungiGiorni(date.dal, passo), al: aggiungiGiorni(date.al, passo), visibileDal: piu(date.visibileDal, passo) };
+    return { ...date, dal: aggiungiGiorni(date.dal, intero), al: aggiungiGiorni(date.al, intero), visibileDal: piu(date.visibileDal, intero) };
   }
   if (tipo === 'inizio') {
-    const passo = Math.min(Math.max(intero, minimoPerLaConsegna(date)), giorniFra(date.dal, date.al));
+    const passo = Math.min(intero, giorniFra(date.dal, date.al));
     return { ...date, dal: aggiungiGiorni(date.dal, passo), visibileDal: piu(date.visibileDal, passo) };
   }
   if (tipo === 'fine') return { ...date, al: aggiungiGiorni(date.al, Math.max(intero, -giorniFra(date.dal, date.al))) };
-  if (date.consegna === null) return date;
-  const massimo = date.consegna <= date.dal ? giorniFra(date.consegna, date.dal) : 0;
-  return { ...date, consegna: aggiungiGiorni(date.consegna, Math.min(intero, Math.max(massimo, 0))) };
+  // La consegna può cadere anche dopo l'inizio della validità (IST-660)
+  return { ...date, consegna: piu(date.consegna, intero) };
 }
 
 /** Le date dopo aver scelto un giorno nel dettaglio a lato: lo stesso effetto del trascinamento corrispondente. */
@@ -82,7 +72,7 @@ export type AvvisoModifica = 'volantini-pubblicati' | 'validita-iniziata' | 'con
 export const TESTO_AVVISO: Readonly<Record<AvvisoModifica, string>> = {
   'volantini-pubblicati': 'Ha volantini già pubblicati: le nuove date arrivano anche ai volantini in Correggo.',
   'validita-iniziata': 'La validità è già iniziata.',
-  'consegna-dopo-visibilita': 'La consegna cade dopo l\'inizio della visibilità anticipata.',
+  'consegna-dopo-visibilita': 'La consegna cade dopo l\'inizio della visibilità.',
 };
 
 /** Gli avvisi da mostrare prima di salvare: non impediscono il salvataggio. */
@@ -91,9 +81,8 @@ export function avvisiModifica(prima: DatePromo, dopo: DatePromo, contesto: { og
   const validitaCambiata = prima.dal !== dopo.dal || prima.al !== dopo.al;
   if (validitaCambiata && contesto.volantiniPubblicati) avvisi.push('volantini-pubblicati');
   if (validitaCambiata && prima.dal <= contesto.oggi) avvisi.push('validita-iniziata');
-  if (dopo.consegna !== null && dopo.visibileDal !== null && dopo.consegna > dopo.visibileDal && dopo.consegna <= dopo.dal) {
-    avvisi.push('consegna-dopo-visibilita');
-  }
+  // Senza visibilità anticipata la promozione si vede dall'inizio della validità
+  if (dopo.consegna !== null && dopo.consegna > (dopo.visibileDal ?? dopo.dal)) avvisi.push('consegna-dopo-visibilita');
   return avvisi;
 }
 

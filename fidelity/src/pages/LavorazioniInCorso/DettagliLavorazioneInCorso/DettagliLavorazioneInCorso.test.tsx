@@ -9,12 +9,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const finti = vi.hoisted(() => ({
   get: vi.fn(),
+  put: vi.fn(),
   showNotification: vi.fn(),
   permessi: { superadmin: false, tutti: false },
 }));
 
 vi.mock("../../../../lib/server_call", () => ({
-  ServerCall: { get: finti.get, getUrl: () => "", post: vi.fn(), put: vi.fn(), delete: vi.fn() },
+  ServerCall: { get: finti.get, getUrl: () => "", post: vi.fn(), put: finti.put, delete: vi.fn() },
 }));
 vi.mock("../../../components/SessionChecker", () => ({ withSessionCheckOptimized: <T,>(Componente: T) => Componente }));
 // Come il vero PermissionContext: il Superadmin ha tutti i permessi
@@ -120,6 +121,34 @@ describe("dettaglio della promo: richieste al caricamento", () => {
 
     expect(await screen.findByText("Tracciato: dal servizio")).toBeInTheDocument();
     expect(chiamateA(TRACCIATI)).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("dettaglio della promo: modifica delle date", () => {
+  beforeEach(() => {
+    promoRisposta = { ...PROMO_IN_CORSO, data_scadenza: "2026-11-25", offset_visibilita: 0 };
+    finti.permessi = { superadmin: false, tutti: true };
+    finti.get.mockReset();
+    finti.get.mockImplementation(rispostaPer);
+    finti.put.mockReset().mockResolvedValue({});
+  });
+
+  it("salva una scadenza successiva alla data di inizio (IST-660)", async () => {
+    const utente = userEvent.setup();
+    apri(Promise.resolve([]));
+
+    await utente.click(await screen.findByRole("button", { name: "Modifica" }));
+    const scadenza = screen.getByLabelText("Data Scadenza");
+    await utente.clear(scadenza);
+    await utente.type(scadenza, "05/12/2026");
+    await utente.tab();
+    await utente.click(screen.getByRole("button", { name: "Salva Modifiche" }));
+
+    await waitFor(() => expect(finti.put).toHaveBeenCalledTimes(1));
+    const [indirizzo, dati] = finti.put.mock.calls[0];
+    expect(indirizzo).toBe(`/promo/${PROMO}`);
+    expect(new Date(dati.data_scadenza).toISOString()).toBe("2026-12-05T00:00:00.000Z");
+    expect(dati.validita_dal).toBe("2026-12-01");
   });
 });
 

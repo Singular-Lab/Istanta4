@@ -52,6 +52,16 @@ describe('statoAutomaticoPromo', () => {
     )).toBe(STATO_PROMO.VALIDA);
   });
 
+  it.each([
+    ['ancora da venire', '2026-10-15T00:00:00Z'],
+    ['già passata', '2026-10-07T00:00:00Z'],
+  ])('nel periodo di validità, scadenza dopo l\'inizio %s: VALIDA', (_quando, scadenza) => {
+    expect(statoAutomaticoPromo(
+      promo(STATO_PROMO.IN_SCADENZA, '2026-10-05T00:00:00Z', '2026-10-20T00:00:00Z', scadenza),
+      ADESSO,
+    )).toBe(STATO_PROMO.VALIDA);
+  });
+
   it('una VALIDA_CON_ERRORI nel periodo di validità resta com\'è', () => {
     expect(statoAutomaticoPromo(
       promo(STATO_PROMO.VALIDA_CON_ERRORI, '2026-10-05T00:00:00Z', '2026-10-20T00:00:00Z'),

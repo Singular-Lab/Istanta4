@@ -34,18 +34,15 @@ describe('trascinamenti', () => {
     expect(applicaTrascinamento(PRIMAVERA, 'inizio', 40).dal).toBe('2027-03-14');
   });
 
-  it('la consegna non va mai dopo l\'inizio della validita\', come nella modifica della promo', () => {
+  it('la consegna puo\' cadere dopo l\'inizio e anche dopo la fine della validita\'', () => {
     expect(applicaTrascinamento(PRIMAVERA, 'consegna', 4).consegna).toBe('2027-02-24');
-    expect(applicaTrascinamento(PRIMAVERA, 'consegna', 20).consegna).toBe('2027-03-01');
-    expect(applicaTrascinamento(PRIMAVERA, 'sposta', -15).dal).toBe('2027-02-20');
-    expect(applicaTrascinamento(PRIMAVERA, 'inizio', -15).dal).toBe('2027-02-20');
+    expect(applicaTrascinamento(PRIMAVERA, 'consegna', 13)).toEqual({ ...PRIMAVERA, consegna: '2027-03-05' });
+    expect(applicaTrascinamento(PRIMAVERA, 'consegna', 30).consegna).toBe('2027-03-22');
   });
 
-  it('una promozione che gia\' non rispetta la regola non salta', () => {
-    const storta: DatePromo = { ...PRIMAVERA, consegna: '2027-03-05' };
-    expect(applicaTrascinamento(storta, 'sposta', -3).dal).toBe('2027-02-26');
-    expect(applicaTrascinamento(storta, 'consegna', 2).consegna).toBe('2027-03-05');
-    expect(applicaTrascinamento(storta, 'consegna', -2).consegna).toBe('2027-03-03');
+  it('la validita\' si sposta anche prima della consegna, che resta dov\'era', () => {
+    expect(applicaTrascinamento(PRIMAVERA, 'sposta', -15)).toMatchObject({ dal: '2027-02-14', al: '2027-02-27', consegna: '2027-02-20' });
+    expect(applicaTrascinamento(PRIMAVERA, 'inizio', -15)).toMatchObject({ dal: '2027-02-14', al: '2027-03-14', consegna: '2027-02-20' });
   });
 
   it('senza consegna il rombo non c\'e\' e niente cambia', () => {
@@ -60,6 +57,7 @@ describe('date scelte nel dettaglio a lato', () => {
     expect(impostaData(PRIMAVERA, 'dal', '2027-03-20')).toMatchObject({ dal: '2027-03-20', al: '2027-03-20', visibileDal: '2027-03-17' });
     expect(impostaData(PRIMAVERA, 'al', '2027-03-18').al).toBe('2027-03-18');
     expect(impostaData(PRIMAVERA, 'consegna', '2027-02-25').consegna).toBe('2027-02-25');
+    expect(impostaData(PRIMAVERA, 'consegna', '2027-03-05').consegna).toBe('2027-03-05');
   });
 });
 
@@ -80,6 +78,14 @@ describe('salvataggio', () => {
     expect(avvisiModifica(PRIMAVERA, spostata, { oggi: '2027-03-05', volantiniPubblicati: false })).toEqual(['validita-iniziata']);
     const consegnaTardi = applicaTrascinamento(PRIMAVERA, 'consegna', 8);
     expect(avvisiModifica(PRIMAVERA, consegnaTardi, { oggi: '2027-01-10', volantiniPubblicati: true })).toEqual(['consegna-dopo-visibilita']);
+  });
+
+  it('avvisa anche di una consegna dopo l\'inizio della validita\', con o senza visibilita\' anticipata', () => {
+    const contesto = { oggi: '2027-01-10', volantiniPubblicati: false };
+    const senzaAnticipo: DatePromo = { ...PRIMAVERA, visibileDal: null };
+    expect(avvisiModifica(PRIMAVERA, impostaData(PRIMAVERA, 'consegna', '2027-03-05'), contesto)).toEqual(['consegna-dopo-visibilita']);
+    expect(avvisiModifica(senzaAnticipo, impostaData(senzaAnticipo, 'consegna', '2027-03-05'), contesto)).toEqual(['consegna-dopo-visibilita']);
+    expect(avvisiModifica(senzaAnticipo, impostaData(senzaAnticipo, 'consegna', '2027-03-01'), contesto)).toEqual([]);
   });
 
   it('descrive le modifiche a parole', () => {

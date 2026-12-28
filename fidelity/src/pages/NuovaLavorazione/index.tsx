@@ -10,8 +10,6 @@ import VisibilitaPromoFields from "@/components/VisibilitaPromoFields";
 import { useNotification } from "@/context/NotificationContext";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useMutation } from "@tanstack/react-query";
-import dayjs from "dayjs";
-import customParseFormat from "dayjs/plugin/customParseFormat";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
@@ -23,8 +21,6 @@ import { PromoResponseDTO } from "../../../server/core/dto";
 import { useContestoPerNuovaLavorazione } from "../../query/query";
 import SpecificheLavorazione from "../shared/SpecificheLavorazione";
 
-dayjs.extend(customParseFormat);
-
 /** L'intervallo "gg/mm/aaaa - gg/mm/aaaa" del modulo come lo vuole il campo. */
 const intervalloDaTesto = (testo: string): Intervallo => {
   const [dal = "", al = ""] = testo.split(" - ");
@@ -34,21 +30,7 @@ const intervalloDaTesto = (testo: string): Intervallo => {
 const schema = yup.object().shape({
   nome_promo: yup.string().required("Il nome della lavorazione è obbligatorio"),
   data_scandenza_promo: yup.string().required("La data di scadenza è obbligatoria"),
-  range_di_date: yup.string()
-    .required("La data di inizio e fine sono obbligatorie")
-    .test(
-      'scadenza-prima-di-validita',
-      'La data di scadenza deve essere precedente alla data di inizio validità',
-      function (value) {
-        const { data_scandenza_promo } = this.parent;
-        if (!data_scandenza_promo || !value) return true;
-        const dataInizio = value.split(" - ")[0];
-        const scadenza = dayjs(data_scandenza_promo, "DD/MM/YYYY", true);
-        const inizio = dayjs(dataInizio, "DD/MM/YYYY", true);
-        if (!scadenza.isValid() || !inizio.isValid()) return true;
-        return scadenza.isBefore(inizio);
-      }
-    ),
+  range_di_date: yup.string().required("La data di inizio e fine sono obbligatorie"),
   offset_visibilita: yup.string().required("L'offset di visibilità è obbligatorio").min(1, "L'offset di visibilità deve essere maggiore di 0"),
   context_lavorazione: yup.array().of(
     yup.object().shape({

@@ -231,11 +231,6 @@ const PromoDefine = sequelize.define<Promo>("promo", {
       if (this.validita_dal && this.validita_al && this.validita_dal >= this.validita_al) {
         throw new Error('La data di inizio validità deve essere precedente alla data di fine validità');
       }
-    },
-    scadenzaPrimaDellaValidita() {
-      if (this.data_scadenza && this.validita_dal && this.data_scadenza >= this.validita_dal) {
-        throw new Error('La data di scadenza deve essere precedente alla data di inizio validità');
-      }
     }
   }
 });

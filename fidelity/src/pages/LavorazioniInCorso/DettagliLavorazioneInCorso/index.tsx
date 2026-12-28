@@ -1148,15 +1148,6 @@ function Main() {
       }
     }
 
-    if (editFormData.validita_dal && editFormData.data_scadenza) {
-      const dataInizio = dayjs(editFormData.validita_dal);
-      const dataScadenza = dayjs(editFormData.data_scadenza);
-
-      if (dataScadenza.isAfter(dataInizio)) {
-        errors.data_scadenza = "La data di scadenza non può essere successiva alla data di inizio";
-      }
-    }
-
     if (
       editFormData.offset_visibilita !== undefined &&
       editFormData.offset_visibilita < 0

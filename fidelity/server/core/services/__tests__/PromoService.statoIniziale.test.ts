@@ -64,6 +64,10 @@ describe('PromoService.inizioNuovaLavorazione: stato iniziale dalle date', () =>
     ['finita il 10 ottobre, a Roma e gia l\'11', STATO_PROMO.ARCHIVIATA, '30/09/2026', '01/10/2026', '10/10/2026'],
     ['nel periodo di validita', STATO_PROMO.VALIDA, '04/10/2026', '05/10/2026', '20/10/2026'],
     ['futura, scadenza oltre 7 giorni', STATO_PROMO.PIANIFICATA, '20/11/2026', '21/11/2026', '30/11/2026'],
+    // La scadenza può cadere il giorno dell'inizio o dopo (IST-660)
+    ['futura, scadenza il giorno dell\'inizio', STATO_PROMO.PIANIFICATA, '21/11/2026', '21/11/2026', '30/11/2026'],
+    ['futura, scadenza dopo l\'inizio', STATO_PROMO.PIANIFICATA, '25/11/2026', '21/11/2026', '30/11/2026'],
+    ['nel periodo di validita, scadenza ancora da venire', STATO_PROMO.VALIDA, '15/10/2026', '05/10/2026', '20/10/2026'],
   ])('%s: salva e restituisce %s, a Istanta resta PIANIFICATA', async (_caso, statoAtteso, scadenza, inizio, fine) => {
     const { service, promoRepository, istanta } = makeService();
 
