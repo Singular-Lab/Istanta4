@@ -96,11 +96,16 @@ function esitoCompletato(nomeFile: string): EsitoConversione {
   };
 }
 
+/** Formati di cui si occupa il modulo illustrator quando il contenuto non e' un'immagine raster. */
+function usaModuloIllustrator(ext: string): boolean {
+  return [".ai", ".eps"].includes(ext.toLowerCase());
+}
+
 class ConversionService {
   /**
    * Come conversioneFile, ma restituisce l'esito completo invece di lanciare
-   * un'eccezione quando l'anteprima di un .ai non si puo' generare.
-   * Per i .ai con contenuto PDF o PostScript (o non riconosciuto) lo stato dice
+   * un'eccezione quando l'anteprima di un .ai o di un .eps non si puo' generare.
+   * Per i .ai e gli .eps con contenuto PDF o PostScript (o non riconosciuto) lo stato dice
    * se l'anteprima e' pronta, il motivo se non lo e', e lo spazio colore del
    * documento originale separato da quello dell'anteprima.
    * Per tutti gli altri formati il comportamento e' quello di conversioneFile:
@@ -114,7 +119,7 @@ class ConversionService {
     dipendenzeIllustrator: Partial<DipendenzeIllustrator> = {}
   ): Promise<EsitoConversione> {
     const ext = path.extname(nome_archivio_file_finale);
-    if (ext.toLowerCase() === ".ai" && fs.statSync(nome_archivio_file_finale).size > 0
+    if (usaModuloIllustrator(ext) && fs.statSync(nome_archivio_file_finale).size > 0
       && detectRealFileType(nome_archivio_file_finale) === 'unknown') {
       const base = (p: string) => p.slice(0, p.length - ext.length);
       return convertiIllustrator({
@@ -155,7 +160,8 @@ class ConversionService {
 
       switch (ext.toLowerCase()) {
         case ".psd":
-        case ".ai": {
+        case ".ai":
+        case ".eps": {
           console.log(Colorize.bgGreen(`Elaborazione file ${ext} in corso...`));
           const outputPng = nome_web_file_finale.replace(ext, ".png");
           const outputWebp = outputPng.replace(".png", ".webp");
@@ -174,13 +180,13 @@ class ConversionService {
             return unique_name.replace(ext, ".png");
           }
 
-          // .ai con contenuto PDF/PostScript o non riconosciuto: niente ImageMagick
+          // .ai o .eps con contenuto PDF/PostScript o non riconosciuto: niente ImageMagick
           // (la sua policy blocca PDF e PS), se ne occupa il modulo illustrator.
-          if (ext.toLowerCase() === ".ai" && realType === 'unknown') {
+          if (usaModuloIllustrator(ext) && realType === 'unknown') {
             const esito = await ConversionService.conversioneFileConEsito(
               path_file_dello_zip_completo, nome_archivio_file_finale, nome_web_file_finale, unique_name);
             if (esito.nomeFile === null) {
-              throw new Error(`Anteprima .ai non disponibile (${esito.stato}: ${esito.motivo})`);
+              throw new Error(`Anteprima ${ext} non disponibile (${esito.stato}: ${esito.motivo})`);
             }
             return esito.nomeFile;
           }
@@ -277,33 +283,6 @@ class ConversionService {
           }
 
           throw new Error(`Tutti i metodi di conversione hanno fallito per ${ext}`);
-        }
-        case ".eps": {
-          console.log(Colorize.bgBlue("Inizio conversione file EPS"));
-          // Si parte dal file in archivio: il temporaneo di estrazione viene
-          // rimosso dallo smistamento prima che il worker venga avviato.
-          const outputPngEPS = nome_web_file_finale.replace(ext, ".png");
-          const fileWebpEPS = nome_web_file_finale.replace(ext, ".webp");
-          console.log(Colorize.bgYellow("Conversione EPS in PNG con ImageMagick"));
-          await execPromise(`convert -density 300 "${nome_archivio_file_finale}" -flatten "${outputPngEPS}"`);
-          console.log(Colorize.bgGreen("Conversione EPS in PNG completata"));
-          const MAX_WEBP_EPS = 16383;
-          const imageEPS = sharp(outputPngEPS);
-          const metaEPS = await imageEPS.metadata();
-          let { width: wEPS, height: hEPS } = metaEPS;
-          if (wEPS > MAX_WEBP_EPS || hEPS > MAX_WEBP_EPS) {
-            const scale = Math.min(MAX_WEBP_EPS / wEPS, MAX_WEBP_EPS / hEPS);
-            wEPS = Math.floor(wEPS * scale);
-            hEPS = Math.floor(hEPS * scale);
-            console.log(Colorize.bgYellow(`Ridimensiono immagine a ${wEPS}x${hEPS}`));
-          }
-          const webpBufEPS = await sharp(outputPngEPS)
-            .resize(wEPS, hEPS, { fit: "inside", withoutEnlargement: true })
-            .webp()
-            .toBuffer();
-          await fs.promises.writeFile(fileWebpEPS, webpBufEPS);
-          console.log(Colorize.bgGreen("Conversione EPS completata"));
-          return unique_name.replace(ext, ".png");
         }
         case ".idms": {
           console.log(Colorize.bgBlue("Elaborazione file IDMS"));

@@ -5,7 +5,7 @@ import * as path from "path";
 import * as sharp from 'sharp';
 
 /*
- * Anteprima dei file Adobe Illustrator (.ai).
+ * Anteprima dei file Adobe Illustrator (.ai) e degli EPS (.eps).
  *
  * Un .ai puo' contenere una rappresentazione PDF (Illustrator 9 e successivi con
  * "Crea file compatibile PDF"), PostScript (Illustrator 8 e precedenti) oppure
@@ -16,6 +16,8 @@ import * as sharp from 'sharp';
  *                pdf_colorspace.py (pikepdf) legge lo spazio colore originale;
  * - PostScript -> Ghostscript con -dSAFER genera l'anteprima;
  * - altro     -> formato non supportato oppure file non valido.
+ * Un EPS segue la stessa strada: di solito e' PostScript, anche dentro un contenitore
+ * binario DOS che gli affianca un'anteprima TIFF o WMF, qui ignorata.
  * Il file originale viene solo letto. Ogni processo esterno riceve gli argomenti
  * come array (niente shell), ha un timeout e, su Linux, limiti di memoria e CPU.
  */
@@ -49,7 +51,7 @@ export interface EsitoConversione {
   stato: StatoConversione;
   /** Codice del motivo quando lo stato non e' completed. */
   motivo: string | null;
-  /** Contenuto riconosciuto (solo per i .ai). */
+  /** Contenuto riconosciuto (solo per i .ai e gli .eps). */
   formato: ContenutoIllustrator | null;
   pagine: number | null;
   /** Spazio colore sintetico del documento originale: cmyk, rgb, gray, mixed, spot; null se non determinato. */
@@ -195,6 +197,9 @@ const FIRME_RASTER: number[][] = [
   [0x38, 0x42, 0x50, 0x53], // PSD
 ];
 
+/** Contenitore EPS binario DOS: PostScript piu' un'anteprima TIFF o WMF. */
+const FIRMA_EPS_DOS = [0xc5, 0xd0, 0xd3, 0xc6];
+
 function iniziaCon(buf: Buffer, firma: number[]): boolean {
   return buf.length >= firma.length && firma.every((b, i) => buf[i] === b);
 }
@@ -222,7 +227,7 @@ export function riconosciContenutoIllustrator(testa: Buffer, coda: Buffer): Rico
     return { contenuto: 'pdf', motivo: null };
   }
   // EPS DOS binario (C5 D0 D3 C6) o PostScript testuale.
-  if (iniziaCon(testa, [0xc5, 0xd0, 0xd3, 0xc6]) || testa.subarray(0, 4).toString('latin1') === '%!PS') {
+  if (iniziaCon(testa, FIRMA_EPS_DOS) || testa.subarray(0, 4).toString('latin1') === '%!PS') {
     const intestazione = testa.toString('latin1');
     return {
       contenuto: 'postscript',
@@ -240,18 +245,66 @@ export function riconosciContenutoIllustrator(testa: Buffer, coda: Buffer): Rico
   return { contenuto: 'unsupported', motivo: 'formato_illustrator_non_riconosciuto' };
 }
 
-async function leggiTestaECoda(file: string, dimensione: number): Promise<{ testa: Buffer; coda: Buffer }> {
+/** Primi e ultimi 4096 byte del file, o della sua parte che comincia da inizio. */
+async function leggiTestaECoda(file: string, dimensione: number, inizio = 0): Promise<{ testa: Buffer; coda: Buffer }> {
   const handle = await fs.promises.open(file, 'r');
   try {
-    const testa = Buffer.alloc(Math.min(4096, dimensione));
-    await handle.read(testa, 0, testa.length, 0);
-    const lunghezzaCoda = Math.min(4096, dimensione);
-    const coda = Buffer.alloc(lunghezzaCoda);
-    await handle.read(coda, 0, lunghezzaCoda, dimensione - lunghezzaCoda);
+    const lunghezza = Math.min(4096, dimensione);
+    const testa = Buffer.alloc(lunghezza);
+    await handle.read(testa, 0, lunghezza, inizio);
+    const coda = Buffer.alloc(lunghezza);
+    await handle.read(coda, 0, lunghezza, inizio + dimensione - lunghezza);
     return { testa, coda };
   } finally {
     await handle.close();
   }
+}
+
+/**
+ * Posizione del PostScript nel file. In un EPS binario DOS la dice l'intestazione (inizio e
+ * lunghezza ai byte 4 e 8), perche' l'anteprima puo' precederlo; altrimenti e' tutto il file.
+ */
+export function sezionePostScript(testa: Buffer, dimensione: number): { inizio: number; lunghezza: number } {
+  if (iniziaCon(testa, FIRMA_EPS_DOS) && testa.length >= 12) {
+    const inizio = testa.readUInt32LE(4);
+    const lunghezza = testa.readUInt32LE(8);
+    if (lunghezza > 0 && inizio + lunghezza <= dimensione) return { inizio, lunghezza };
+  }
+  return { inizio: 0, lunghezza: dimensione };
+}
+
+export interface AreaPostScript {
+  /** Origine e misure in punti. */
+  x: number;
+  y: number;
+  larghezza: number;
+  altezza: number;
+  /** true se l'intestazione rimanda il valore in fondo con "(atend)". */
+  inFondo: boolean;
+}
+
+/**
+ * Area del disegno dal commento %%BoundingBox, null se manca o e' vuota. Con "(atend)"
+ * nell'intestazione il valore sta in fondo al PostScript: vale l'ultimo.
+ */
+export function areaPostScript(testa: string, coda: string): AreaPostScript | null {
+  const numeri = /^%%BoundingBox:\s*(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)/gm;
+  const inFondo = /^%%BoundingBox:\s*\(atend\)/m.test(testa);
+  const trovati = [...(inFondo ? coda : testa).matchAll(numeri)];
+  const bbox = inFondo ? trovati[trovati.length - 1] : trovati[0];
+  if (!bbox) return null;
+  const [x, y, destra, alto] = bbox.slice(1, 5).map(Number);
+  const area = { x, y, larghezza: destra - x, altezza: alto - y, inFondo };
+  return area.larghezza > 0 && area.altezza > 0 ? area : null;
+}
+
+/** Ritaglio sull'area: -dEPSCrop non legge i valori "(atend)", e in quel caso l'area si passa a mano. */
+function argomentiRitaglio(area: AreaPostScript | null): { opzioni: string[]; preparazione: string[] } {
+  if (!area?.inFondo) return { opzioni: ['-dEPSCrop'], preparazione: [] };
+  return {
+    opzioni: [`-dDEVICEWIDTHPOINTS=${Math.ceil(area.larghezza)}`, `-dDEVICEHEIGHTPOINTS=${Math.ceil(area.altezza)}`, '-dFIXEDMEDIA'],
+    preparazione: ['-c', `<< /Install { ${-area.x} ${-area.y} translate } >> setpagedevice`],
+  };
 }
 
 //#endregion
@@ -421,7 +474,7 @@ export async function convertiIllustrator(
     await fs.promises.copyFile(file.originale, ingresso);
     const esito = riconosciuto.contenuto === 'pdf'
       ? await convertiPdf(ingresso, cartella, file, esegui, cfg, opzioni(cartella))
-      : await convertiPostScript(ingresso, cartella, testa, file, esegui, cfg, opzioni(cartella));
+      : await convertiPostScript(ingresso, cartella, sezionePostScript(testa, dimensione), file, esegui, cfg, opzioni(cartella));
     log({
       ...base,
       stato: esito.stato,
@@ -536,12 +589,13 @@ async function analizzaColorspacePdf(
 async function convertiPostScript(
   ingresso: string,
   cartella: string,
-  testa: Buffer,
+  sezione: { inizio: number; lunghezza: number },
   file: FileConversioneIllustrator,
   esegui: EseguiProcesso,
   cfg: ConfigurazioneIllustrator,
   opzioni: OpzioniProcesso,
 ): Promise<EsitoConversione> {
+  const { testa, coda } = await leggiTestaECoda(ingresso, sezione.lunghezza, sezione.inizio);
   const intestazione = testa.toString('latin1');
   const esito = esitoVuoto('completed', null, 'postscript');
   esito.colorspaceDettaglio = colorspaceDaDsc(intestazione);
@@ -549,21 +603,19 @@ async function convertiPostScript(
 
   // Risoluzione ridotta se il BoundingBox supererebbe il lato massimo.
   let dpi = cfg.dpi;
-  const bbox = /^%%BoundingBox:\s*(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)/m.exec(intestazione);
-  if (bbox) {
-    const latoPt = Math.max(Number(bbox[3]) - Number(bbox[1]), Number(bbox[4]) - Number(bbox[2]));
-    if (latoPt > 0) dpi = Math.max(1, Math.min(dpi, Math.floor((cfg.latoMassimoPx * 72) / latoPt)));
-  }
+  const area = areaPostScript(intestazione, coda.toString('latin1'));
+  if (area) dpi = Math.max(1, Math.min(dpi, Math.floor((cfg.latoMassimoPx * 72) / Math.max(area.larghezza, area.altezza))));
+  const ritaglio = argomentiRitaglio(area);
   const png = path.join(cartella, 'anteprima.png');
   try {
     // -dSAFER: il PostScript non puo' leggere o scrivere file fuori dall'output.
     await esegui(GS, [
-      '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dEPSCrop',
+      '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', ...ritaglio.opzioni,
       '-dFirstPage=1', '-dLastPage=1',
       '-sDEVICE=pngalpha', `-r${dpi}`,
       '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4',
       `-sOutputFile=${png}`,
-      '-f', ingresso,
+      ...ritaglio.preparazione, '-f', ingresso,
     ], opzioni);
   } catch (errore) {
     const { stato, motivo } = motivoDaErrore('ghostscript', errore);

@@ -7,10 +7,10 @@ import { Sequelize } from 'sequelize-typescript';
 import { OlimpoController } from '../app.controller';
 import { AbsolutePaths } from '../models/absolute_path.model';
 import { Foto } from '../models/foto.model';
-import { PIKEPDF } from '../../test/strumenti-nativi';
+import { itConGhostscript, PIKEPDF } from '../../test/strumenti-nativi';
 
 /*
- * Contratto di upload per i .ai e regressione degli altri formati.
+ * Contratto di upload per i .ai e gli .eps e regressione degli altri formati.
  * Un .ai valido senza anteprima viene archiviato con il suo GUID; un .ai non
  * valido viene rifiutato senza record e senza copia in archivio. I client
  * (Istanta, Fidelity, Correggo4) leggono record.Id ed error: il campo
@@ -70,6 +70,18 @@ describe('ConversionService: regressione degli altri formati', () => {
     expect(fs.existsSync(path.join(cartella, 'web', 'logo.webp'))).toBe(true);
   });
 
+  it('un JPEG rinominato in .eps viene convertito con Sharp', async () => {
+    const archivio = await immagine('foto.eps', 'jpeg');
+    const web = path.join(cartella, 'web', 'foto.eps');
+
+    const esito = await ConversionService.conversioneFileConEsito(archivio, archivio, web, 'foto.eps');
+
+    expect(esito.stato).toBe('completed');
+    expect(esito.nomeFile).toBe('foto.png');
+    expect((await sharp(path.join(cartella, 'web', 'foto.png')).metadata()).width).toBe(20);
+    expect(fs.existsSync(path.join(cartella, 'web', 'foto.webp'))).toBe(true);
+  });
+
   it('conversioneFile su un .ai PDF-compatible restituisce il PNG senza passare da ImageMagick', async () => {
     const archivio = path.join(cartella, 'archivio', 'logo.ai');
     await fs.promises.copyFile(path.join(FIXTURE, 'vettoriale-cmyk.ai'), archivio);
@@ -90,7 +102,7 @@ describe('ConversionService: regressione degli altri formati', () => {
   });
 });
 
-describe('OlimpoController.uploadSingoloFileFotoInArchivio con file .ai', () => {
+describe('OlimpoController.uploadSingoloFileFotoInArchivio con file .ai e .eps', () => {
   let sequelize: Sequelize;
   let cartella: string;
   let creaFotoRecord: jest.Mock;
@@ -130,11 +142,14 @@ describe('OlimpoController.uploadSingoloFileFotoInArchivio con file .ai', () => 
   });
 
   async function carica(nomeFixture: string) {
-    const buffer = await fs.promises.readFile(path.join(FIXTURE, nomeFixture));
+    return caricaContenuto('logo CASA.ai', await fs.promises.readFile(path.join(FIXTURE, nomeFixture)));
+  }
+
+  async function caricaContenuto(filename: string, buffer: Buffer) {
     const req: any = {
       body: {
-        file: { filename: 'logo CASA.ai', mimetype: 'application/postscript', fieldname: 'file', encoding: '7bit', toBuffer: async () => buffer },
-        json_meta_foto: { value: { Id: '0', FileHash: '', FileName: 'logo CASA.ai', IdRef: '', Size: 0 } },
+        file: { filename, mimetype: 'application/postscript', fieldname: 'file', encoding: '7bit', toBuffer: async () => buffer },
+        json_meta_foto: { value: { Id: '0', FileHash: '', FileName: filename, IdRef: '', Size: 0 } },
       },
     };
     const res: any = {
@@ -188,5 +203,43 @@ describe('OlimpoController.uploadSingoloFileFotoInArchivio con file .ai', () => 
     expect(creaFotoRecord).not.toHaveBeenCalled();
     expect(await fs.promises.readdir(path.join(cartella, 'archivio'))).toEqual([]);
     expect(await fs.promises.readdir(path.join(cartella, 'web'))).toEqual([]);
+  });
+
+  /** EPS minimo: un rettangolo, piu' l'eventuale istruzione che lo rende impossibile da disegnare. */
+  const eps = (disegno = '') => Buffer.from(
+    `%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 72\n%%EndComments\n10 10 52 52 rectfill\n${disegno}\nshowpage\n%%EOF\n`, 'latin1');
+
+  itConGhostscript('archivia un .eps con la sua anteprima', async () => {
+    const res = await caricaContenuto('logo.EPS', eps());
+
+    expect(res.codice).toBe(200);
+    expect(res.corpo.error).toBe('');
+    expect(res.corpo.conversione).toMatchObject({ stato: 'completed', colorspaceAnteprima: 'srgb' });
+    const foto = creaFotoRecord.mock.calls[0][0];
+    expect(path.extname(foto.file_name)).toBe('.EPS');
+    expect(path.extname(foto.file_name_web)).toBe('.png');
+    expect(fs.existsSync(path.join(cartella, 'web', foto.file_name_web))).toBe(true);
+    expect(fs.existsSync(path.join(cartella, 'web', foto.file_name_web_performante))).toBe(true);
+    expect((await fs.promises.readFile(path.join(cartella, 'archivio', foto.file_name))).equals(eps())).toBe(true);
+  });
+
+  itConGhostscript('archivia un .eps che non si riesce a disegnare, senza anteprima e con il motivo', async () => {
+    const res = await caricaContenuto('logo.eps', eps('operatore_inesistente'));
+
+    expect(res.codice).toBe(200);
+    expect(res.corpo.conversione).toMatchObject({ stato: 'conversion_failed', motivo: 'ghostscript_errore' });
+    const foto = creaFotoRecord.mock.calls[0][0];
+    expect(res.corpo.record.Id).toBe(foto.id);
+    expect(foto.file_name_web).toBe('');
+    expect(fs.existsSync(path.join(cartella, 'archivio', foto.file_name))).toBe(true);
+  });
+
+  it('rifiuta uno zip rinominato in .eps senza record e senza file in archivio', async () => {
+    const res = await caricaContenuto('logo.eps', Buffer.from('PK\x03\x04contenuto', 'latin1'));
+
+    expect(res.codice).toBe(422);
+    expect(res.corpo.error).toContain('contenuto_incoerente_zip');
+    expect(creaFotoRecord).not.toHaveBeenCalled();
+    expect(await fs.promises.readdir(path.join(cartella, 'archivio'))).toEqual([]);
   });
 });
