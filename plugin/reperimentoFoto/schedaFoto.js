@@ -1387,6 +1387,8 @@ const schedaFoto = {
     /// L3: opzioni.soloTogliere (porta su Istanta, dove la foto in pagina non e' stata appena impaginata
     /// dal Plugin): restano solo le voci sul nome della foto che il bollino ha gia', nessuna si aggiunge.
     /// Ogni cambio foto passa di qui: le differenze del box si rifaranno tornando sulla schermata di edit.
+    /// L4: per tutti i clienti, anche senza regole sul nome della foto, esce dal bollino la FNF-01 della
+    /// foto che ora e' in pagina (Segnalazioni.togliVociFotoNonPiuVere); Foto P/S non la scrive mai.
     aggiornaSegnalazioniFotoDelBox(box, opzioni = null) {
         try {
             this.segnaDifferenzeDaRifare();
@@ -1396,30 +1398,33 @@ const schedaFoto = {
             const codici = pluginMiddleware.getSegnalazioniPersonalizzate()
                 .filter(r => r.campo === "nomeFoto" && r.codice !== "")
                 .map(r => r.codice);
-            if (codici.length === 0) {
-                return box;
-            }
-            const vociFoto = [];
-            (this.schedeRefDati || []).forEach(scheda => {
-                const record = scheda != null ? scheda.recordInTracciato : null;
-                if (record == null || (record.StatoSelezione != 1 && record.StatoSelezione != 2)) {
-                    return;
-                }
-                pluginMiddleware.segnalazioniPersonalizzate("nomeFoto", record["Foto.Nome"]).forEach(s => {
-                    vociFoto.push(etichettaSegnalazioni.daSegnalazione({ msg: s.testo, typeMessage: s.gravita }));
+            let esito = { box: box, cambiate: false };
+            if (codici.length > 0) {
+                const vociFoto = [];
+                (this.schedeRefDati || []).forEach(scheda => {
+                    const record = scheda != null ? scheda.recordInTracciato : null;
+                    if (record == null || (record.StatoSelezione != 1 && record.StatoSelezione != 2)) {
+                        return;
+                    }
+                    pluginMiddleware.segnalazioniPersonalizzate("nomeFoto", record["Foto.Nome"]).forEach(s => {
+                        vociFoto.push(etichettaSegnalazioni.daSegnalazione({ msg: s.testo, typeMessage: s.gravita }));
+                    });
                 });
-            });
-            const daTenere = opzioni != null && opzioni.soloTogliere === true
-                ? Segnalazioni.vociGiaNelBollino(Segnalazioni.leggiDalBox(box), vociFoto)
-                : vociFoto;
-            const esito = Segnalazioni.aggiornaVociFoto(box, codici, daTenere);
-            const aggiornato = esito.box != null ? esito.box : box;
+                const daTenere = opzioni != null && opzioni.soloTogliere === true
+                    ? Segnalazioni.vociGiaNelBollino(Segnalazioni.leggiDalBox(box), vociFoto)
+                    : vociFoto;
+                esito = Segnalazioni.aggiornaVociFoto(box, codici, daTenere);
+            }
+            const dopoPersonalizzate = esito.box != null ? esito.box : box;
+            const schermata = require('../segnalazioni/schermata');
+            const esitoNonTrovate = Segnalazioni.togliVociFotoNonPiuVere(dopoPersonalizzate, etichetta => schermata.eFotoDelBox(etichetta), true);
+            const aggiornato = esitoNonTrovate.box != null ? esitoNonTrovate.box : dopoPersonalizzate;
             //Il box si segue solo se il bollino l'ha rigruppato; l'elenco della scheda si rilegge ogni
             //volta che le voci cambiano, anche quando sparisce l'ultima e il box resta lo stesso.
             if (aggiornato !== box) {
                 this.seguiBoxRicostruito(aggiornato);
             }
-            if (esito.cambiate) {
+            if (esito.cambiate || esitoNonTrovate.cambiate) {
                 this.rileggiSegnalazioniDellaScheda(aggiornato);
             }
             return aggiornato;
@@ -1571,7 +1576,22 @@ const schedaFoto = {
         //TASK-99de57d1: con la referenza del box, come il Fix foto manuale: un BOX_STD FRESCHISSIMI
         //di Coop torna a tutto box invece di cercare lo spazio libero.
         var referenza = await referenzaDelBox(box);
-        SistemazioneFoto.sistemaFotoDelBox(box, referenza);
+        //L4: fuori dall'impaginazione le CSF-12/19/27 che il fix non produce piu' escono dal bollino
+        //(conVociDelFixFoto di indexNew), e la scheda, la schermata e il report lo sanno.
+        if (typeof conVociDelFixFoto === "function") {
+            var esitoFix = conVociDelFixFoto(box, function () {
+                return SistemazioneFoto.sistemaFotoDelBox(box, referenza);
+            });
+            if (esitoFix != null && esitoFix.cambiate) {
+                if (esitoFix.box !== box) {
+                    this.seguiBoxRicostruito(esitoFix.box);
+                }
+                this.rileggiSegnalazioniDellaScheda(esitoFix.box);
+            }
+        }
+        else {
+            SistemazioneFoto.sistemaFotoDelBox(box, referenza);
+        }
         //L3: le foto si sono spostate, e le differenze (CSF-013 compresi) si rifanno sulla schermata di edit.
         this.segnaDifferenzeDaRifare();
         messaggioUtente("Fix Foto automatico applicato", "success", false, 3);
@@ -2298,6 +2318,11 @@ const schedaFoto = {
                         //I20-1205: con piu' foto di quante il fix ne sa disporre, invece della domanda
                         //la finestra che dice di sistemarle a mano.
                         await me.proponiFixFoto(box, "Modifiche salvate. Applicare il Fix Foto automatico?");
+                        //L4: il fix puo' aver riscritto il bollino, che rigruppa il box: si va avanti con
+                        //quello che la scheda segue.
+                        if (me.refSelected != null && me.refSelected.item != null && me.refSelected.item.isValid) {
+                            box = me.refSelected.item;
+                        }
 
                         //L3: le primarie e secondarie sono cambiate sul server: il Report Integrita'
                         //ricontrolla la riga del box con il dato nuovo, come dopo il Salva della scheda.

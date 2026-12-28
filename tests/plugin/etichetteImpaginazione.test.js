@@ -442,7 +442,7 @@ test("la composizione del box e' una sessione chiusa nel finally, e le segnalazi
 test("il ricollegamento delle foto apre una sessione per ogni box", () => {
     const reperimento = sorgente(path.join("reperimentoFoto", "reperimentoFoto.js"));
     const apre = reperimento.indexOf("CssFramework.apriSessioneEtichette()");
-    const sistema = reperimento.indexOf("SistemazioneFoto.sistemaFotoAllImpaginazione(boxImpaginato, referenzaFixFoto");
+    const sistema = reperimento.indexOf("SistemazioneFoto.sistemaFotoAllImpaginazione(boxDaSistemare, referenzaFixFoto");
     const chiude = reperimento.indexOf("CssFramework.chiudiSessioneEtichette(sessioneEtichette)");
     assert.ok(apre > 0 && sistema > apre && chiude > sistema);
     assert.ok(reperimento.lastIndexOf("for (let codiceGruppo in mappaGruppi)", apre) > 0, "dentro il ciclo sui box");

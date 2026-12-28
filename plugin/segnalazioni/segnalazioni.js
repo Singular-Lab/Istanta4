@@ -162,6 +162,129 @@ const Segnalazioni = {
             .filter(v => v != null && presenti.some(p => Segnalazioni.stesseVoci([p], [v])));
     },
 
+    /// L4: toglie dal bollino del box le voci con uno dei codici dati che non sono fra quelle ancora vere
+    /// (vociAncoraVere); le altre voci restano. Fuori dall'impaginazione le segnalazioni si tolgono
+    /// soltanto: una voce ancora vera che il bollino non ha non entra. Come aggiornaVociFoto restituisce
+    /// { box, cambiate }, e il box va preso da quello restituito.
+    togliVociNonPiuVere(box, codici, vociAncoraVere) {
+        const daTenere = Segnalazioni.vociGiaNelBollino(Segnalazioni.leggiDalBox(box), vociAncoraVere);
+        return Segnalazioni.aggiornaVociFoto(box, codici, daTenere);
+    },
+
+    /// L4: il codice degli stili di carattere che mancano nel documento (testoTag.js).
+    CODICE_STILI_MANCANTI: "TTG-01",
+
+    /// L4: di una voce TTG-01 il campo (la prima parte dell'etichetta del riquadro) e gli stili mancanti
+    /// che nomina, oppure null. Il campo e' "" se la voce non lo dice.
+    stiliMancantiDellaVoce(voce) {
+        if (voce == null || voce.c !== Segnalazioni.CODICE_STILI_MANCANTI) {
+            return null;
+        }
+        const trovato = /^Code TTG-01 Stili di carattere non trovati nel documento: (.*?)(?: \(campo ([^()]*)\))?$/.exec(String(voce.t || ""));
+        if (trovato == null) {
+            return null;
+        }
+        return { campo: trovato[2] || "", stili: trovato[1].split(", ").filter(s => s !== "") };
+    },
+
+    /// L4: il codice della foto non trovata (FotoPlacer.segnalazioneFotoNonTrovata).
+    CODICE_FOTO_NON_TROVATA: "FNF-01",
+
+    /// L4: la foto che una voce FNF-01 dice non trovata, o null.
+    fotoDellaVoceNonTrovata(voce) {
+        if (voce == null || voce.c !== Segnalazioni.CODICE_FOTO_NON_TROVATA) {
+            return null;
+        }
+        const trovato = /^Code FNF-01 Foto (.+?) non trovata/.exec(String(voce.t || ""));
+        return trovato != null ? trovato[1] : null;
+    },
+
+    /// L4: i nomi dei file collegati ai riquadri delle foto primarie e secondarie del box. eFotoDelBox
+    /// dice dall'etichetta se un riquadro e' una foto del box (SchermataSegnalazioni.eFotoDelBox). Un
+    /// riquadro foto senza immagine o senza collegamento da' "": e' una foto che manca. Non lancia: un
+    /// riquadro che non si legge si salta.
+    nomiFotoInPagina(box, eFotoDelBox) {
+        const nomi = [];
+        if (box == null || typeof eFotoDelBox !== "function") {
+            return nomi;
+        }
+        elenco(box.allPageItems).forEach(elemento => {
+            try {
+                if (elemento == null || !eFotoDelBox(elemento.label)) {
+                    return;
+                }
+                const grafiche = elenco(elemento.graphics);
+                const link = grafiche.length > 0 && grafiche[0] != null ? grafiche[0].itemLink : null;
+                nomi.push(link != null && typeof link.name === "string" ? link.name : "");
+            }
+            catch (e) {
+                //Il riquadro che non si legge non dice niente sulle foto del box.
+            }
+        });
+        return nomi;
+    },
+
+    /// L4: delle voci sul nome delle foto del bollino (FNF-01 e i codiciPersonalizzati, per Edro21 la
+    /// PSD-01) quelle ancora vere con le foto che il box ha in pagina (nomiInPagina):
+    /// - la FNF-01 di una foto resta se nessun riquadro del box e' collegato a quella foto e il box ha
+    ///   ancora un riquadro foto con il segnaposto (eSegnaposto: nome => bool) o senza immagine; senza
+    ///   eSegnaposto ogni riquadro puo' esserlo, e la voce resta;
+    /// - una personalizzata resta se la produce (valutaNome: nome => voci) una foto in pagina o una foto
+    ///   ancora non trovata, che il dato del box vuole anche se in pagina c'e' il segnaposto.
+    /// I nomi si confrontano senza le maiuscole.
+    vociFotoAncoraVere(voci, codiciPersonalizzati, nomiInPagina, valutaNome, eSegnaposto = null) {
+        const attuali = (Array.isArray(voci) ? voci : []).filter(v => v != null);
+        const minuscolo = n => String(n == null ? "" : n).toLowerCase();
+        const nomiDelBox = (Array.isArray(nomiInPagina) ? nomiInPagina : []).filter(n => typeof n === "string");
+        const inPagina = nomiDelBox.filter(n => n !== "").map(minuscolo);
+        const fotoMancanti = nomiDelBox.some(n => n === "" || typeof eSegnaposto !== "function" || eSegnaposto(n));
+        const nonTrovateVere = attuali.filter(v => {
+            const foto = Segnalazioni.fotoDellaVoceNonTrovata(v);
+            return foto != null && fotoMancanti && inPagina.indexOf(minuscolo(foto)) < 0;
+        });
+        const codici = (Array.isArray(codiciPersonalizzati) ? codiciPersonalizzati : []).filter(c => typeof c === "string" && c !== "");
+        if (codici.length === 0 || typeof valutaNome !== "function") {
+            return nonTrovateVere;
+        }
+        const nomi = nomiDelBox.filter(n => n !== "").concat(nonTrovateVere.map(v => Segnalazioni.fotoDellaVoceNonTrovata(v)));
+        const prodotte = [];
+        nomi.forEach(nome => {
+            (valutaNome(nome) || []).forEach(v => { if (v != null && codici.indexOf(v.c) >= 0) prodotte.push(v); });
+        });
+        return nonTrovateVere.concat(attuali.filter(v => codici.indexOf(v.c) >= 0 && prodotte.some(p => Segnalazioni.stesseVoci([p], [v]))));
+    },
+
+    /// L4: dopo un'operazione che ripiazza le foto del box fuori dall'impaginazione (ricollega foto
+    /// massivo, "Aggiorna" delle foto cambiate, cambio foto della scheda) toglie dal bollino la FNF-01 e
+    /// le personalizzate sul nome delle foto (pluginMiddleware; Edro21: PSD-01) che con le foto in pagina
+    /// non valgono piu' (vociFotoAncoraVere). Non ne aggiunge. eFotoDelBox: SchermataSegnalazioni.eFotoDelBox.
+    /// soloFotoNonTrovate: solo la FNF-01, per il cambio foto della scheda, dove le personalizzate le
+    /// ricalcola gia' il dato (IST-631). Restituisce { box, cambiate }; non lancia: in caso di errore il
+    /// box resta com'e'.
+    togliVociFotoNonPiuVere(box, eFotoDelBox, soloFotoNonTrovate = false) {
+        try {
+            if (box == null || !box.isValid) {
+                return { box: box, cambiate: false };
+            }
+            const middleware = typeof pluginMiddleware !== "undefined" ? pluginMiddleware : null;
+            const regole = !soloFotoNonTrovate && middleware != null && typeof middleware.getSegnalazioniPersonalizzate === "function"
+                ? middleware.getSegnalazioniPersonalizzate() : [];
+            const codiciPersonalizzati = (regole || []).filter(r => r != null && r.campo === "nomeFoto" && typeof r.codice === "string" && r.codice !== "").map(r => r.codice);
+            const valutaNome = nome => middleware != null && typeof middleware.segnalazioniPersonalizzate === "function"
+                ? middleware.segnalazioniPersonalizzate("nomeFoto", nome).map(s => etichettaSegnalazioni.daSegnalazione({ msg: s.testo, typeMessage: s.gravita }))
+                : [];
+            const eSegnaposto = middleware != null && typeof middleware.eSegnapostoFoto === "function"
+                ? nome => middleware.eSegnapostoFoto(nome) : null;
+            const ancoraVere = Segnalazioni.vociFotoAncoraVere(Segnalazioni.leggiDalBox(box), codiciPersonalizzati,
+                Segnalazioni.nomiFotoInPagina(box, eFotoDelBox), valutaNome, eSegnaposto);
+            return Segnalazioni.togliVociNonPiuVere(box, [Segnalazioni.CODICE_FOTO_NON_TROVATA].concat(codiciPersonalizzati), ancoraVere);
+        }
+        catch (e) {
+            console.error("Code SGN-26 Segnalazioni sulle foto del box non ricontrollate: " + e);
+            return { box: box, cambiate: false };
+        }
+    },
+
     /// IST-661: i codici delle segnalazioni personalizzate sui campi del record (le regole tranne quelle
     /// su nomeFoto, che ricalcola il cambio foto) che sul record di adesso non scattano piu'. valuta e'
     /// pluginMiddleware.segnalazioniPersonalizzate: (campo, valore) => [{ testo, gravita }]. Si guarda

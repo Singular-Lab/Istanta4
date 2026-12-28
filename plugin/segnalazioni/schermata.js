@@ -2042,11 +2042,34 @@ const SchermataSegnalazioni = {
                     console.error("Code SGN-18 Foto aggiornata ma non portata dietro la primaria:", e);
                 }
             }
+            SchermataSegnalazioni.togliVociFotoDopoAggiorna(esito != null && esito.box != null ? esito.box : riga.box);
             return true;
         }
         catch (e) {
             console.error("Code SGN-18 Foto cambiata non aggiornata:", e);
             messaggioUtente("Code SGN-18 La foto " + (riga != null ? riga.foto : "") + " non e' stata aggiornata: riapri le segnalazioni", "error", false, 6);
+            return false;
+        }
+    },
+
+    /// L4: aggiornata una foto cambiata, la FNF-01 della foto ora in pagina e la PSD-01 del file che non
+    /// c'e' piu' escono dal bollino (Segnalazioni.togliVociFotoNonPiuVere); nessuna entra, come per i
+    /// pulsanti di Foto P/S. La schermata si ridisegna da se' (riempi); il Report Integrita' aperto rilegge
+    /// le voci del box. Con le segnalazioni disattivate il bollino non si tocca. Non lancia.
+    togliVociFotoDopoAggiorna(box) {
+        try {
+            if (box == null || !box.isValid || SchermataSegnalazioni.disattivate()) {
+                return false;
+            }
+            const esito = Segnalazioni.togliVociFotoNonPiuVere(box, etichetta => SchermataSegnalazioni.eFotoDelBox(etichetta));
+            if (esito.cambiate && typeof ReportIntegrita !== "undefined" && ReportIntegrita != null
+                && typeof ReportIntegrita.vociDelBoxCambiate === "function") {
+                ReportIntegrita.vociDelBoxCambiate(esito.box);
+            }
+            return esito.cambiate;
+        }
+        catch (e) {
+            console.error("Code SGN-27 Segnalazioni sulle foto non ricontrollate dopo Aggiorna:", e);
             return false;
         }
     },

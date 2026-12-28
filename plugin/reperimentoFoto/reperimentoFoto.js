@@ -1014,6 +1014,8 @@ const ReperimentoFoto = {
                     //per ogni gruppo cerchiamo se ci sono elementi con element == null, se si dovremo rompere il gruppo per inserci il nuovo elemento
                     //ogni elemento invece con nomeFoto == "" vuol dire che deve essere rimosso
                     //infine la casistica base e la più semplice, se nomeFoto != "" allora dobbiamo ricollegare la foto all'elemento
+                    //L4: i box il cui bollino ha perso voci non piu' vere, da dire alle viste a fine giro.
+                    let boxConVociTolte = [];
                     for (let codiceGruppo in mappaGruppi) {
                         let gruppo = mappaGruppi[codiceGruppo];
                         let boxImpaginato = gruppo[0].group;
@@ -1193,12 +1195,41 @@ const ReperimentoFoto = {
                             //TASK-99de57d1: con la referenza del box, ricavata dal suo DNA.
                             var referenzaFixFoto = await referenzaDelBox(boxImpaginato);
                             //I20-1240: con la sequenza del fix foto del CssFramework, se il box ne dichiara una.
-                            boxImpaginato = SistemazioneFoto.sistemaFotoAllImpaginazione(boxImpaginato, referenzaFixFoto,
-                                ficoProcess.getTipoLavorazioneCorrente());
+                            //L4: fuori dall'impaginazione: le CSF-12/19/27 che il fix non produce piu' escono
+                            //dal bollino (conVociDelFixFoto di indexNew), nessuna entra.
+                            const boxDaSistemare = boxImpaginato;
+                            const sistema = function () {
+                                return SistemazioneFoto.sistemaFotoAllImpaginazione(boxDaSistemare, referenzaFixFoto,
+                                    ficoProcess.getTipoLavorazioneCorrente());
+                            };
+                            if (typeof conVociDelFixFoto === "function") {
+                                const esitoFix = conVociDelFixFoto(boxImpaginato, sistema);
+                                boxImpaginato = esitoFix.box;
+                                if (esitoFix.cambiate) {
+                                    boxConVociTolte.push(boxImpaginato);
+                                }
+                            }
+                            else {
+                                boxImpaginato = sistema();
+                            }
                         }
                         finally {
                             CssFramework.chiudiSessioneEtichette(sessioneEtichette);
                         }
+                        //L4: con le foto ricollegate, la FNF-01 della foto ora in pagina e la PSD-01 del jpg che
+                        //non c'e' piu' escono dal bollino. Solo togliere: il ricollega non e' un'impaginazione.
+                        const schermataSegnalazioni = require('../segnalazioni/schermata');
+                        if (!schermataSegnalazioni.disattivate()) {
+                            const esitoFoto = require('../segnalazioni/segnalazioni').togliVociFotoNonPiuVere(boxImpaginato,
+                                etichetta => schermataSegnalazioni.eFotoDelBox(etichetta));
+                            boxImpaginato = esitoFoto.box;
+                            if (esitoFoto.cambiate) {
+                                boxConVociTolte.push(boxImpaginato);
+                            }
+                        }
+                    }
+                    if (typeof avvisaVisteDelleVociTolte === "function") {
+                        avvisaVisteDelleVociTolte(boxConVociTolte.filter(b => b != null && b.isValid));
                     }
 
                     //creiamo il file di esito
