@@ -355,7 +355,8 @@ test("le operazioni che cambiano il dato sul server lo dicono al report con il c
 });
 
 test("Applica P/S, porta su Istanta, Estendi ed Elimina avvisano il report; togli il meta ricalcola la PSD-01", () => {
-    assert.match(sorgenteFoto, /await me\.proponiFixFoto\(box, "Modifiche salvate\. Applicare il Fix Foto automatico\?"\);\n\n[^\n]*\n[^\n]*\n\s+await me\.avvisaReportDelBoxDellaScheda\(box\);/);
+    //L4: dopo il fix si va avanti con il box che la scheda segue (il fix puo' averlo rigruppato).
+    assert.match(sorgenteFoto, /await me\.proponiFixFoto\(box, "Modifiche salvate\. Applicare il Fix Foto automatico\?"\);\n(?:\s*\/\/[^\n]*\n)*\s*if \(me\.refSelected != null && me\.refSelected\.item != null && me\.refSelected\.item\.isValid\) \{\s*box = me\.refSelected\.item;\s*\}\n\n[^\n]*\n[^\n]*\n\s+await me\.avvisaReportDelBoxDellaScheda\(box\);/);
     const porta = metodo(sorgenteFoto, "async aggiornaIstantaConFotoDelBox(");
     assert.match(porta, /me\.aggiornaSegnalazioniFotoDelBox\(me\.refSelected != null \? me\.refSelected\.item : null, \{ soloTogliere: true \}\);/);
     assert.match(porta, /if \(schedaRiscaricata\) \{\n[^\n]*\n\s+await me\.avvisaReportDelBoxDellaScheda\(null\);/);

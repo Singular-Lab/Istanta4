@@ -3760,6 +3760,8 @@ const schedaRef = {
             //Lo stesso passaggio che usa il salvataggio delle modifiche: il contenuto e' gia'
             //nella forma a tag di stile di carattere.
             TestoTag.applicaTagStringToInndTextFrame(campo, contenuto, box.geometricBounds);
+            //L4: la TTG-01 della descrizione esce dal bollino se gli stili ora ci sono.
+            this.togliStiliMancantiRisolti(box, [campo]);
             messaggioUtente("Descrizione allineata al dato del server", "success", false, 3);
 
             //La schermata di edit legge il box: dopo averlo cambiato va rifatta, altrimenti
@@ -5367,6 +5369,8 @@ const schedaRef = {
             req.idLavRec = this.idLavRecDelBoxAperto();
 
             //creiamo una funzione richiamabile
+            //L4: i campi che il Salva riscrive con i tag di stile, per la TTG-01 (togliStiliMancantiRisolti).
+            let campiRiscrittiConTag = [];
             let applicaCambiStrutturali = function () {
                 var originFile = readFile(Utility.percorsoListaKit(idKitLavorazione));
                 if (originFile == null) {
@@ -5416,6 +5420,7 @@ const schedaRef = {
 
                         //il testo è in formato <stile>testo</stile><stile>testo2</stile>
                         TestoTag.applicaTagStringToInndTextFrame(field, descr, box.geometricBounds);
+                        campiRiscrittiConTag.push(field);
                     }
                     //I20-1140: come dopo il salvataggio di primarie e secondarie, la scheda riscaricata si
                     //confronta col box: tipo di box cambiato, si reimpagina; dati non piu' allineati (per
@@ -5432,12 +5437,16 @@ const schedaRef = {
                             //IST-664: il box rifatto il report lo sa gia' dalla reimpaginazione; quello
                             //solo salvato glielo dice la scheda, prima di ricaricarsi.
                             if (!rifatto) {
+                                //L4: prima, la TTG-01 della descrizione riscritta, se gli stili ora ci sono.
+                                me.togliStiliMancantiRisolti(me.refSelected != null && me.refSelected.item != null ? me.refSelected.item : box, campiRiscrittiConTag);
                                 await me.avvisaReportDeiBoxRifatti([me.refSelected != null && me.refSelected.item != null ? me.refSelected.item : box], "scheda");
                             }
                             me.initSchedaRef(me.refSelected);
                         });
                         return;
                     }
+                    //L4: la TTG-01 della descrizione riscritta, se gli stili ora ci sono.
+                    me.togliStiliMancantiRisolti(box, campiRiscrittiConTag);
                     //Ricarico la scheda ref
                     //Probabilmente è necessario verificare lo stato della selezione (Questo se nella sciagurata ipotesi, tra il click di Salva modifiche e la fine dell'operazione l'utente cambia follemente la selezione)
                     me.initSchedaRef(me.refSelected);
@@ -6422,6 +6431,49 @@ const schedaRef = {
         catch (e) {
             console.error("Code SRF-205 Viste delle segnalazioni non avvisate: " + e);
             return false;
+        }
+    },
+
+    /// L4: dopo che la scheda ha riscritto con i tag di stile dei campi del box (Usa quella del server,
+    /// Scegli quella del server, Salva della descrizione), la TTG-01 di quei campi esce dal bollino se
+    /// tutti gli stili che nomina ora si trovano nel documento: il testo e' stato appena scritto con loro.
+    /// Fuori dall'impaginazione si toglie soltanto: una TTG-01 nuova non entra. Le TTG-01 degli altri
+    /// campi, o senza campo, restano. campi: i riquadri riscritti. Se le voci cambiano la scheda segue il
+    /// box e rilegge le voci, e con lei la schermata e il report aperto. Restituisce il box. Non lancia.
+    togliStiliMancantiRisolti(box, campi) {
+        try {
+            const riquadri = (Array.isArray(campi) ? campi : []).filter(c => c != null && c.isValid !== false);
+            if (box == null || !box.isValid || riquadri.length === 0 || this.segnalazioniDisattivate()) {
+                return box;
+            }
+            const SegnalazioniDelBox = require('./segnalazioni/segnalazioni');
+            const perCampo = {};
+            riquadri.forEach(r => { perCampo[String(r.label || "").split("$")[0]] = r; });
+            const ancoraVere = SegnalazioniDelBox.leggiDalBox(box).filter(voce => {
+                const mancanti = SegnalazioniDelBox.stiliMancantiDellaVoce(voce);
+                if (mancanti == null) {
+                    return false;
+                }
+                const riquadro = perCampo[mancanti.campo];
+                if (mancanti.campo === "" || riquadro == null) {
+                    return true;
+                }
+                const preferite = TestoTag.cartelleDelBoxDi(riquadro);
+                return !mancanti.stili.every(stile => !!TestoTag.parseStile(stile, false, preferite));
+            });
+            const esito = SegnalazioniDelBox.togliVociNonPiuVere(box, [SegnalazioniDelBox.CODICE_STILI_MANCANTI], ancoraVere);
+            const dopo = esito.box != null ? esito.box : box;
+            if (esito.cambiate) {
+                if (dopo !== box) {
+                    this.seguiBoxRicostruito(dopo);
+                }
+                this.rileggiSegnalazioniDellaScheda(dopo);
+            }
+            return dopo;
+        }
+        catch (e) {
+            console.error("Code SRF-210 Stili mancanti del bollino non ricontrollati: " + e);
+            return box;
         }
     },
 
@@ -8135,6 +8187,8 @@ const schedaRef = {
                 return;
             }
             TestoTag.applicaTagStringToInndTextFrame(campo, campoCompilato.content, box.geometricBounds);
+            //L4: la TTG-01 del campo esce dal bollino se gli stili ora ci sono.
+            this.togliStiliMancantiRisolti(box, [campo]);
             messaggioUtente("Campo " + campoCompilato.labelName + " allineato al dato del server", "success", false, 3);
             //La schermata di edit e la preanalisi leggono il box: si rifanno, come dopo la descrizione.
             this.dimenticaSegnalazioni();

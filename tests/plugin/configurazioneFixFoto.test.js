@@ -378,7 +378,9 @@ test("all'impaginazione lavorazioni e modo del box decidono se e quale fix fare"
     const indexNew = senzaCommenti(leggiFileDelPlugin("indexNew.js"));
     assert.match(indexNew, /boxImpaginato = SistemazioneFoto\.sistemaFotoAllImpaginazione\(boxImpaginato, itemRef, tipoLavorazione\);/);
     const reperimento = senzaCommenti(leggiFileDelPlugin("reperimentoFoto/reperimentoFoto.js"));
-    assert.match(reperimento, /var referenzaFixFoto = await referenzaDelBox\(boxImpaginato\);\s*boxImpaginato = SistemazioneFoto\.sistemaFotoAllImpaginazione\(boxImpaginato, referenzaFixFoto,\s*ficoProcess\.getTipoLavorazioneCorrente\(\)\);/);
+    //L4: il ricollega passa dal fix con le sue voci (conVociDelFixFoto), sullo stesso box.
+    assert.match(reperimento, /var referenzaFixFoto = await referenzaDelBox\(boxImpaginato\);\s*const boxDaSistemare = boxImpaginato;\s*const sistema = function \(\) \{\s*return SistemazioneFoto\.sistemaFotoAllImpaginazione\(boxDaSistemare, referenzaFixFoto,\s*ficoProcess\.getTipoLavorazioneCorrente\(\)\);\s*\};/);
+    assert.match(reperimento, /const esitoFix = conVociDelFixFoto\(boxImpaginato, sistema\);\s*boxImpaginato = esitoFix\.box;/);
     for (const sorgente of [indexNew, reperimento]) {
         assert.doesNotMatch(sorgente, /fixFotoDellAgenzia|setCustomFixFoto/);
     }

@@ -310,10 +310,12 @@ test("Coop: senza l'etichetta, in un altro box, nel PoP o senza referenza resta 
 
 test("il Fix foto manuale e la proposta dopo Foto P/S passano la referenza del box", () => {
     const indexNew = senzaCommenti(leggiFileDelPlugin("indexNew.js"));
-    assert.match(indexNew, /buttonText: "Fix foto",\s*buttonCallback: async function \(\) \{[\s\S]*?var referenza = await referenzaDelBox\(currentElement\);\s*SistemazioneFoto\.sistemaFotoDelBox\(currentElement, referenza\);/);
+    assert.match(indexNew, /buttonText: "Fix foto",\s*buttonCallback: async function \(\) \{[\s\S]*?var referenza = await referenzaDelBox\(currentElement\);\s*var esitoFix = conVociDelFixFoto\(currentElement, function \(\) \{\s*return SistemazioneFoto\.sistemaFotoDelBox\(currentElement, referenza\);/);
 
+    //L4: la proposta passa dal fix con le sue voci; senza conVociDelFixFoto fa il fix come prima.
     const schedaFoto = senzaCommenti(leggiFileDelPlugin("reperimentoFoto/schedaFoto.js"));
-    assert.match(schedaFoto, /var referenza = await referenzaDelBox\(box\);\s*SistemazioneFoto\.sistemaFotoDelBox\(box, referenza\);/);
+    assert.match(schedaFoto, /var referenza = await referenzaDelBox\(box\);\s*if \(typeof conVociDelFixFoto === "function"\) \{\s*var esitoFix = conVociDelFixFoto\(box, function \(\) \{\s*return SistemazioneFoto\.sistemaFotoDelBox\(box, referenza\);/);
+    assert.match(schedaFoto, /else \{\s*SistemazioneFoto\.sistemaFotoDelBox\(box, referenza\);\s*\}/);
     assert.doesNotMatch(schedaFoto, /SistemazioneFoto\.fixFoto\(box, obs\.candidate, obs\.obstacles\)/);
 });
 

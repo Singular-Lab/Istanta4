@@ -265,7 +265,8 @@ test("IST-664: \"Usa quella del server\" (descrizione e campo) e il Salva senza 
     assert.match(metodo(scheda, "async applicaDescrizioneDaServer()"), dopoLaScheda);
     assert.match(metodo(scheda, "async applicaCampoDaServer(diff)"), dopoLaScheda);
     //Il box rifatto dal Salva lo avvisa gia' la reimpaginazione (reimpaginaPagina): una volta sola.
-    assert.match(scheda, /if \(!rifatto\) \{\s*await me\.avvisaReportDeiBoxRifatti\(\[[^\]]+\], "scheda"\);\s*\}\s*me\.initSchedaRef\(me\.refSelected\);/);
+    //L4: prima del report, la TTG-01 della descrizione riscritta (togliStiliMancantiRisolti).
+    assert.match(scheda, /if \(!rifatto\) \{\s*(?:\/\/[^\n]*\n\s*)*me\.togliStiliMancantiRisolti\([^;]+\);\s*await me\.avvisaReportDeiBoxRifatti\(\[[^\]]+\], "scheda"\);\s*\}\s*me\.initSchedaRef\(me\.refSelected\);/);
 });
 
 /* ---- Report Integrita': il canale leggero ---- */

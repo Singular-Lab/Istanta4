@@ -1221,7 +1221,13 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_REF_FIELD_SELECTED, asy
                 //TASK-99de57d1: con la referenza del box, cosi' le regole che la guardano valgono
                 //anche qui: un BOX_STD FRESCHISSIMI di Coop torna a tutto box.
                 var referenza = await referenzaDelBox(currentElement);
-                SistemazioneFoto.sistemaFotoDelBox(currentElement, referenza);
+                //L4: le CSF-12/19/27 che il fix non produce piu' escono dal bollino, e le viste lo sanno.
+                var esitoFix = conVociDelFixFoto(currentElement, function () {
+                    return SistemazioneFoto.sistemaFotoDelBox(currentElement, referenza);
+                });
+                if (esitoFix.cambiate) {
+                    avvisaVisteDelleVociTolte([esitoFix.box]);
+                }
             }
         }];
 
@@ -5941,6 +5947,66 @@ function finalizzaSegnalazioni(reportImpaginazioneObj = { segnalazioni: [] }, co
     //svuotiamo le segnalazioni
     segnalazioniBoxImpaginato = [];
     return boxImpaginato;
+}
+
+/// L4: le segnalazioni del Fix foto quando non sa disporre le foto: nessuna configurazione per quel
+/// numero di foto (CSF-12), base mancante (CSF-19), misure non valide (CSF-27).
+const CODICI_DEL_FIX_FOTO = ["CSF-12", "CSF-19", "CSF-27"];
+
+/// L4: il Fix foto fuori dall'impaginazione (dalla scheda, dal pulsante sul campo foto, dal ricollega
+/// foto massivo). All'impaginazione le sue segnalazioni le chiude finalizzaSegnalazioni; qui nessuno lo
+/// faceva, e quelle del bollino restavano anche dopo un fix riuscito. Le segnalazioni del fix si
+/// raccolgono a parte e la lista di prima torna com'era; poi dal bollino si tolgono le CSF-12/19/27
+/// che il fix non ha piu' prodotto. Fuori dall'impaginazione non se ne aggiungono. esegui fa il fix e
+/// puo' restituire il box. Restituisce { box, cambiate }; se il fix lancia, la lista torna com'era e
+/// l'errore passa a chi chiama.
+function conVociDelFixFoto(box, esegui) {
+    const listaDiPrima = segnalazioniBoxImpaginato;
+    segnalazioniBoxImpaginato = [];
+    let dopo = box;
+    let nate = [];
+    try {
+        const risultato = esegui();
+        if (risultato != null && typeof risultato === "object" && risultato.isValid === true) {
+            dopo = risultato;
+        }
+        nate = segnalazioniBoxImpaginato.map(s => etichettaSegnalazioni.daSegnalazione(s));
+    }
+    finally {
+        segnalazioniBoxImpaginato = listaDiPrima;
+    }
+    try {
+        if (dopo == null || !dopo.isValid || SchermataSegnalazioni.disattivate()) {
+            return { box: dopo, cambiate: false };
+        }
+        return Segnalazioni.togliVociNonPiuVere(dopo, CODICI_DEL_FIX_FOTO, nate);
+    }
+    catch (e) {
+        console.error("Code IDX-262 Segnalazioni del Fix foto non ricontrollate: " + e);
+        return { box: dopo, cambiate: false };
+    }
+}
+
+/// L4: dopo un'operazione fuori dall'impaginazione che ha tolto voci dal bollino di alcuni box, la
+/// schermata delle segnalazioni rilegge una volta le pagine di quei box e il Report Integrita' aperto
+/// rilegge le loro voci (canale leggero). boxes: i box le cui voci sono cambiate. Non lancia.
+function avvisaVisteDelleVociTolte(boxes) {
+    try {
+        const cambiati = (Array.isArray(boxes) ? boxes : []).filter(b => b != null && b.isValid);
+        if (cambiati.length === 0) {
+            return;
+        }
+        const pagine = [...new Set(cambiati.map(b => b.parentPage != null ? b.parentPage.name : null).filter(p => p != null))];
+        if (pagine.length > 0) {
+            SchermataSegnalazioni.controllaPagine(pagine);
+        }
+        if (typeof ReportIntegrita !== "undefined" && ReportIntegrita != null && typeof ReportIntegrita.vociDelBoxCambiate === "function") {
+            cambiati.forEach(b => ReportIntegrita.vociDelBoxCambiate(b));
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-263 Viste delle segnalazioni non avvisate: " + e);
+    }
 }
 
 /// A fine impaginazione scrive tutte le segnalazioni raccolte in un file di testo nella
