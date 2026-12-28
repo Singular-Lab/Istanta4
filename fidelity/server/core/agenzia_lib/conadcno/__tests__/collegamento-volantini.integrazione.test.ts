@@ -15,6 +15,15 @@ describe('collegamento CONAD CNO sul database', () => {
       .toBe(`/volantini/attivi?area=${kit.idArea}`);
   });
 
+  it('ricava il periodo dai volantini pubblicati di una promozione conclusa', async () => {
+    const kit = await creaKitRuntime({ nomePromo: 'P2620_KIT_TOSCANA', statoPromo: 'ARCHIVIATA' });
+    const ambito = { idGdo: kit.idGdo };
+
+    expect(await paginaCollegamentoVolantini({ codicePromo: 'P2620' }, ambito)).toBe(`/volantini/promozioni/${kit.idPromo}`);
+    expect(await paginaCollegamentoVolantini({ codiceArea: 'TO' }, ambito)).toBe(`/volantini/storico?area=${kit.idArea}`);
+    expect(await paginaCollegamentoVolantini({ codicePromo: 'P262' }, ambito)).toBe('/volantini/storico?cerca=P262');
+  });
+
   it('non trova promozioni di un\'altra GDO, eliminate, senza kit pubblicati o solo POP', async () => {
     const altra = await creaKitRuntime({ nomePromo: 'P2620_KIT_TOSCANA' });
     const idGdo = await creaGdo();

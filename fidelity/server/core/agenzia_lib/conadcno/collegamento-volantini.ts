@@ -84,17 +84,24 @@ function filtriDa(righe: readonly RigaCollegamento[], { codiceCanale, codiceArea
   };
 }
 
-/** Volantini Attivi con i parametri indicati, come li legge la vista (?cerca=&canale=&area=). */
-function volantiniAttivi(parametri: Record<string, string | undefined>): string {
+/** Il primo periodo, nell'ordine di ORDINE_PERIODI, che ha una delle righe; senza righe gli Attivi. */
+const periodoDelleRighe = (righe: readonly RigaCollegamento[]): PeriodoConsultazione =>
+  ORDINE_PERIODI.find(periodo => righe.some(riga => periodoConsultazioneDellaPromo(riga.stato_promo) === periodo)) ?? 'attivi';
+
+/** La vista Volantini del periodo con i parametri indicati, come li legge (?cerca=&canale=&area=). */
+function vistaVolantini(periodo: PeriodoConsultazione, parametri: Record<string, string | undefined> = {}): string {
   const query = new URLSearchParams();
   for (const [nome, valore] of Object.entries(parametri)) {
     if (valore) query.set(nome, valore);
   }
   const testo = query.toString();
-  return `${percorsoVolantini('attivi')}${testo ? `?${testo}` : ''}`;
+  return `${percorsoVolantini(periodo)}${testo ? `?${testo}` : ''}`;
 }
 
-/** La pagina di Fidelity, sempre interna, a cui portano i codici del collegamento. */
+/**
+ * La pagina di Fidelity, sempre interna, a cui portano i codici del collegamento. Chi compone il
+ * collegamento non conosce il periodo della promozione: lo si ricava qui dai volantini pubblicati.
+ */
 export async function paginaCollegamentoVolantini(
   codici: CodiciCollegamentoVolantini,
   ambito: AmbitoGdo,
@@ -102,13 +109,19 @@ export async function paginaCollegamentoVolantini(
 ): Promise<string> {
   const { codicePromo, codiceCanale, codiceArea } = codici;
   if (!codicePromo) {
-    if (!codiceCanale && !codiceArea) return volantiniAttivi({});
-    const { idCanale, idArea } = filtriDa(await leggi(ambito), codici);
-    return volantiniAttivi({ canale: idCanale, area: idArea });
+    if (!codiceCanale && !codiceArea) return vistaVolantini('attivi');
+    const pubblicate = await leggi(ambito);
+    const { idCanale, idArea } = filtriDa(pubblicate, codici);
+    // Nessun codice riconosciuto: la vista non e' filtrata, quindi nessun periodo da cercare
+    if (!idCanale && !idArea) return vistaVolantini('attivi');
+    const conFiltri = pubblicate.filter(riga => (!idCanale || riga.id_canale === idCanale) && (!idArea || riga.id_area === idArea));
+    return vistaVolantini(periodoDelleRighe(conFiltri), { canale: idCanale, area: idArea });
   }
 
-  const righe = (await leggi(ambito, codicePromo)).filter(riga => corrispondeAlCodice(riga.nome_promo, codicePromo));
-  if (righe.length === 0) return volantiniAttivi({ cerca: codicePromo });
+  // Le promozioni con il codice nel nome: le trova anche la ricerca della vista
+  const simili = await leggi(ambito, codicePromo);
+  const righe = simili.filter(riga => corrispondeAlCodice(riga.nome_promo, codicePromo));
+  if (righe.length === 0) return vistaVolantini(periodoDelleRighe(simili), { cerca: codicePromo });
 
   // Con piu' promozioni dello stesso codice valgono quelle che hanno un volantino del canale e dell'area chiesti
   const conVolantino = righe.filter(riga =>
