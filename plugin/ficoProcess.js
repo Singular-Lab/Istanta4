@@ -1001,10 +1001,13 @@ const FicoProcess=
             inAvvio: false
         };
         $("#sceltaMascheraTitolo").text(meta.maschera.titolo || meta.titolo || "Kit maschera");
-        //Un solo gestore delegato del clic sul contenitore (in UXP il clic delegato arriva): le righe si ridisegnano
-        //a ogni mossa. Azione, asse e guid si leggono con attr, la decisione la prende lo stato, non il DOM.
-        $("#sceltaMascheraMembri").off("click").on("click", "input", function () {
-            me.mossaSceltaMaschera($(this).attr("data-azione"), $(this).attr("data-asse"), $(this).attr("data-guid"));
+        //Un solo gestore delegato sul contenitore: le righe si ridisegnano a ogni mossa. Azione, asse e guid si
+        //leggono con attr, la decisione la prende lo stato, non il DOM.
+        //TASK-fa294d39: si ascolta change, non click. In UXP il clic su un radio manda solo input e change (provato
+        //in console): con click il pallino si spostava a video ma il pilota restava il primo spuntato. this.checked
+        //e' lo stato del controllo a video, che KitProxy.mossa applica senza invertire.
+        $("#sceltaMascheraMembri").off("click change").on("change", "input", function () {
+            me.mossaSceltaMaschera($(this).attr("data-azione"), $(this).attr("data-asse"), $(this).attr("data-guid"), this.checked === true);
         });
         this.disegnaSceltaMaschera();
         $("#kitRicercaResult").css("display", "none");
@@ -1012,19 +1015,14 @@ const FicoProcess=
     },
 
     /// TASK-2a519749: una casella o un radio della finestra di avvio: spunta/togli un membro o scegli il pilota.
-    mossaSceltaMaschera:function(azione, asse, guid)
+    /// TASK-fa294d39: acceso e' lo stato del controllo a video (dal change); la mossa la decide KitProxy.mossa.
+    mossaSceltaMaschera:function(azione, asse, guid, acceso)
     {
         let scelta = this.sceltaMascheraCorrente;
         if (scelta == null || scelta.inAvvio) {
             return;
         }
-        if (azione === "spunta") {
-            let membro = (scelta.stato[asse] || []).find(m => m.guid === guid);
-            scelta.stato = KitProxy.spunta(scelta.stato, asse, guid, !(membro != null && membro.spuntato));
-        }
-        else if (azione === "pilota") {
-            scelta.stato = KitProxy.scegliPilota(scelta.stato, asse, guid);
-        }
+        scelta.stato = KitProxy.mossa(scelta.stato, azione, asse, guid, acceso);
         this.disegnaSceltaMaschera();
     },
 
@@ -1127,7 +1125,7 @@ const FicoProcess=
             return;
         }
         this.sceltaMascheraCorrente = null;
-        $("#sceltaMascheraMembri").off("click").empty();
+        $("#sceltaMascheraMembri").off("click change").empty();
         $("#sceltaMascheraMessaggio").text("");
         $("#sceltaMascheraKit").css("display", "none");
         $("#kitRicercaResult").css("display", "block");

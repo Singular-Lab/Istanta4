@@ -406,7 +406,7 @@ test("Avvia manda il POST iniziaLavorazioneMaschera in JSON e, riuscito, continu
 });
 
 test("la finestra di avvio: stato fuori dal DOM, niente alert/confirm, niente letture di stile", () => {
-    const metodi = ["apriSceltaMaschera:function(elemento, meta)", "mossaSceltaMaschera:function(azione, asse, guid)",
+    const metodi = ["apriSceltaMaschera:function(elemento, meta)", "mossaSceltaMaschera:function(azione, asse, guid, acceso)",
         "disegnaSceltaMaschera:function(messaggioServer = null)", "avviaKitMaschera:function()", "chiudiSceltaMaschera:function()",
         "mostraPropagazioneKitProxy: function (titoloExport, azzera = true)", "scegliPropagazioneKitProxy: function (propagazione)",
         "disegnaPropagazioneKitProxy: function ()"].map(corpoMetodo).join("\n");
@@ -476,4 +476,105 @@ test("la scelta Solo pilota / Propaga su tutti: nascosta, senza preselezione, ag
     assert.match(mostra, /\$\("#rigaPropagazioneKitProxy"\)\.css\("display", chiede \? "flex" : "none"\);/);
     const scelta = FICO.substring(FICO.indexOf("selezionatoTipoDiExport: function"), FICO.indexOf("creaBannerAvviso: function"));
     assert.ok(scelta.includes("this.mostraPropagazioneKitProxy(res.valido && objTipoExport != null ? objTipoExport.titolo : null);"));
+});
+
+/* ---- TASK-fa294d39: caselle e radio della finestra di avvio, dall'evento change ---- */
+/* In UXP il clic su un radio manda solo input e change, mai click (provato in console): la finestra ascoltava
+ * click, il pallino si spostava a video ma il pilota restava il primo spuntato e Avvia mandava quello. */
+
+test("mossa: un radio acceso sceglie il pilota, lo stesso evento ripetuto non cambia niente", () => {
+    const prima = KitProxy.statoIniziale(MASCHERA_DOPPIA, PRESENTI);
+    assert.strictEqual(prima.pilotaCanale, "c-cn");
+    const dopo = KitProxy.mossa(prima, "pilota", "canali", "c-cy", true);
+    assert.strictEqual(dopo.pilotaCanale, "c-cy");
+    assert.deepStrictEqual(KitProxy.mossa(dopo, "pilota", "canali", "c-cy", true), dopo);
+    assert.strictEqual(prima.pilotaCanale, "c-cn", "la mossa non tocca lo stato di partenza");
+});
+
+test("mossa: un radio spento, o su un membro non spuntato, non cambia il pilota", () => {
+    let stato = KitProxy.statoIniziale(MASCHERA_DOPPIA, PRESENTI);
+    assert.strictEqual(KitProxy.mossa(stato, "pilota", "canali", "c-cy", false).pilotaCanale, "c-cn");
+    stato = KitProxy.mossa(stato, "spunta", "canali", "c-cy", false);
+    assert.strictEqual(KitProxy.mossa(stato, "pilota", "canali", "c-cy", true).pilotaCanale, "c-cn", "CY non e' spuntato");
+    assert.strictEqual(KitProxy.mossa(stato, "pilota", "canali", "c-es", true).pilotaCanale, "c-cn", "ES e' disattivo");
+    assert.deepStrictEqual(KitProxy.mossa(stato, "sconosciuta", "canali", "c-cy", true), stato);
+});
+
+test("mossa: la casella segue lo stato a video, senza invertire; spento il pilota, passa al primo spuntato", () => {
+    let stato = KitProxy.statoIniziale(MASCHERA_DOPPIA, PRESENTI);
+    stato = KitProxy.mossa(stato, "spunta", "canali", "c-cy", true);
+    assert.deepStrictEqual(vista(stato, "canali"), [["c-cn", true, true], ["c-cy", true, true], ["c-es", false, false]],
+        "una casella gia' spuntata accesa di nuovo resta spuntata");
+    stato = KitProxy.mossa(stato, "spunta", "canali", "c-cn", false);
+    stato = KitProxy.mossa(stato, "spunta", "canali", "c-cn", false);
+    assert.deepStrictEqual(KitProxy.spuntati(stato, "canali"), ["c-cy"], "spenta due volte resta spenta");
+    assert.strictEqual(stato.pilotaCanale, "c-cy", "il pilota tolto passa al primo spuntato rimasto");
+    stato = KitProxy.mossa(stato, "spunta", "canali", "c-es", true);
+    assert.deepStrictEqual(KitProxy.spuntati(stato, "canali"), ["c-cy"], "un membro disattivo non si spunta");
+});
+
+/// La finestra di avvio presa dal sorgente (apriSceltaMaschera, mossaSceltaMaschera, disegnaSceltaMaschera,
+/// sigleKitProxy), con un jQuery finto che registra i gestori delegati e un controllo finto per $(this).
+function finestraDiAvvio() {
+    const gestori = {};
+    const pagina = { membri: "", messaggio: "", avviaAttivo: null };
+    const $ = (selettore) => {
+        if (selettore != null && typeof selettore === "object") {
+            return { attr: (nome) => selettore.attributi[nome] };
+        }
+        const w = {
+            val: () => "promo-1",
+            text: (testo) => { if (selettore === "#sceltaMascheraMessaggio") { pagina.messaggio = testo; } return w; },
+            off: (eventi) => { String(eventi).split(" ").forEach(e => delete gestori[e]); return w; },
+            on: (evento, figli, fn) => { gestori[evento] = { figli: figli, fn: fn }; return w; },
+            html: (html) => { if (selettore === "#sceltaMascheraMembri") { pagina.membri = html; } return w; },
+            css: () => w,
+            empty: () => w,
+            removeAttr: () => { pagina.avviaAttivo = true; return w; },
+            attr: () => { pagina.avviaAttivo = false; return w; }
+        };
+        return w;
+    };
+    const metodo = (intestazione) => {
+        const testo = corpoMetodo(intestazione);
+        const parametri = testo.substring(testo.indexOf("(") + 1, testo.indexOf(")"));
+        return new Function("$", "KitProxy", "return function(" + parametri + ")" + testo.substring(testo.indexOf("{")) + ";")($, KitProxy);
+    };
+    const oggetto = {
+        listaPromoAperte: [{ guidID: "promo-1", promoTracciatis: TRACCIATI }],
+        sourceCanali: CANALI,
+        sourceAree: AREE,
+        apriSceltaMaschera: metodo("apriSceltaMaschera:function(elemento, meta)"),
+        mossaSceltaMaschera: metodo("mossaSceltaMaschera:function(azione, asse, guid, acceso)"),
+        disegnaSceltaMaschera: metodo("disegnaSceltaMaschera:function(messaggioServer = null)"),
+        sigleKitProxy: metodo("sigleKitProxy:function()")
+    };
+    /// Come fa UXP al clic su una casella o un radio: solo change sul contenitore, con il controllo come this.
+    const cambia = (azione, asse, guid, acceso) => gestori.change.fn.call({
+        attributi: { "data-azione": azione, "data-asse": asse, "data-guid": guid }, checked: acceso
+    });
+    return { oggetto, gestori, pagina, cambia };
+}
+
+test("finestra di avvio: con il solo change, come in UXP, Avvia manda il pilota e i membri scelti a video", () => {
+    const { oggetto, gestori, pagina, cambia } = finestraDiAvvio();
+    oggetto.apriSceltaMaschera({ guidId: "d-1" }, { titolo: "Promo SS/LA", maschera: MASCHERA_CANALE });
+    assert.ok(gestori.change != null && gestori.change.figli === "input", "la finestra ascolta change sugli input");
+    assert.strictEqual(gestori.click, undefined, "click in UXP non arriva dai radio: non si ascolta");
+    assert.strictEqual(oggetto.sceltaMascheraCorrente.stato.pilotaCanale, "c-cn", "all'apertura il pilota e' il primo spuntato");
+
+    cambia("pilota", "canali", "c-cy", true);
+    let corpo = KitProxy.payloadAvvio("promo-1", "d-1", oggetto.sceltaMascheraCorrente.stato);
+    assert.deepStrictEqual([corpo.canali, corpo.pilotaCanale, corpo.pilotaArea], [["c-cn", "c-cy"], "c-cy", "a-la"]);
+    assert.match(pagina.membri, /data-azione="pilota" data-asse="canali" data-guid="c-cy" checked>/, "ridisegnata col pilota nuovo");
+    assert.strictEqual(pagina.avviaAttivo, true);
+
+    cambia("spunta", "canali", "c-cy", false);
+    corpo = KitProxy.payloadAvvio("promo-1", "d-1", oggetto.sceltaMascheraCorrente.stato);
+    assert.deepStrictEqual([corpo.canali, corpo.pilotaCanale], [["c-cn"], "c-cn"], "tolta la spunta al pilota, passa a CN");
+});
+
+test("finestra di avvio: chiudendola si staccano anche i gestori di change", () => {
+    assert.match(corpoMetodo("chiudiSceltaMaschera:function()"), /\$\("#sceltaMascheraMembri"\)\.off\("click change"\)\.empty\(\);/);
+    assert.doesNotMatch(corpoMetodo("apriSceltaMaschera:function(elemento, meta)"), /\.on\("click"/);
 });

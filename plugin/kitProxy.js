@@ -177,6 +177,23 @@ const KitProxy = {
         return nuovo;
     },
 
+    /// TASK-fa294d39: una casella o un radio della finestra di avvio, dall'evento change. In UXP il clic su un
+    /// radio manda solo input e change, mai click (provato in console), e la finestra ascoltava click: il pallino
+    /// si spostava a video ma il pilota restava il primo spuntato. acceso e' lo stato del controllo a video
+    /// (this.checked):
+    ///   - "spunta": il membro diventa spuntato o no come la casella, invece di invertire lo stato di prima;
+    ///   - "pilota": un radio acceso sceglie il pilota (solo fra gli spuntati); un radio spento non cambia niente.
+    /// Lo stesso evento ripetuto da' lo stesso stato. Restituisce uno stato nuovo.
+    mossa(stato, azione, asse, guid, acceso) {
+        if (azione === "spunta") {
+            return this.spunta(stato, asse, guid, acceso === true);
+        }
+        if (azione === "pilota" && acceso === true) {
+            return this.scegliPilota(stato, asse, guid);
+        }
+        return this.copia(stato);
+    },
+
     copia(stato) {
         return {
             canali: (stato.canali || []).map(m => Object.assign({}, m)),
