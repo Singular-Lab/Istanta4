@@ -14,8 +14,9 @@ import { AuditLogService } from '../services/AuditLogService';
 /**
  * Apre la sessione di un utente riconosciuto da un fornitore esterno (OIDC o SAML),
  * dopo che AgenziaLib lo ha individuato e lo stato dell'account e' stato verificato.
+ * `azioneAudit` distingue nel registro audit gli accessi che non partono dalla pagina di login.
  */
-export async function apriSessioneEsterna(req: Request, parsed: ParsedOIDCUtente): Promise<void> {
+export async function apriSessioneEsterna(req: Request, parsed: ParsedOIDCUtente, azioneAudit?: string): Promise<void> {
   // Rigenera la sessione per prevenire session fixation
   await new Promise<void>((resolve, reject) => {
     req.session.regenerate((err) => err ? reject(err) : resolve());
@@ -39,12 +40,13 @@ export async function apriSessioneEsterna(req: Request, parsed: ParsedOIDCUtente
   req.session.oidc_nonce = undefined;
   req.session.oidc_code_verifier = undefined;
   req.session.oidc_provider_code = undefined;
+  req.session.oidc_collegamento_volantini = undefined;
 
   await new Promise<void>((resolve, reject) => {
     req.session.save((err) => err ? reject(err) : resolve());
   });
 
-  AuditLogService.getInstance().loginSuccess(req, parsed.id, parsed.tipo_utente);
+  AuditLogService.getInstance().loginSuccess(req, parsed.id, parsed.tipo_utente, azioneAudit);
 }
 
 /**

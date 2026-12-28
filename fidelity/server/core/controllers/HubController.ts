@@ -5,7 +5,8 @@ import path from 'node:path';
 import { encryptString } from '../../../lib/encryption';
 import { HttpStatusCode, TIPO_UTENTI } from '../../../lib/enums';
 import { ExternalApiError, ForbiddenError } from '../../../lib/errors';
-import type { IAgenziaLib } from '../agenzia_lib/types';
+import { percorsoVolantini } from '../../../lib/consultazione/periodi';
+import type { CodiciCollegamentoVolantini, IAgenziaLib } from '../agenzia_lib/types';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
 import { uploadHubServiceDocuments, uploadHubServiceVideos } from '../config/multerConfig';
@@ -18,13 +19,15 @@ import type { IUserService } from '../interfaces/IUserService';
 import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { authRateLimiter } from '../middleware/rateLimiter';
-import { leggiContestoAccesso } from '../accessi/contestoAccesso';
+import { ambitoGdoDellaRichiesta, leggiContestoAccesso } from '../accessi/contestoAccesso';
 import { apriSessioneEsterna, redirectErroreAccessoEsterno } from '../accessi/sessioneEsterna';
 import { motivoRifiutoAccesso } from '../services/authProviders/configurazioneProvider';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { PERMESSI } from '../../../lib/accessi/catalogo';
+import type { AuthProvider } from '../models/auth_provider';
 import type { IAuthProviderRepository } from '../repositories/AuthProviderRepository';
 import { AuditLogService } from '../services/AuditLogService';
+import { calculateSessionTimeout } from '../session';
 import { buildHubUserContext, type HubUserContext } from '../services/hubRoleUtils';
 import { ServerUtils } from '../utils/ServerUtils';
 import { urlOlimpo } from '../utils/urlOlimpo';
@@ -65,6 +68,28 @@ function deriveAssetTitle(fileName: string): string {
   return normalized || fileName;
 }
 
+const LUNGHEZZA_MASSIMA_CODICE = 100;
+
+/** I codici del collegamento: testo non vuoto e non troppo lungo, altrimenti come se mancassero. */
+function codiciCollegamento(query: Request['query']): CodiciCollegamentoVolantini {
+  const codice = (valore: unknown): string | undefined => {
+    const testo = typeof valore === 'string' ? valore.trim() : '';
+    return testo !== '' && testo.length <= LUNGHEZZA_MASSIMA_CODICE && !testo.includes('\0') ? testo : undefined;
+  };
+  return {
+    codicePromo: codice(query.codicePromo),
+    codiceCanale: codice(query.codiceCanale),
+    codiceArea: codice(query.codiceArea),
+  };
+}
+
+/** C'e' un utente e non e' scaduto per inattivita', con la stessa regola di authMiddleware. */
+function sessioneValida(req: Request): boolean {
+  if (!req.session.id_utente) return false;
+  const ultimaAttivita = req.session.lastActivity ? new Date(req.session.lastActivity) : new Date();
+  return Date.now() - ultimaAttivita.getTime() <= calculateSessionTimeout(req.session.tipo_utente, ultimaAttivita);
+}
+
 /** Istanta e Correggo li gestisce Fidelity: l'inizializzazione li ricreerebbe al deploy successivo. */
 const SERVIZIO_GESTITO_NON_ELIMINABILE =
   'Servizio gestito da Fidelity: non si può eliminare, disattivalo';
@@ -99,6 +124,8 @@ export class HubController extends BaseController {
     // OIDC — flusso di autenticazione (pubblici)
     this.router.get('/auth/oidc/authorize/:codice', this.oidcAuthorize.bind(this));
     this.router.get('/auth/oidc/callback', this.oidcCallback.bind(this));
+    // Collegamento esterno di CONAD CNO verso i volantini: 404 per gli altri clienti
+    this.router.get('/auth/conadcno/volantini', this.collegamentoConadCno.bind(this));
     // Accesso di servizio: solo con link firmato (OIDC_FAKE_CALLBACK_SECRET),
     // generato con `yarn auth:link-servizio <email> [oid]`.
     this.router.get('/auth/oidc/fake-callback', authRateLimiter, this.oidcFakeCallback.bind(this));
@@ -174,35 +201,91 @@ export class HubController extends BaseController {
         return;
       }
 
-      const { params, code_verifier, nonce, state } = await this.oidcService.generateAuthorizeParams(provider);
-
-      // Salva in sessione per la callback
-      req.session.oidc_state = state;
-      req.session.oidc_nonce = nonce;
-      req.session.oidc_code_verifier = code_verifier;
-      req.session.oidc_provider_code = codice;
-
-      await new Promise<void>((resolve, reject) => {
-        req.session.save((err) => err ? reject(err) : resolve());
-      });
-
-      // Compone l'URL di autorizzazione completo
-      const authorizeUrl = new URL(params.authorize_url);
-      authorizeUrl.searchParams.set('client_id', params.client_id);
-      authorizeUrl.searchParams.set('response_type', 'code');
-      authorizeUrl.searchParams.set('redirect_uri', params.redirect_uri);
-      authorizeUrl.searchParams.set('scope', params.scope);
-      authorizeUrl.searchParams.set('state', params.state);
-      authorizeUrl.searchParams.set('nonce', params.nonce);
-      authorizeUrl.searchParams.set('code_challenge', params.code_challenge);
-      authorizeUrl.searchParams.set('code_challenge_method', params.code_challenge_method);
-      authorizeUrl.searchParams.set('response_mode', 'query');
-
-      this.sendResponse(res, HttpStatusCode.OK, { authorize_url: authorizeUrl.toString() });
+      const authorizeUrl = await this.avviaAccessoOidc(req, this.oidcService, provider);
+      this.sendResponse(res, HttpStatusCode.OK, { authorize_url: authorizeUrl });
     } catch (error) {
       log.error('[HubController] oidcAuthorize error:', error);
       this.handleError(res, error);
     }
+  }
+
+  /**
+   * Salva in sessione i dati del flusso OIDC e restituisce l'indirizzo di autorizzazione completo.
+   * Senza `collegamento` toglie quello di un accesso precedente non concluso: il ritorno e' l'hub.
+   */
+  private async avviaAccessoOidc(
+    req: Request,
+    oidcService: IOidcService,
+    provider: AuthProvider,
+    collegamento?: CodiciCollegamentoVolantini
+  ): Promise<string> {
+    const { params, code_verifier, nonce, state } = await oidcService.generateAuthorizeParams(provider);
+
+    req.session.oidc_state = state;
+    req.session.oidc_nonce = nonce;
+    req.session.oidc_code_verifier = code_verifier;
+    req.session.oidc_provider_code = provider.codice;
+    req.session.oidc_collegamento_volantini = collegamento;
+
+    await new Promise<void>((resolve, reject) => {
+      req.session.save((err) => err ? reject(err) : resolve());
+    });
+
+    const authorizeUrl = new URL(params.authorize_url);
+    authorizeUrl.searchParams.set('client_id', params.client_id);
+    authorizeUrl.searchParams.set('response_type', 'code');
+    authorizeUrl.searchParams.set('redirect_uri', params.redirect_uri);
+    authorizeUrl.searchParams.set('scope', params.scope);
+    authorizeUrl.searchParams.set('state', params.state);
+    authorizeUrl.searchParams.set('nonce', params.nonce);
+    authorizeUrl.searchParams.set('code_challenge', params.code_challenge);
+    authorizeUrl.searchParams.set('code_challenge_method', params.code_challenge_method);
+    authorizeUrl.searchParams.set('response_mode', 'query');
+    return authorizeUrl.toString();
+  }
+
+  // ─── Collegamento esterno CONAD CNO ────────────────────────
+
+  /**
+   * GET /api/auth/conadcno/volantini?codicePromo=&codiceCanale=&codiceArea= (tutti facoltativi).
+   * Con una sessione valida porta alla pagina dei volantini; altrimenti apre Microsoft Entra ID e
+   * alla pagina porta oidcCallback. Per gli altri clienti la risorsa non esiste.
+   */
+  private async collegamentoConadCno(req: Request, res: Response): Promise<void> {
+    try {
+      if (!this.agenziaLib?.paginaCollegamentoVolantini) {
+        this.sendResponse(res, HttpStatusCode.NOT_FOUND, { message: 'Risorsa non trovata' });
+        return;
+      }
+
+      const codici = codiciCollegamento(req.query);
+      if (sessioneValida(req)) {
+        res.redirect(await this.paginaDelCollegamento(req, res, codici));
+        return;
+      }
+
+      // Il primo metodo OIDC attivo, nell'ordine della pagina di login
+      const provider = (await this.authProviderRepository?.findAllActive())?.find(({ tipo }) => tipo === 'oidc');
+      if (!this.oidcService || !provider) {
+        res.redirect('/login?reason=oidc_error&message=OIDC+non+configurato');
+        return;
+      }
+      res.redirect(await this.avviaAccessoOidc(req, this.oidcService, provider, codici));
+    } catch (error) {
+      log.error('[HubController] collegamentoConadCno error:', error);
+      res.redirect(this.oidcErrorRedirect(error));
+    }
+  }
+
+  /** La pagina dei codici; se la lettura non riesce l'accesso resta valido e si apre Volantini Attivi. */
+  private async paginaDelCollegamento(req: Request, res: Response, codici: CodiciCollegamentoVolantini): Promise<string> {
+    try {
+      const pagina = await this.agenziaLib?.paginaCollegamentoVolantini?.(codici, await ambitoGdoDellaRichiesta(req, res));
+      if (pagina) return pagina;
+    } catch (error) {
+      log.error('[HubController] Collegamento CONAD CNO: pagina non ricavata dai codici', error);
+    }
+    return percorsoVolantini('attivi');
   }
 
   /**
@@ -286,12 +369,14 @@ export class HubController extends BaseController {
       // Un account disattivato o bloccato non apre la sessione: ForbiddenError -> reason=oidc_access_denied
       await this.userService.verificaAccountAttivo(parsed.id);
 
-      await apriSessioneEsterna(req, parsed);
+      // L'apertura della sessione la rigenera: i codici del collegamento si leggono prima
+      const collegamento = req.session.oidc_collegamento_volantini;
+      await apriSessioneEsterna(req, parsed, collegamento ? 'login_collegamento_conadcno' : undefined);
 
       log.info('[HubController] OIDC login riuscito', { userId: parsed.id, tipoUtente: parsed.tipo_utente });
 
-      // Redirect alla dashboard
-      res.redirect('/hub');
+      // Alla pagina del collegamento esterno, altrimenti alla dashboard
+      res.redirect(collegamento ? await this.paginaDelCollegamento(req, res, collegamento) : '/hub');
     } catch (error) {
       log.error('[HubController] oidcCallback error:', error);
       res.redirect(this.oidcErrorRedirect(error));

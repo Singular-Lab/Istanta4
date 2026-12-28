@@ -37,6 +37,8 @@ declare module 'express-session' {
         oidc_nonce?: string;
         oidc_code_verifier?: string;
         oidc_provider_code?: string;
+        // Codici del collegamento esterno CONAD CNO da cui e' partito l'accesso OIDC in corso
+        oidc_collegamento_volantini?: { codicePromo?: string; codiceCanale?: string; codiceArea?: string };
     }
 
     interface Session {
