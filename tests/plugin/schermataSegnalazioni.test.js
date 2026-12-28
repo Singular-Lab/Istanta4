@@ -1044,7 +1044,8 @@ test("I20-1116 lotto 2: la colonna si apre a pannello largo, si rilegge e segue 
     assert.match(schermataLotto2(), /if \(SchermataSegnalazioni\.formaSchermata\(\) === "colonna"\) \{\s*SchermataSegnalazioni\._apriColonna\(elenco\);\s*return true;\s*\}/);
     //Dopo un controllo da fuori (risoluzione dalla scheda, Reimpagina, documento aperto) la colonna si rilegge.
     assert.match(schermataLotto2(), /controllaPagine\(pagine\) \{[\s\S]*?SchermataSegnalazioni\._leggi\(pagine\);\s*SchermataSegnalazioni\._rileggiColonna\(\);/);
-    assert.match(schermataLotto2(), /controllaDocumento\(\) \{\s*SchermataSegnalazioni\._leggi\(null\);\s*SchermataSegnalazioni\._rileggiColonna\(\);/);
+    //Segnalazioni L2: durante un'operazione su piu' box la lettura del documento si rinvia alla fine.
+    assert.match(schermataLotto2(), /controllaDocumento\(\) \{\s*const rinvio = SchermataSegnalazioni\._rinvioAttivo\(\);\s*if \(rinvio != null\) \{\s*rinvio\.documento = true;\s*return;\s*\}\s*SchermataSegnalazioni\._leggi\(null\);\s*SchermataSegnalazioni\._rileggiColonna\(\);/);
     //Chi apre una schermata nuova chiude anche la colonna.
     assert.match(schermataLotto2(), /chiudiAperta\(\) \{[\s\S]*?SchermataSegnalazioni\.chiudiColonna\(false\);\s*\}/);
     //I20-1121: il guscio della colonna (titolo, conteggio accanto, X) lo fa vistaAffiancata.js; fra

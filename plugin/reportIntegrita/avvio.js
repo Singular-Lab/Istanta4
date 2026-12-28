@@ -659,7 +659,14 @@ const COME_RISOLTA = {
     risolvi: "Risolvi segnalazione",
     tornaInPagina: "Torna in pagina",
     reimpaginaPagina: "Reimpagina dalla pagina",
-    azioneSulBox: "Azione sul box"
+    azioneSulBox: "Azione sul box",
+    //Segnalazioni L2: le correzioni di Correggo (boxSistematiFuoriDalReport) e i box tolti dal Plugin
+    //(ReportIntegrita.boxTolteDalPlugin).
+    correggo: "Correzioni di Correggo",
+    eliminataDalTracciato: "Eliminata dal tracciato",
+    uscitaVolantino: "Uscita dal volantino",
+    raggruppata: "Raggruppata",
+    sgruppata: "Sgruppata"
 };
 
 /// IST-640: gli elenchi visibili da cui una riga sistemata passa fra i Risolti.

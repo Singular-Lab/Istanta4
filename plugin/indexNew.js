@@ -5559,6 +5559,8 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
     
     
         var pacchettiTerminati = 0;
+        //Segnalazioni L2: i box rifatti dal fix, per la schermata delle segnalazioni e il Report Integrita'.
+        var boxFixati = [];
 
         for (var k = 0; k < listItemDaFixare.length; k++) {
             var boxImpaginato = listItemDaFixare[k].box;
@@ -5596,6 +5598,7 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
                 //Le misure originali per il prossimo fix si prendono prima del bollino, come prima.
                 var misureDelBoxRifatto = boxImpaginato.geometricBounds;
                 boxImpaginato = finalizzaSegnalazioni(reportObj, codiceGruppo, boxImpaginato);
+                boxFixati.push(boxImpaginato);
 
                 //La scheda segue il box rifatto solo se era il suo. IST-454: prima prendeva qualunque box
                 //sistemato, e la scheda di un derivato mandava le sue decisioni alla riga dell'originale.
@@ -5625,6 +5628,21 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
         messaggioUtente("Code IDX-49 fixRef: Operazione completata con successo", "success", false, 3);
         
         stampaSegnalazioni(reportObj);
+
+        //Segnalazioni L2: senza aprire la schermata, le segnalazioni dei box rifatti si rileggono (schermata
+        //aperta e icona del menabo', una lettura) e il Report Integrita' aperto riprende i loro numeri dal
+        //bollino, senza server e senza file (vociDelBoxCambiate).
+        try {
+            if (typeof schedaRef.aggiornaSchermataDopoOperazione === "function") {
+                schedaRef.aggiornaSchermataDopoOperazione(schedaRef.pagineDeiBox(boxFixati));
+            }
+            if (typeof ReportIntegrita !== "undefined" && ReportIntegrita != null && typeof ReportIntegrita.vociDelBoxCambiate === "function") {
+                boxFixati.forEach(function (boxFixato) { ReportIntegrita.vociDelBoxCambiate(boxFixato); });
+            }
+        }
+        catch (e) {
+            console.error("Code IDX-261 fixRef: segnalazioni non rilette dopo il fix: " + e);
+        }
     }
     catch(ex){
         indesignEvents.setBusy(false);
@@ -7425,6 +7443,9 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
     
 
         var res = false;
+        //Segnalazioni L2: pagine e dna dei box tolti, letti prima di toglierli, per la schermata e il report.
+        var pagineRimosse = [];
+        var dnaRimossi = [];
         //mandiamo la richiesta con xhr
         var xhr = new XMLHttpRequestClient();
         xhr.onload = (objResult, parsed) => {
@@ -7449,6 +7470,9 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
                 if (objResult.error != null && objResult.error != "") {
                     messaggioUtente("Code IDX-67 rimuoviRefImpaginata: Operazione terminata con successo ma è stato registrato l'errore: " + objResult.error, "warning");
                 }
+
+                pagineRimosse = schedaRef.pagineDeiBox(itemsDaRimuovere);
+                dnaRimossi = schedaRef.dnaDeiBoxPerIlReport(itemsDaRimuovere);
 
                 //rimuoviamo scorrendo al contrario gli itemsDaRimuovere
                 for (var i = itemsDaRimuovere.length - 1; i >= 0; i--) {
@@ -7515,6 +7539,13 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
         }
 
         var rimossa = res === true;
+        if (rimossa && pagineRimosse.length + dnaRimossi.length > 0) {
+            //Segnalazioni L2: le segnalazioni dei box tolti escono dalla schermata e dall'icona. Nel report,
+            //eliminata dal tracciato la riga da sistemare va fra i Risolti; tolta solo dalla pagina, la
+            //riga esce e la referenza, ancora da impaginare, torna fra i Nuovi.
+            ricontrollaSegnalazioniDopoSvuotamento(pagineRimosse);
+            await schedaRef.avvisaReportDeiBoxTolti(dnaRimossi, eliminaDaTracciato ? "eliminataDalTracciato" : null);
+        }
         var filtro = $("#areaFiltriEffettiva");
         if(filtro != null && filtro.length > 0){
             var res = await filtriJs.ricercaFiltro(filtro);
@@ -7582,6 +7613,8 @@ async function svuotaPaginaByPageName(pageName) {
             return false;
         }
         var itemsDaRimuovere = boxConDnaDellaPagina(page);
+        //Segnalazioni L2: i dna dei box tolti, letti prima di toglierli, per il Report Integrita'.
+        var dnaSvuotati = [];
     
         indesignEvents.setBusy(true);
         console.log("rimuoviRefImpaginata");
@@ -7610,6 +7643,7 @@ async function svuotaPaginaByPageName(pageName) {
                     messaggioUtente("Code IDX-79 Svuota pagina: Operazione terminata con successo ma è stato registrato l'errore: " + objResult.error, "warning");
                 }
 
+                dnaSvuotati = schedaRef.dnaDeiBoxPerIlReport(itemsDaRimuovere);
                 //rimuoviamo scorrendo al contrario gli itemsDaRimuovere
                 for (var i = itemsDaRimuovere.length - 1; i >= 0; i--) {
                     itemsDaRimuovere[i].remove();
@@ -7666,6 +7700,12 @@ async function svuotaPaginaByPageName(pageName) {
             }
             attese++;
             await Utility.sleep(100);
+        }
+        //Segnalazioni L2: lo svuotamento toglie i box ma non le referenze dal tracciato: nel report le
+        //righe dei box tolti escono, e le referenze tornano fra i Nuovi. La schermata la rilegge chi
+        //svuota (svuotaPagineConEsito).
+        if (dnaSvuotati.length > 0) {
+            await schedaRef.avvisaReportDeiBoxTolti(dnaSvuotati, null);
         }
         return svuotata;
     }
@@ -11137,11 +11177,18 @@ async function svuotaMenabo() {
                         }
                     }
 
+                    //Segnalazioni L2: i dna dei box, letti prima di toglierli, per il Report Integrita'.
+                    var dnaDelMenabo = schedaRef.dnaDeiBoxPerIlReport(elementiDaRimuovere);
+
                     //rimuoviamo gli elementi scorrendo al contrario la lista
                     for (var i = elementiDaRimuovere.length - 1; i >= 0; i--) {
                         lastSelections.splice(lastSelections.indexOf(elementiDaRimuovere[i].id), 1);
                         elementiDaRimuovere[i].remove();
                     }
+
+                    //Segnalazioni L2: le referenze restano nel tracciato: nel report le righe dei box tolti
+                    //escono, e le referenze tornano fra i Nuovi.
+                    await schedaRef.avvisaReportDeiBoxTolti(dnaDelMenabo, null);
                 }
                 else if (tipo_lavorazione_corrente==2)
                 {

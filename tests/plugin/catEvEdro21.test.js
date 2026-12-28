@@ -190,7 +190,9 @@ function funzione(intestazione) {
 /// La scheda con i metodi veri: registro tiene cio' che tocca box, server e interfaccia.
 function schedaFinta(registro, rispostaServer = null) {
     const metodi = ["async rifaiBox(", "listaAllineataOAvviso(", "salvaCambioStrutturaleDo(", "Sgruppa(codiciGruppi", "raggruppa(codiciConIdEncoded",
-        "raggruppaBox(", "async applicaAzioniSelezioneMultipla("].map(membro).join(",\n");
+        "raggruppaBox(", "async applicaAzioniSelezioneMultipla(",
+        //Segnalazioni L2: gli aiuti per la schermata e il report dopo i box rifatti o tolti, qui senza l'una e l'altro.
+        "pagineDeiBox(", "dnaDeiBoxPerIlReport(", "aggiornaSchermataDopoOperazione(", "async avvisaReportDeiBoxTolti("].map(membro).join(",\n");
     class Xhr {
         send(url) {
             registro.push("server " + url.split("/")[1]);

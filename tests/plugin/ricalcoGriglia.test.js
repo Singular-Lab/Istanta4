@@ -142,7 +142,8 @@ function scenaRicalco(opzioni = {}) {
         clearTimeout: clearTimeout
     };
     const griglia = oggettoCon(grigliaJs, ambiente,
-        ["async ricalca", "async ricalcaElementi", "async referenzeDelRicalco", "idDelBoxDellaScheda", "aggiornaBoxDellaScheda"],
+        //Segnalazioni L2: avvisaVisteDelRicalco, qui senza schermata ne' report.
+        ["async ricalca", "async ricalcaElementi", "async referenzeDelRicalco", "idDelBoxDellaScheda", "aggiornaBoxDellaScheda", "avvisaVisteDelRicalco"],
         "ATTESA_REFERENZE_MS: " + (opzioni.attesa || 1000) + ",\nRICHIESTE_REFERENZE_INSIEME: 6,\n");
     griglia.ricalcaConteggio = async () => {
         registro.push("conteggio");

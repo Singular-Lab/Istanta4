@@ -635,13 +635,125 @@ const SchermataSegnalazioni = {
         if (!Array.isArray(pagine) || pagine.length === 0) {
             return;
         }
+        //Segnalazioni L2: durante un'operazione su piu' box le pagine si raccolgono e si leggono alla fine.
+        const rinvio = SchermataSegnalazioni._rinvioAttivo();
+        if (rinvio != null) {
+            SchermataSegnalazioni._aggiungiPagine(rinvio.pagine, pagine);
+            return;
+        }
         SchermataSegnalazioni._leggi(pagine);
         SchermataSegnalazioni._rileggiColonna();
     },
 
     controllaDocumento() {
+        const rinvio = SchermataSegnalazioni._rinvioAttivo();
+        if (rinvio != null) {
+            rinvio.documento = true;
+            return;
+        }
         SchermataSegnalazioni._leggi(null);
         SchermataSegnalazioni._rileggiColonna();
+    },
+
+    /// Segnalazioni L2: dopo un'operazione del Plugin fuori dall'impaginazione del singolo box (azioni
+    /// sul box, Raggruppa/Sgruppa, Elimina, fix referenza, ricalco...) la schermata, se aperta, e l'icona
+    /// del menabo' si rileggono: una sola lettura per le pagine toccate, senza doppioni, e il popup si
+    /// ridisegna se mostra box che non ci sono piu'. Non lancia: l'operazione e' fatta, al peggio l'icona
+    /// si riallinea alla prossima lettura.
+    aggiornaDopoOperazione(pagine) {
+        try {
+            const nomi = SchermataSegnalazioni._aggiungiPagine([], pagine);
+            if (nomi.length > 0) {
+                SchermataSegnalazioni.controllaPagine(nomi);
+            }
+            //Il popup non e' la colonna: si rilegge se mostra box che non ci sono piu' (rifatti o tolti).
+            SchermataSegnalazioni.ricontrollaBoxSpariti();
+        }
+        catch (e) {
+            console.error("Code SGN-23 Segnalazioni non rilette dopo l'operazione sui box:", e);
+        }
+    },
+
+    /// Segnalazioni L2: aggiunge a elenco i nomi delle pagine, senza vuoti ne' doppioni. Restituisce elenco.
+    _aggiungiPagine(elenco, pagine) {
+        (Array.isArray(pagine) ? pagine : []).forEach(pagina => {
+            const nome = pagina != null ? String(pagina).trim() : "";
+            if (nome !== "" && elenco.indexOf(nome) < 0) {
+                elenco.push(nome);
+            }
+        });
+        return elenco;
+    },
+
+    /// Segnalazioni L2: il rinvio delle letture durante un'operazione su piu' box (conLettureRinviate):
+    /// { livello, pagine, documento, spariti, scade }. Null fuori da un rinvio.
+    _rinvio: null,
+
+    /// Segnalazioni L2: oltre questo tempo un rinvio non si tiene piu': un'operazione rimasta appesa non
+    /// deve fermare per sempre le letture delle segnalazioni.
+    DURATA_MASSIMA_RINVIO_MS: 120000,
+
+    /// Segnalazioni L2: il rinvio in corso, o null. Un rinvio scaduto si chiude qui: le letture raccolte
+    /// si fanno subito, e da li' in poi si legge come sempre.
+    _rinvioAttivo(ora = Date.now()) {
+        const rinvio = SchermataSegnalazioni._rinvio;
+        if (rinvio == null) {
+            return null;
+        }
+        if (!(rinvio.livello > 0) || ora > rinvio.scade) {
+            SchermataSegnalazioni._rinvio = null;
+            if (rinvio.livello > 0) {
+                console.warn("Code SGN-24 Rinvio delle letture delle segnalazioni scaduto: si legge subito");
+            }
+            SchermataSegnalazioni._eseguiLettureRinviate(rinvio);
+            return null;
+        }
+        return rinvio;
+    },
+
+    /// Segnalazioni L2: esegue operazione (anche asincrona) tenendo ferme le letture delle segnalazioni:
+    /// le pagine che i box rifatti o tolti chiedono di rileggere si raccolgono, e alla fine si leggono
+    /// una volta sola. Le chiamate si possono annidare: si legge quando si chiude la piu' esterna, anche
+    /// se l'operazione lancia. Restituisce cio' che restituisce operazione.
+    async conLettureRinviate(operazione) {
+        let rinvio = SchermataSegnalazioni._rinvioAttivo();
+        if (rinvio == null) {
+            rinvio = { livello: 0, pagine: [], documento: false, spariti: false, scade: Date.now() + SchermataSegnalazioni.DURATA_MASSIMA_RINVIO_MS };
+            SchermataSegnalazioni._rinvio = rinvio;
+        }
+        rinvio.livello++;
+        try {
+            return await operazione();
+        }
+        finally {
+            //Un rinvio scaduto nel frattempo ha gia' fatto le sue letture.
+            if (SchermataSegnalazioni._rinvio === rinvio) {
+                rinvio.livello = Math.max(0, rinvio.livello - 1);
+                if (rinvio.livello === 0) {
+                    SchermataSegnalazioni._rinvio = null;
+                    SchermataSegnalazioni._eseguiLettureRinviate(rinvio);
+                }
+            }
+        }
+    },
+
+    /// Segnalazioni L2: le letture raccolte da un rinvio: tutto il documento o le sue pagine, una volta,
+    /// e i box spariti dal popup. Non lancia.
+    _eseguiLettureRinviate(rinvio) {
+        try {
+            if (rinvio.documento) {
+                SchermataSegnalazioni.controllaDocumento();
+            }
+            else if (rinvio.pagine.length > 0) {
+                SchermataSegnalazioni.controllaPagine(rinvio.pagine.slice());
+            }
+        }
+        catch (e) {
+            console.error("Code SGN-25 Segnalazioni rinviate non rilette:", e);
+        }
+        if (rinvio.spariti) {
+            SchermataSegnalazioni.ricontrollaBoxSpariti();
+        }
     },
 
     /// IST-629: le pagine dei box che la schermata mostra e che non ci sono piu' nel documento (svuotati,
@@ -677,6 +789,12 @@ const SchermataSegnalazioni = {
     /// Una schermata di un altro documento non si tocca (la lascia lasciaAlDocumento). True se ha riletto.
     ricontrollaBoxSpariti() {
         try {
+            //Segnalazioni L2: durante un'operazione su piu' box si ricontrolla alla fine, una volta.
+            const rinvio = SchermataSegnalazioni._rinvioAttivo();
+            if (rinvio != null) {
+                rinvio.spariti = true;
+                return false;
+            }
             const elenco = $("#" + SchermataSegnalazioni.ID_ELENCO);
             if (elenco == null || !(elenco.length > 0)) {
                 return false;
