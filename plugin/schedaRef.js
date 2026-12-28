@@ -3594,7 +3594,8 @@ const schedaRef = {
             //foto - e su box pesanti l'attesa si ripeteva senza che nulla fosse cambiato.
             //Si aggiorna solo con l'Aggiorna del modal o riaprendo la scheda, che passa da
             //svuotaRef e quindi dimentica.
-            if (me.segnalazioniInMemoria() == null) {
+            //L3: si rifa' anche dopo un'operazione sulle foto della scheda (differenzeDaRicalcolare).
+            if (me.differenzeDaRicalcolare()) {
                 me.memorizzaSegnalazioni(await me.differenzeDatiNelBox(box, schedaRef));
             }
 
@@ -6252,12 +6253,28 @@ const schedaRef = {
 
     memorizzaSegnalazioni(differenze) {
         this.segnalazioniDelBox = Array.isArray(differenze) ? differenze : [];
+        this.differenzeDaRifare = false;
     },
 
     dimenticaSegnalazioni() {
         this.segnalazioniDelBox = null;
         this.vociBollinoDelBox = null;
         this.risolteNoRenderDelBox = null;
+        this.differenzeDaRifare = false;
+    },
+
+    /// L3: un'operazione sulle foto della scheda (cambio foto, foto extra, Fix foto) cambia il box o il
+    /// dato, e le differenze in memoria non sono piu' quelle giuste. Non si ricalcolano subito: la
+    /// schermata delle foto non le mostra, e tornando sulla schermata di edit si rifanno una volta sola,
+    /// insieme alla rimisura delle CSF-013 e all'avviso alle altre viste.
+    segnaDifferenzeDaRifare() {
+        this.differenzeDaRifare = true;
+    },
+
+    /// L3: se le differenze del box vanno calcolate tornando sulla schermata di edit: mai fatte per
+    /// questa scheda (I20-992), oppure toccate da un'operazione sulle foto (segnaDifferenzeDaRifare).
+    differenzeDaRicalcolare() {
+        return this.segnalazioniInMemoria() == null || this.differenzeDaRifare === true;
     },
 
     /// I20-1073: gli elementi assenti dal box che l'operatore ha messo in noRender, dall'ultima
@@ -8412,11 +8429,15 @@ const schedaRef = {
 
         var codiceBoxNuovo = me.codiceBoxDellaScheda(me.schedeRefDati);
         var differenze = [];
+        //L3: il box resta com'e' solo con esito nessuno, e allora l'elenco della scheda deve mostrare le
+        //differenze appena calcolate sul dato nuovo, tutte e non solo quelle da chiedere.
+        var differenzeDelBox = [];
 
         //Se cambia il tipo di box si reimpagina comunque: confrontare i campi di un box che
         //sta per essere rifatto sarebbe tempo speso per niente.
         if (codiceBoxPrecedente == codiceBoxNuovo) {
             differenze = await me.differenzeDatiNelBox(box, me.schedeRefDati);
+            differenzeDelBox = differenze;
             if (dopoSalvaDescrizione != null) {
                 differenze = me.differenzeDaChiedereDopoSalvaDescrizione(differenze, dopoSalvaDescrizione.differenzePrecedenti);
             }
@@ -8438,6 +8459,9 @@ const schedaRef = {
             }
         }
 
+        if (codiceBoxPrecedente == codiceBoxNuovo) {
+            me.memorizzaSegnalazioni(differenzeDelBox);
+        }
         return esiti.nessuno;
     },
 

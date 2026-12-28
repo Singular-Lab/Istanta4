@@ -153,6 +153,15 @@ const Segnalazioni = {
         return prima.length === dopo.length && prima.every((chiave, i) => chiave === dopo[i]);
     },
 
+    /// L3: delle voci ricalcolate (vociCandidate) solo quelle che il bollino ha gia' (vociBollino):
+    /// stessa gravita', stesso codice, stesso testo. Fuori dall'impaginazione le segnalazioni si tolgono
+    /// soltanto, e una voce nuova non entra.
+    vociGiaNelBollino(vociBollino, vociCandidate) {
+        const presenti = (Array.isArray(vociBollino) ? vociBollino : []).filter(v => v != null);
+        return (Array.isArray(vociCandidate) ? vociCandidate : [])
+            .filter(v => v != null && presenti.some(p => Segnalazioni.stesseVoci([p], [v])));
+    },
+
     /// IST-661: i codici delle segnalazioni personalizzate sui campi del record (le regole tranne quelle
     /// su nomeFoto, che ricalcola il cambio foto) che sul record di adesso non scattano piu'. valuta e'
     /// pluginMiddleware.segnalazioniPersonalizzate: (campo, valore) => [{ testo, gravita }]. Si guarda

@@ -1384,8 +1384,12 @@ const schedaFoto = {
     /// Con le segnalazioni disattivate, o senza regole sul nome della foto, il box non si tocca. Se il
     /// bollino si ridisegna il box si rigruppa: la scheda e la selezione seguono il box nuovo, che si
     /// restituisce. Non lancia: la foto e' gia' impaginata.
-    aggiornaSegnalazioniFotoDelBox(box) {
+    /// L3: opzioni.soloTogliere (porta su Istanta, dove la foto in pagina non e' stata appena impaginata
+    /// dal Plugin): restano solo le voci sul nome della foto che il bollino ha gia', nessuna si aggiunge.
+    /// Ogni cambio foto passa di qui: le differenze del box si rifaranno tornando sulla schermata di edit.
+    aggiornaSegnalazioniFotoDelBox(box, opzioni = null) {
         try {
+            this.segnaDifferenzeDaRifare();
             if (box == null || !box.isValid || this.segnalazioniDisattivate()) {
                 return box;
             }
@@ -1405,7 +1409,10 @@ const schedaFoto = {
                     vociFoto.push(etichettaSegnalazioni.daSegnalazione({ msg: s.testo, typeMessage: s.gravita }));
                 });
             });
-            const esito = Segnalazioni.aggiornaVociFoto(box, codici, vociFoto);
+            const daTenere = opzioni != null && opzioni.soloTogliere === true
+                ? Segnalazioni.vociGiaNelBollino(Segnalazioni.leggiDalBox(box), vociFoto)
+                : vociFoto;
+            const esito = Segnalazioni.aggiornaVociFoto(box, codici, daTenere);
             const aggiornato = esito.box != null ? esito.box : box;
             //Il box si segue solo se il bollino l'ha rigruppato; l'elenco della scheda si rilegge ogni
             //volta che le voci cambiano, anche quando sparisce l'ultima e il box resta lo stesso.
@@ -1427,12 +1434,18 @@ const schedaFoto = {
     /// rilegge le voci dal box (l'elenco "Segnalazioni di impaginazione" le tiene in memoria, lette
     /// all'apertura della scheda), aggiorna il segnalino accanto al codice e riallinea l'icona della pagina.
     /// Non lancia: il bollino e' gia' giusto, al peggio l'elenco si riallinea riaprendo la scheda.
+    /// L3: anche il Report Integrita', se e' aperto, rilegge le voci del box (vociDelBoxCambiate, senza
+    /// server); chiuso le rilegge dai bollini quando si riapre.
     rileggiSegnalazioniDellaScheda(box) {
         try {
             this.leggiVociBollino(box);
             this.aggiornaPulsanteSegnalazioni();
             if (box != null && box.isValid && box.parentPage != null) {
                 require('../segnalazioni/schermata').controllaPagine([box.parentPage.name]);
+            }
+            if (box != null && box.isValid && typeof ReportIntegrita !== "undefined" && ReportIntegrita != null
+                && typeof ReportIntegrita.vociDelBoxCambiate === "function") {
+                ReportIntegrita.vociDelBoxCambiate(box);
             }
         }
         catch (e) {
@@ -1559,8 +1572,40 @@ const schedaFoto = {
         //di Coop torna a tutto box invece di cercare lo spazio libero.
         var referenza = await referenzaDelBox(box);
         SistemazioneFoto.sistemaFotoDelBox(box, referenza);
+        //L3: le foto si sono spostate, e le differenze (CSF-013 compresi) si rifanno sulla schermata di edit.
+        this.segnaDifferenzeDaRifare();
         messaggioUtente("Fix Foto automatico applicato", "success", false, 3);
         return true;
+    },
+
+    /// L3: dopo un'operazione sulle foto che cambia il dato sul server (Applica P/S, porta su Istanta,
+    /// Estendi ed Elimina di un'extra parziale) il Report Integrita' ricontrolla la riga del box, come
+    /// dopo il Salva della scheda (avvisaReportDeiBoxRifatti, "scheda"). Il box e' quello che la scheda
+    /// segue adesso: il bollino o il fix possono averlo rigruppato.
+    async avvisaReportDelBoxDellaScheda(box) {
+        const seguito = this.refSelected != null && this.refSelected.item != null ? this.refSelected.item : box;
+        if (seguito == null || !seguito.isValid) {
+            return 0;
+        }
+        return await this.avvisaReportDeiBoxRifatti([seguito], "scheda");
+    },
+
+    /// L3: dopo Estendi o Elimina di un'extra parziale la sua FEX-01 esce dal bollino; se le voci sono
+    /// cambiate la scheda le rilegge, e con lei la schermata delle segnalazioni e il report aperto.
+    /// Restituisce il box, che il bollino puo' aver rigruppato.
+    togliSegnalazioneParzialeDallaScheda(box, guidId) {
+        const vociPrima = box != null && box.isValid ? Segnalazioni.leggiDalBox(box) : [];
+        const dopo = FotoExtraGruppo.togliSegnalazioneParziale(box, guidId);
+        this.refSelected.item = dopo;
+        try {
+            if (dopo != null && dopo.isValid && !Segnalazioni.stesseVoci(vociPrima, Segnalazioni.leggiDalBox(dopo))) {
+                this.rileggiSegnalazioniDellaScheda(dopo);
+            }
+        }
+        catch (e) {
+            console.error("Code SRF-209 Scheda non riletta dopo la segnalazione della foto extra tolta: " + e);
+        }
+        return dopo;
     },
 
     /// I20-1230: impagina nel box la foto di una referenza dopo Applica di Foto P/S. Il pacchetto foto
@@ -2253,6 +2298,10 @@ const schedaFoto = {
                         //I20-1205: con piu' foto di quante il fix ne sa disporre, invece della domanda
                         //la finestra che dice di sistemarle a mano.
                         await me.proponiFixFoto(box, "Modifiche salvate. Applicare il Fix Foto automatico?");
+
+                        //L3: le primarie e secondarie sono cambiate sul server: il Report Integrita'
+                        //ricontrolla la riga del box con il dato nuovo, come dopo il Salva della scheda.
+                        await me.avvisaReportDelBoxDellaScheda(box);
 
 
                         //Questa funzione fa un refresh della schermata lista PRIMARIE/SECONDARIE
@@ -3499,12 +3548,13 @@ const schedaFoto = {
         hideLoading();
 
         FotoExtraGruppo.estendiInMemoria(me.schedeRefDati, parziale);
-        box = FotoExtraGruppo.togliSegnalazioneParziale(box, parziale.guidId);
-        me.refSelected.item = box;
+        box = me.togliSegnalazioneParzialeDallaScheda(box, parziale.guidId);
+        me.segnaDifferenzeDaRifare();
         messaggioUtente(parziale.nome + " estesa a tutte le referenze del gruppo", "success", false, 5);
 
         if (parziale.attiva === false) {
             //Disattivata resta fuori dal box anche sul gruppo: niente da impaginare ne' da sistemare.
+            await me.avvisaReportDelBoxDellaScheda(box);
             me.FotoExtraPanel(box);
             return;
         }
@@ -3518,6 +3568,7 @@ const schedaFoto = {
         if (await Modali.confirm(parziale.nome + " e' nel box. Eseguire il fix della referenza?")) {
             await fixRefImpaginata(true);
         }
+        await me.avvisaReportDelBoxDellaScheda(box);
         me.FotoExtraPanel(me.refSelected.item);
     },
 
@@ -3608,9 +3659,10 @@ const schedaFoto = {
         }
 
         FotoExtraGruppo.togliInMemoria(me.schedeRefDati, parziale.guidId);
-        box = FotoExtraGruppo.togliSegnalazioneParziale(box, parziale.guidId);
-        me.refSelected.item = box;
+        box = me.togliSegnalazioneParzialeDallaScheda(box, parziale.guidId);
+        me.segnaDifferenzeDaRifare();
         messaggioUtente(parziale.nome + " eliminata dal gruppo", "success", false, 5);
+        await me.avvisaReportDelBoxDellaScheda(box);
         me.FotoExtraPanel(box);
     },
 
@@ -3656,6 +3708,8 @@ const schedaFoto = {
             }
             app.selection = [masterGroup];
             this.refSelected.item = masterGroup;
+            //L3: un elemento in piu' nel box: le differenze si rifanno sulla schermata di edit.
+            this.segnaDifferenzeDaRifare();
     
             this.FotoExtraPanel(masterGroup);
             return masterGroup;
@@ -3800,6 +3854,7 @@ const schedaFoto = {
                 if (el.label == "foto_extra$" + sigla + "$tipo_" + tipo) {
                     boundsElementToRemove = el.geometricBounds;
                     el.remove();
+                    me.segnaDifferenzeDaRifare();
                     break;
                 }
             }
@@ -4035,6 +4090,8 @@ const schedaFoto = {
                             element.recordInTracciato["Foto.IsMeta"] = false;
                             element.recordInTracciato["Foto.Hash"] = data.hash;
                         }
+                        //L3: la foto in pagina e' cambiata, come negli altri cambi foto di Foto P/S (IST-631).
+                        box = me.aggiornaSegnalazioniFotoDelBox(box);
                         await me.EditFotoPrimarieSecondarie(box);
                     }
                 }
@@ -4144,6 +4201,8 @@ const schedaFoto = {
         for (var i = 0; i < box.allPageItems.length; i++) {
             if (box.allPageItems[i].label == "foto_extra$" + nomeFoto + "$tipo_" + tipo) {
                 box.allPageItems[i].remove();
+                //L3: un elemento in meno nel box: le differenze si rifanno sulla schermata di edit.
+                this.segnaDifferenzeDaRifare();
             }
         }
 
@@ -5268,6 +5327,7 @@ const schedaFoto = {
 
         showLoading("Aggiornamento della foto su Istanta...");
         indesignEvents.setBusy(true);
+        let schedaRiscaricata = false;
         let caricata = null;
         try {
             caricata = await me.richiestaFotoDelBox(servizio, formData, fotoUguale == null, "SRF-175");
@@ -5327,13 +5387,23 @@ const schedaFoto = {
                 link.update();
             }
             const codiceGruppo = schedaRef.length > 0 ? schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"] : codice;
-            if (!await me.ricaricaDatiScheda(codiceGruppo, me.idRecDelBoxAperto(), me.idLavRecDelBoxAperto())) {
+            schedaRiscaricata = await me.ricaricaDatiScheda(codiceGruppo, me.idRecDelBoxAperto(), me.idLavRecDelBoxAperto());
+            if (!schedaRiscaricata) {
                 messaggioUtente("Code SRF-177 Foto aggiornata su Istanta, ma la scheda non si e' riscaricata: riaprila per vedere il dato aggiornato", "warning", false, 6);
+            }
+            else {
+                //L3: il nome della foto nel dato e' cambiato. La foto in pagina pero' non l'ha appena
+                //impaginata il Plugin: la PSD-01 si toglie se non vale piu', ma non se ne aggiungono.
+                me.aggiornaSegnalazioniFotoDelBox(me.refSelected != null ? me.refSelected.item : null, { soloTogliere: true });
             }
         }
         finally {
             hideLoading();
             indesignEvents.setBusy(false);
+        }
+        if (schedaRiscaricata) {
+            //L3: il dato sul server e' cambiato: il Report Integrita' ricontrolla la riga del box.
+            await me.avvisaReportDelBoxDellaScheda(null);
         }
         console.log("I20-1304 Foto del box " + nomeFile + " portata su Istanta per " + codice + (soloLavorazione ? ", solo per questa lavorazione" : ", per tutte")
             + (salvaInArchivio ? ", salvata in archivio" : "") + (omonima != null ? ", omonima: " + omonima : "")
