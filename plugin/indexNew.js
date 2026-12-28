@@ -162,6 +162,8 @@ const CampiARiposo = require('./campiARiposo');
 //I20-1035: i conti della barra orizzontale della lista dei tracciati, gli stessi del Report Integrita'.
 const barraScorrimento = require('./reportIntegrita/barraScorrimento');
 const ficoProcess = require('./ficoProcess');
+//TASK-2a519749: i kit maschera (canali e aree proxy): le maschere nelle tendine della ricerca kit.
+const KitProxy = require('./kitProxy');
 //Le foto extra di un gruppo: quelle comuni a tutte le referenze, e le parziali da segnalare.
 const FotoExtraGruppo = require('./reperimentoFoto/fotoExtraGruppo');
 const grigliaJs = require('./griglia');
@@ -1763,6 +1765,8 @@ async function initDocumentInLavorazione()
                     return;
                 }
 
+                //TASK-2a519749: una finestra di avvio di un kit maschera rimasta aperta non si ripresenta.
+                ficoProcess.chiudiSceltaMaschera();
                 $("#dialogSelectKit").css("display","block");
                 $("#wrapper").css("display","none");
                 await autoCompilazioneCampiKit();
@@ -1846,6 +1850,8 @@ async function initLibroInLavorazione()
             if (_count == 0) {
                 //Nessuna lavorazione trovata, parto con autocompilazione e quindi ricerca del kit
                 if (isOnline && istantaState != IstantaState.IstantaDown) {
+                    //TASK-2a519749: una finestra di avvio di un kit maschera rimasta aperta non si ripresenta.
+                    ficoProcess.chiudiSceltaMaschera();
                     $("#dialogSelectKit").css("display", "block");
                     $("#wrapper").css("display", "none");
                     //await autoCompilazioneCampiKit();
@@ -7813,6 +7819,17 @@ function kitPromoCmb_changed()
             let area=aree[i];
             menuAree.append("<sp-menu-item value=\""+ area.guidID +"\">" + area.sigla + "</sp-menu-item>");
         }
+
+        //TASK-2a519749: in fondo, dopo le voci di sempre, le maschere (canali e aree proxy) con almeno un membro
+        //nei tracciati della promo. Scegliendone una la ricerca restituisce i kit maschera di quella voce. Senza
+        //voci proxy le tendine restano quelle di prima.
+        let guidNeiTracciati = KitProxy.guidNeiTracciati(promoItem.promoTracciatis);
+        KitProxy.vociMaschera(ficoProcess.sourceCanali, guidNeiTracciati.canali).forEach(function (maschera) {
+            menuCanali.append("<sp-menu-item value=\"" + maschera.guidID + "\">" + maschera.sigla + "</sp-menu-item>");
+        });
+        KitProxy.vociMaschera(ficoProcess.sourceAree, guidNeiTracciati.aree).forEach(function (maschera) {
+            menuAree.append("<sp-menu-item value=\"" + maschera.guidID + "\">" + maschera.sigla + "</sp-menu-item>");
+        });
         //<sp-menu-item value="0" selected>Seleziona Canale</sp-menu-item>
         //<sp-menu-item value="0" selected>Seleziona Area</sp-menu-item>
 

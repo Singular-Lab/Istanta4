@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, expect, it } from 'vitest';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
-import { creaGdo, creaKitRuntime } from '../../../__tests__/integrazione/dati';
+import { creaGdo } from '../../../__tests__/integrazione/dati';
 import { sequelize } from '../../db/SequelizeConnector';
-import { idPezzo } from '../../../../lib/areeCanali/proxy';
-import { anagraficaAreeCanali, caricaProxy, combinazioneConProxy, contestoPezzi, kitDellaPromo, NESSUN_PEZZO, trovaPezzo } from '../areeCanaliProxy';
+import { anagraficaAreeCanali, caricaProxy, combinazioneConProxy } from '../areeCanaliProxy';
 
 /** Canale o area, con i membri se e' un proxy (migrazione 0022). */
 async function voce(tabella: 'canali' | 'aree', idGdo: string, codice: string, nome: string, membri: string[] = []): Promise<string> {
@@ -80,43 +79,14 @@ describeConDatabase('areeCanaliProxy: anagrafica della GDO e proxy', () => {
     expect(await combinazioneConProxy(randomUUID())).toBe(false);
   });
 
-  it('i kit della promo per il confronto con Istanta escludono quelli eliminati', async () => {
-    const vivo = await creaKitRuntime({ titolo: 'VOL SS LA', statoLavorazione: 'IN_LAVORAZIONE' });
-    await creaKitRuntime({ promo: vivo, stessaCombinazioneDi: vivo, statoLavorazione: 'ELIMINATO' });
+  // TASK-2a519749: senza canali e aree proxy caricaProxy restituisce NESSUN_PROXY, e i percorsi dei
+  // kit maschera non partono. I pezzi non esistono piu': vedi kitMaschera.integrazione.test.ts
+  it('senza proxy caricaProxy non trova nulla', async () => {
+    const idGdo = await creaGdo();
+    await voce('canali', idGdo, 'SS', 'Superstore');
 
-    const kit = await kitDellaPromo(vivo.idPromo);
+    const proxy = await caricaProxy();
 
-    expect(kit).toEqual([{
-      guidId: vivo.idRuntime, guidIdDesign: vivo.idDesign, titolo: 'VOL SS LA', guidIdRaccoglitore: vivo.idRaccoglitore,
-      guidFormato: vivo.idFormato, guidCanale: vivo.idCanale, guidArea: vivo.idArea, pezzo: false,
-    }]);
-  });
-
-  it('un design su un canale proxy ha i suoi pezzi: si ritrovano dall\'id, e i loro runtime sono segnati', async () => {
-    expect(await contestoPezzi()).toBe(NESSUN_PEZZO);
-    // Il design del kit sta sul canale SS, che qui diventa il proxy di Conad e City
-    const kit = await creaKitRuntime({ titolo: 'RIL', statoLavorazione: 'IN_LAVORAZIONE' });
-    const cn = await voce('canali', kit.idGdo, 'CN', 'Conad');
-    const cy = await voce('canali', kit.idGdo, 'CY', 'City');
-    await sequelize.query('UPDATE canali SET membri_canali = CAST(:membri AS uuid[]) WHERE id_canali = :id', {
-      replacements: { id: kit.idCanale, membri: `{${cn},${cy}}` },
-    });
-    await combinazione(kit.idGdo, cn, kit.idArea);
-    await combinazione(kit.idGdo, cy, kit.idArea, 'DISATTIVO');
-
-    const contesto = await contestoPezzi();
-    expect([...contesto.proxy.canali]).toEqual([[kit.idCanale, [cn, cy]]]);
-    expect(contesto.attive.has(`${cn}|${kit.idArea}`)).toBe(true);
-    expect(contesto.attive.has(`${cy}|${kit.idArea}`)).toBe(false);
-    expect(contesto.canali.get(cn)).toEqual({ codice: 'CN', nome: 'Conad' });
-    expect(contesto.aree.get(kit.idArea)).toEqual({ codice: 'TO', nome: 'Toscana' });
-
-    // Anche il pezzo di una combinazione disattivata si ritrova: Istanta puo' averlo gia' ricevuto
-    expect(await trovaPezzo(idPezzo(kit.idDesign, cy, kit.idArea))).toEqual({ idDesign: kit.idDesign, idCanale: cy, idArea: kit.idArea });
-    expect(await trovaPezzo(idPezzo(kit.idDesign, cn, kit.idArea))).toEqual({ idDesign: kit.idDesign, idCanale: cn, idArea: kit.idArea });
-    expect(await trovaPezzo(randomUUID())).toBeNull();
-    expect(await trovaPezzo(kit.idDesign)).toBeNull();
-
-    expect((await kitDellaPromo(kit.idPromo)).map(k => k.pezzo)).toEqual([true]);
+    expect(proxy.canali.size + proxy.aree.size).toBe(0);
   });
 });

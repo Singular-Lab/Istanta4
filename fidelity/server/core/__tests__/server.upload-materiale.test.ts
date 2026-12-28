@@ -190,4 +190,24 @@ describe('POST /api/invioMaterialeAdFP', () => {
         expect(res.body.message).toBe('Correggo: volantino bloccato');
         expect(res.body.details.rispostaServizio).toEqual(rispostaServizio);
     });
+
+    // TASK-2a519749: propagazione e pilota atteso arrivano al service solo se Istanta li manda
+    it('passa propagazione e guidPilotaAtteso al service come opzioni del kit maschera', async () => {
+        const res = await request(createApp())
+            .post('/api/invioMaterialeAdFP')
+            .send({ ...correggo, guidKitRuntime: 'km-1', propagazione: 'pilota', guidPilotaAtteso: 'r1' });
+
+        expect(res.status).toBe(200);
+        const args = vi.mocked(fileManagementServiceMock.invioMaterialeAdFP).mock.calls[0];
+        expect(args[0]).toBe('km-1');
+        expect(args[6]).toEqual({ propagazione: 'pilota', guidPilotaAtteso: 'r1' });
+    });
+
+    it('senza i campi del kit maschera le opzioni restano vuote, senza chiavi undefined', async () => {
+        await request(createApp()).post('/api/invioMaterialeAdFP').send(correggo);
+
+        const args = vi.mocked(fileManagementServiceMock.invioMaterialeAdFP).mock.calls[0];
+        expect(args[6]).toEqual({});
+        expect(Object.keys(args[6] as object)).toEqual([]);
+    });
 });

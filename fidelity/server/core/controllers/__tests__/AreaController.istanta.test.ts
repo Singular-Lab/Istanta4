@@ -141,7 +141,21 @@ describe('aree proxy', () => {
     const perIstanta = vi.mocked(ServerUtils.sendToFICOApi).mock.calls[0][3] as Record<string, unknown>;
     expect(perIstanta).toMatchObject({ sigla: 'TOLI', nome: 'Toscana + Liguria' });
     expect(perIstanta).not.toHaveProperty('membri');
+    // TASK-2a519749: un'area proxy (maschera) porta a Istanta i membri in `proxy`, nell'ordine di FP
+    expect(perIstanta.proxy).toEqual(['li', 'a1']);
     expect(areaService.createArea).toHaveBeenCalledWith(expect.objectContaining({ codice: 'TOLI', membri: ['li', 'a1'] }));
+  });
+
+  it("un'area normale va a Istanta con il payload di sempre, senza il campo proxy", async () => {
+    config.NODE_ENV = 'production';
+    const { app } = createApp(ISTANTA_OK);
+
+    const res = await request(app).put('/api/ACPV/salvaArea').send(area);
+
+    expect(res.status).toBe(200);
+    const perIstanta = vi.mocked(ServerUtils.sendToFICOApi).mock.calls[0][3] as Record<string, unknown>;
+    expect(perIstanta).toEqual({ guidID: 'a1', sigla: 'TO', nome: 'Toscana' });
+    expect(perIstanta).not.toHaveProperty('proxy');
   });
 
   it("un'area esistente non diventa un proxy e un proxy con un solo membro non va", async () => {

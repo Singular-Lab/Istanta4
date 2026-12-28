@@ -83,6 +83,7 @@ import { LavoroInBackground } from './lavori_in_background';
 import { RichiestaSamlInAttesa } from './saml_richiesta_in_attesa';
 import { ApiGdoChiave } from './api_gdo';
 import { NotaLineaDelTempo } from './note_linea_del_tempo';
+import { KitMaschera, KitMascheraFigli } from './kit_maschera';
 
 // Elenco di tutti i modelli con metadata
 export const MODELLI_SEQUELIZE = {
@@ -208,6 +209,10 @@ export const MODELLI_SEQUELIZE = {
 
   // Note sulla linea del tempo (Calendario promo, Pianificazione promo): su un giorno o su una promozione
   NotaLineaDelTempo: { model: NotaLineaDelTempo, nome: 'NotaLineaDelTempo', tabella: 'note_linea_del_tempo' },
+
+  // TASK-2a519749: kit maschera (design su un canale o un'area proxy) e i suoi runtime figli
+  KitMaschera: { model: KitMaschera, nome: 'KitMaschera', tabella: 'kit_maschera' },
+  KitMascheraFigli: { model: KitMascheraFigli, nome: 'KitMascheraFigli', tabella: 'kit_maschera_figli' },
 };
 
 export interface ModelSyncResult {
@@ -374,6 +379,8 @@ export {
   MenuItem, Permesso, PermessoRuolo, PermessoRuoloGdo,
   PluginAnalyticsEvent,
   NotaLineaDelTempo,
+  KitMaschera,
+  KitMascheraFigli,
   AuthProvider,
   HubService,
   HubNews

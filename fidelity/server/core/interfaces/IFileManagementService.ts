@@ -16,7 +16,11 @@ export interface EsitoZipOlimpo {
 
 export interface IFileManagementService {
   /** Upload */
-  invioMaterialeAdFP(guidKitRuntime: string, tipoExport: string, nomeFile: string, meta: any, file: Express.Multer.File, req: Request): Promise<any>;
+  /**
+   * Per un kit maschera (TASK-2a519749) il materiale va al pilota o a tutti i figli vivi secondo
+   * `opzioniMaschera`; per un runtime normale le opzioni si ignorano.
+   */
+  invioMaterialeAdFP(guidKitRuntime: string, tipoExport: string, nomeFile: string, meta: any, file: Express.Multer.File, req: Request, opzioniMaschera?: { propagazione?: unknown; guidPilotaAtteso?: unknown }): Promise<any>;
   uploadMateriale(file: Express.Multer.File, data: any, req: Request): Promise<any>;
   uploadKitManuali(idPromo: string, idKit: string, files: Express.Multer.File[], metadata: any, req: Request): Promise<any>;
   replaceFileKitRuntime(idFile: string, file: Express.Multer.File, req: Request): Promise<any>;

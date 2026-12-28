@@ -15,6 +15,12 @@ vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+// TASK-2a519749: il dettaglio chiede se il runtime e' figlio di un kit maschera; qui nessuno lo e'
+vi.mock('../kitMaschera', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../kitMaschera')>()),
+  ruoliNeiKitMaschera: vi.fn(async () => new Map()),
+}));
+
 // Il dettaglio produttivo del kit porta con sé il report dell'import da storico: la produzione
 // non lo chiede più all'endpoint degli insight, che è della consultazione
 

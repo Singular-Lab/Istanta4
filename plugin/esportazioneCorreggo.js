@@ -17,6 +17,9 @@
  *     bollino che non copre nessun box, che copre due box allo stesso modo o senza testo, e un box con piu'
  *     bollini fermano l'export prima di svuotare. Voce assente o vuota: niente bollini. Correggo.Alias c'e'
  *     sempre nei box esportati verso Correggo, "" senza bollino (TASK-f458dc76, aliasDelBox).
+ *   - propagazioneKitProxy (TASK-2a519749): per una lavorazione maschera (kit su un canale o un'area proxy), se
+ *     l'export va al solo pilota ("pilota"), a tutti i figli ("tutti") o se chiederlo all'operatore ("chiedi",
+ *     anche con la voce assente o sconosciuta). Le lavorazioni normali la ignorano (kitProxy.js).
  * Valgono solo per il tipo di export Correggo: con gli altri i campi non compaiono e non contano. Il tipo di export
  * Correggo si riconosce dal titolo, non dal codice (TASK-7761b5e1, eCorreggo).
  *
@@ -36,17 +39,21 @@ const EsportazioneCorreggo = {
     PAGINE_NASCOSTE: "pagineNascoste",
     SIMBOLO_CENSURA: "simboloCensura",
     LIVELLO_BOLLINI: "livelloBollini",
+    /// TASK-2a519749: la propagazione dell'export Correggo di una lavorazione maschera (kit su un canale o un'area
+    /// proxy): "chiedi", "pilota" o "tutti"; assente o sconosciuto vale "chiedi". La legge kitProxy.js.
+    PROPAGAZIONE_KIT_PROXY: "propagazioneKitProxy",
 
     /// IST-462: la chiave di itemRefStringfied con il testo del bollino del box, accanto a "Correggo.Box".
     CHIAVE_ALIAS: "Correggo.Alias",
 
     /// Le voci che questa versione del Plugin sa usare.
-    VOCI: ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"],
+    VOCI: ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini", "propagazioneKitProxy"],
 
     /// I20-1316: le voci il cui valore e' un testo, non acceso/spento: la schermata Impostazioni le mostra in un
     /// campo di testo. simboloCensura e' la sigla del logo dell'archivio Loghi/Bolli che copre le pagine nascoste.
     /// IST-462: livelloBollini e' il nome del livello dei bollini.
-    VOCI_TESTO: ["simboloCensura", "livelloBollini"],
+    /// TASK-2a519749: propagazioneKitProxy e' "chiedi", "pilota" o "tutti".
+    VOCI_TESTO: ["simboloCensura", "livelloBollini", "propagazioneKitProxy"],
 
     /// I20-1316: il nome del livello temporaneo, in cima a tutti, su cui l'export copre le pagine nascoste. Si
     /// cancella appena fatto il PDF; se ne resta uno (InDesign interrotto a meta'), all'export dopo si ricrea pulito.

@@ -502,6 +502,18 @@ namespace Istanta.Models
         public string? nomeFile { get; set; }
         public string? meta { get; set; }
         public IFormFile? file { get; set; }
+
+        /// <summary>
+        /// TASK-2a519749: solo per le lavorazioni di un kit maschera, "pilota" o "tutti": a chi dei figli
+        /// Fidelity propaga il materiale. Assente negli altri casi, e allora non si inoltra a Fidelity.
+        /// </summary>
+        public string? propagazione { get; set; }
+
+        /// <summary>
+        /// TASK-2a519749: solo per le lavorazioni di un kit maschera, il guid del runtime pilota letto dal
+        /// Meta della lavorazione: Fidelity rifiuta l'invio se nel frattempo il pilota e' cambiato.
+        /// </summary>
+        public string? guidPilotaAtteso { get; set; }
     }
 
     public class FicoExportLavorazioneResult
@@ -617,6 +629,37 @@ namespace Istanta.Models
         public bool lettura { get; set; } // Se false legge da FP TEMPLATE, mentre se si imposta TRUE si comanda ad FP di scaricare definitivamente il modello in produzione e da qui in poi sarà il dato runtime a guidare
         public FicoCombinazioneKitReadMode mode { get; set; }
 
+        /// <summary>
+        /// TASK-2a519749: solo all'avvio di un kit maschera, i membri scelti e il pilota. Assente in tutte
+        /// le altre richieste, che restano quelle di prima.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public FicoSelezioneMaschera? selezioneMaschera { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: la richiesta del Plugin per avviare un kit maschera (POST FicoProcess/iniziaLavorazioneMaschera):
+    /// il design, i membri scelti dei due assi e il pilota.
+    /// </summary>
+    public class FicoIniziaLavorazioneMascheraRequest
+    {
+        public string? guidPromo { get; set; }
+        public string? idDesign { get; set; }
+        public List<string>? canali { get; set; }
+        public List<string>? aree { get; set; }
+        public string? pilotaCanale { get; set; }
+        public string? pilotaArea { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-2a519749: la richiesta di Fidelity dopo il cambio del pilota di un kit maschera
+    /// (POST FicoProcess/aggiornaPilota): il kit e' quello del nuovo pilota, con la maschera.
+    /// </summary>
+    public class FicoAggiornaPilotaRequest
+    {
+        public string? guidIdKitMaschera { get; set; }
+        public string? guidPromo { get; set; }
+        public FicoRuntimeKit? kit { get; set; }
     }
 
     public class FicoRequestSchedaPromoLavorazioneInFP
@@ -1937,6 +1980,21 @@ namespace Istanta.Models
         public List<PromoLavorazioni>? records { get; set; }
         public string? error { get; set; }
         public bool esito { get; set; }
+
+        /// TASK-2a519749: solo nei rifiuti dell'avvio di un kit maschera, le combinazioni del prodotto
+        /// che in Fidelity non sono disponibili. Assente negli altri casi.
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public List<FicoMascheraCoppia>? combinazioniMancanti { get; set; }
+
+        /// TASK-2a519749: solo nei rifiuti dell'avvio di un kit maschera, le combinazioni gia' occupate da
+        /// un runtime vivo della promo. Assente negli altri casi.
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public List<FicoMascheraConflitto>? conflitti { get; set; }
+
+        /// TASK-2a519749: solo nei rifiuti dell'avvio di un kit maschera gia' avviato con un'altra scelta,
+        /// la scelta esistente. Assente negli altri casi.
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public FicoSelezioneMaschera? sceltaEsistente { get; set; }
     }
 
     #endregion

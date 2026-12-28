@@ -127,7 +127,22 @@ describe('canali e combinazioni proxy', () => {
     const perIstanta = vi.mocked(ServerUtils.sendToFICOApi).mock.calls[0][3] as Record<string, unknown>;
     expect(perIstanta).toMatchObject({ sigla: 'SSCN', nome: 'Superstore + Conad' });
     expect(perIstanta).not.toHaveProperty('membri');
+    // TASK-2a519749: un proxy (maschera) porta a Istanta i membri in `proxy`, nell'ordine di FP
+    expect(perIstanta.proxy).toEqual(['cn', 'ss']);
     expect(createCanale).toHaveBeenCalledWith(expect.objectContaining({ sigla: 'SSCN', membri: ['cn', 'ss'] }));
+  });
+
+  it('un canale normale va a Istanta con il payload di sempre, senza il campo proxy', async () => {
+    const { app, canaleRepository } = createApp('production');
+    istantaRisponde();
+    canaleRepository.findByGdoId.mockResolvedValue([canale('ss', 'SS', 'Superstore')]);
+
+    const res = await request(app).put('/api/ACPV/salvaCanale').send({ nome: 'Conad', sigla: 'CN', idGDO: 'g1' });
+
+    expect(res.status).toBe(201);
+    const perIstanta = vi.mocked(ServerUtils.sendToFICOApi).mock.calls[0][3] as Record<string, unknown>;
+    expect(Object.keys(perIstanta).sort()).toEqual(['guidID', 'nome', 'sigla']);
+    expect(perIstanta).not.toHaveProperty('proxy');
   });
 
   it('un codice gia\' usato nella GDO o un proxy dentro un proxy si rifiutano senza scrivere da nessuna parte', async () => {

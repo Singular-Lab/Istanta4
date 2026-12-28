@@ -23,8 +23,28 @@ namespace AgenziaLib
 
 
 
+    /// <summary>
+    /// TASK-2a519749: da quale strada NamingConventionUtility.Decode ricava canale e area del nome dei file
+    /// di un kit maschera (kit con maschera). Pilota: come oggi, canale e area del pilota. Maschera: le sigle
+    /// del canale e dell'area della maschera, e Kit.titolo dal titolo del kit maschera. Composta: le sigle
+    /// dei membri scelti una accanto all'altra.
+    /// </summary>
+    public enum StradaNomiMaschera
+    {
+        Pilota = 0,
+        Maschera = 1,
+        Composta = 2
+    }
+
     public interface IAgenzia
     {
+        /// <summary>
+        /// TASK-2a519749: la strada dei nomi dei file per un kit maschera e un tipo di export; la decide la
+        /// libreria del cliente. Di default Pilota: nessuna libreria cliente la ridefinisce, e i nomi
+        /// restano quelli di oggi.
+        /// </summary>
+        StradaNomiMaschera StradaNomiMaschera(FicoRuntimeKit kit, TipoDiExport tipo) => global::AgenziaLib.StradaNomiMaschera.Pilota;
+
         string importaTracciato(List<Dictionary<string, object>> tracciato, Dictionary<string,string> formRequest, List<FicoContextField> context, List<FicoContextField> contextPromo, string pathACPV, string pathOrdinamentoLista, string pathMeccaniche, string pathTraduttoreAC);
         //TracciatoResultKit esportaVolantino(List<FicoContextField> promoContext, List<FicoContextField> tracciatoContext, List<ArticoloInKit> tracciato, FicoCombinazioneKit kit, string pathNamingConvention, string pathACPV, string pathTipiDiExport, string pathOrdinamentoLista, string pathMeccaniche, string pathLoghiBolli, FicoCombinazioneKitReadMode readMode);
         TracciatoResultKit esportaVolantino(List<FicoContextField> promoContext, List<FicoContextField> tracciatoContext, List<ArticoloInKit> tracciato, FicoRuntimeKit kit, string pathNamingConvention, string pathACPV, string pathTipiDiExport, string pathOrdinamentoLista, string pathMeccaniche, string pathLoghiBolli, string pathMappaStili, FicoCombinazioneKitReadMode readMode);

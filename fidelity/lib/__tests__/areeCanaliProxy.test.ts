@@ -5,15 +5,12 @@ import {
   codiciDoppi,
   coppieMembro,
   eProxy,
-  idPezzo,
-  kitConfusiDaIstanta,
-  messaggioKitConfusi,
-  pezziDelDesign,
+  eSuProxy,
+  MESSAGGIO_AVVIO_PROXY,
   pezziDellaCombinazione,
   problemiVoce,
   proxyCheContengono,
   proxyDaVoci,
-  vociRichieste,
   type ProxyNoti,
   type VoceAnagrafica,
 } from '../areeCanali/proxy';
@@ -44,10 +41,17 @@ describe('proxy di canali e aree', () => {
     expect(aree.size).toBe(0);
   });
 
-  it('Istanta che chiede un proxy riceve anche i membri; chiedendo un membro riceve solo quello', () => {
-    expect(vociRichieste('sscncy', proxy.canali)).toEqual(['sscncy', 'ss', 'cn', 'cy']);
-    expect(vociRichieste('ss', proxy.canali)).toEqual(['ss']);
-    expect(vociRichieste('toli', proxy.aree)).toEqual(['toli', 'to', 'li']);
+  // TASK-2a519749: un design su un proxy e' un kit maschera (lib/areeCanali/maschera.ts)
+  it('un kit sta su un proxy se il canale o l\'area sono un proxy; un membro non lo e\'', () => {
+    expect(eSuProxy({ guidCanale: 'sscncy', guidArea: 'la' }, proxy)).toBe(true);
+    expect(eSuProxy({ guidCanale: 'ss', guidArea: 'toli' }, proxy)).toBe(true);
+    expect(eSuProxy({ guidCanale: 'ss', guidArea: 'la' }, proxy)).toBe(false);
+    expect(eSuProxy({}, proxy)).toBe(false);
+  });
+
+  it('il rifiuto dell\'avvio senza scelta dei membri rimanda al plugin di produzione', () => {
+    expect(MESSAGGIO_AVVIO_PROXY).toContain('plugin di produzione');
+    expect(MESSAGGIO_AVVIO_PROXY).not.toContain('pezz');
   });
 
   it('le coppie di una combinazione proxy sono quelle dei membri, canali per aree', () => {
@@ -58,37 +62,8 @@ describe('proxy di canali e aree', () => {
   });
 });
 
-describe('pezzi di un design proxy per Istanta', () => {
-  const attive = new Set([chiaveCoppia('ss', 'la'), chiaveCoppia('cn', 'la'), chiaveCoppia('cy', 'la')]);
-  const ril = { guidId: 'd-ril', titolo: 'RIL', guidCanale: 'sscncy', guidArea: 'la', guidFormato: 'f1' };
-
-  it('il design RIL su SSCNCY LA diventa SS LA, CN LA e CY LA, ognuno con il suo id', () => {
-    const pezzi = pezziDelDesign(ril, proxy, attive);
-
-    expect(pezzi.map(p => [p.guidCanale, p.guidArea])).toEqual([['ss', 'la'], ['cn', 'la'], ['cy', 'la']]);
-    expect(pezzi.every(p => 'pezzo' in p && p.pezzo && p.guidIdDesign === 'd-ril' && p.titolo === 'RIL' && p.guidFormato === 'f1')).toBe(true);
-    expect(new Set(pezzi.map(p => p.guidId)).size).toBe(3);
-    expect(pezzi.map(p => p.guidId)).not.toContain('d-ril');
-  });
-
-  it("l'id di un pezzo e' sempre lo stesso, e cambia con design, canale o area", () => {
-    expect(idPezzo('d-ril', 'ss', 'la')).toBe(idPezzo('d-ril', 'ss', 'la'));
-    expect(idPezzo('d-ril', 'ss', 'la')).toMatch(/^[0-9a-f-]{36}$/);
-    expect(new Set([idPezzo('d-ril', 'ss', 'la'), idPezzo('d-ril', 'cn', 'la'), idPezzo('d-ril', 'ss', 'to'), idPezzo('d-x', 'ss', 'la')]).size).toBe(4);
-  });
-
-  it('una combinazione membro disattiva o assente non da\' un pezzo', () => {
-    const soloDue = new Set([chiaveCoppia('ss', 'la'), chiaveCoppia('cn', 'la')]);
-    expect(pezziDelDesign(ril, proxy, soloDue).map(p => p.guidCanale)).toEqual(['ss', 'cn']);
-  });
-
-  it('un design normale resta lo stesso oggetto', () => {
-    const normale = { guidId: 'd-vol', guidCanale: 'ss', guidArea: 'la' };
-    expect(pezziDelDesign(normale, proxy, attive)).toEqual([normale]);
-    expect(pezziDelDesign(normale, proxy, attive)[0]).toBe(normale);
-  });
-
-  it('la pagina dice in cosa si divide una combinazione proxy e cosa manca', () => {
+describe('combinazioni membro di una combinazione proxy, per la pagina Aree e canali', () => {
+  it('la pagina dice quali combinazioni membro ci sono e quali mancano', () => {
     const combinazioni = [
       { id: 'c1', id_canale: 'ss', id_area: 'la', stato: 'ATTIVO' },
       { id: 'c2', id_canale: 'cn', id_area: 'la', stato: 'DISATTIVO' },
@@ -98,32 +73,7 @@ describe('pezzi di un design proxy per Istanta', () => {
       { idCanale: 'cn', idArea: 'la', combinazione: combinazioni[1], attiva: false },
       { idCanale: 'cy', idArea: 'la', combinazione: undefined, attiva: false },
     ]);
-  });
-});
-
-describe('kit che Istanta unirebbe', () => {
-  const base = { guidIdRaccoglitore: 'r1', guidFormato: 'f1', guidCanale: 'ss', guidArea: 'la' };
-
-  it('pezzo SS, LA del RIL e kit VOL su SS, LA, stesso raccoglitore e formato: uniti, con un messaggio chiaro', () => {
-    const pezzo = { ...base, guidId: 'p1', titolo: 'RIL', pezzo: true };
-    const vol = { ...base, guidId: 'k2', titolo: 'VOL SS' };
-
-    const coppie = kitConfusiDaIstanta([pezzo, vol]);
-
-    expect(coppie).toEqual([[pezzo, vol]]);
-    expect(messaggioKitConfusi(coppie)).toContain('"RIL" e "VOL SS"');
-    expect(messaggioKitConfusi(coppie)).toContain('pezzo di un kit proxy');
-  });
-
-  it('formato, raccoglitore o combinazione diversi: nessun problema', () => {
-    const pezzo = { ...base, guidId: 'p1', pezzo: true };
-    expect(kitConfusiDaIstanta([pezzo, { ...base, guidId: 'k2', guidFormato: 'f2' }])).toEqual([]);
-    expect(kitConfusiDaIstanta([pezzo, { ...base, guidId: 'k3', guidIdRaccoglitore: 'r2' }])).toEqual([]);
-    expect(kitConfusiDaIstanta([pezzo, { ...base, guidId: 'k4', guidCanale: 'cn' }])).toEqual([]);
-  });
-
-  it('due kit normali uguali non riguardano i proxy', () => {
-    expect(kitConfusiDaIstanta([{ ...base, guidId: 'k1' }, { ...base, guidId: 'k2' }])).toEqual([]);
+    expect(chiaveCoppia('ss', 'la')).toBe('ss|la');
   });
 });
 

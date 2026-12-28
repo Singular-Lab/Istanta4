@@ -1055,13 +1055,17 @@ class AgenziaPluginVisual {
                 var booleano = v.valore === undefined || v.valore === null || typeof v.valore === "boolean";
                 //I20-1316: la sigla del simbolo di censura e' un testo, da scrivere qui.
                 var testo = v.tipo === "opzioneExportCorreggo" && AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN.indexOf(v.id) >= 0;
+                //TASK-2a519749: la propagazione dei kit maschera non e' una sigla: il suo campo dice i valori ammessi.
+                var propagazione = v.id === "propagazioneKitProxy";
                 h += '<tr class="apvVoceImpostazione" data-voce="' + j + '">'
                     + '<td><input type="text" list="apvVociPlugin" class="form-control form-control-sm apvVoceCampo' + (erroriVoce.length ? ' is-invalid' : '') + '" data-campo="id" value="' + E(v.id) + '"></td>'
                     + '<td><input type="text" list="apvTipiVoce" class="form-control form-control-sm apvVoceCampo" data-campo="tipo" value="' + E(v.tipo) + '"></td>'
                     + '<td><input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="etichetta" value="' + E(v.etichetta) + '"></td>'
                     + '<td><input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="descrizione" value="' + E(v.descrizione) + '"></td>'
                     + '<td class="text-center">' + (testo
-                        ? '<input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="valore" placeholder="Sigla del logo" title="La sigla del logo dell\'archivio Loghi e bolli che copre le pagine nascoste" value="' + E(typeof v.valore === "string" ? v.valore : "") + '">'
+                        ? (propagazione
+                            ? '<input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="valore" placeholder="chiedi, pilota o tutti" title="A chi va l\'export Correggo di un kit maschera: chiedi (il Plugin lo chiede), pilota o tutti" value="' + E(typeof v.valore === "string" ? v.valore : "") + '">'
+                            : '<input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="valore" placeholder="Sigla del logo" title="La sigla del logo dell\'archivio Loghi e bolli che copre le pagine nascoste" value="' + E(typeof v.valore === "string" ? v.valore : "") + '">')
                         : booleano
                         ? '<input type="checkbox" class="form-check-input apvVoceSpunta" data-campo="valore"' + (v.valore === true ? ' checked' : '') + '>'
                         : '<span class="small text-muted" title="Valore non acceso/spento: si cambia dalla scheda Source">' + E(String(v.valore)) + '</span>')
@@ -1400,12 +1404,14 @@ AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN = ["filtri", "allineamenti", "c
 
 /// TASK-0dd7fb81: le opzioni dell'export Correggo che il Plugin gestisce (EsportazioneCorreggo.VOCI in
 /// plugin/esportazioneCorreggo.js), voci di tipo opzioneExportCorreggo della sezione esportazioneCorreggo.
-AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"];
+/// TASK-2a519749: anche propagazioneKitProxy, a chi va l'export Correggo di una lavorazione di un kit maschera.
+AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini", "propagazioneKitProxy"];
 
 /// I20-1316: le opzioni dell'export Correggo il cui valore e' un testo (EsportazioneCorreggo.VOCI_TESTO): la sigla
 /// del logo che copre le pagine nascoste. Si scrive in un campo al posto della casella Acceso.
 /// IST-462: anche livelloBollini, il nome del livello del documento con i bollini dei box.
-AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN = ["simboloCensura", "livelloBollini"];
+/// TASK-2a519749: anche propagazioneKitProxy, "chiedi" | "pilota" | "tutti" (assente o sconosciuto: "chiedi").
+AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN = ["simboloCensura", "livelloBollini", "propagazioneKitProxy"];
 
 AgenziaPluginVisual.AREE = [
     { id: "filtri", titolo: "Filtri e tracciato" },

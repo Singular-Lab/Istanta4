@@ -10,7 +10,8 @@ import unzipper from 'unzipper';
 import { log } from '../logger';
 import { v4 as uuidv4 } from 'uuid';
 import { CATEGORIA_ATTIVITA, eExportCorreggo, EVENTI_WEBHOOK, EXPORT_DI_SISTEMA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, STATO_PROMO, TIPO_ATTIVITA, TIPO_KIT_DESIGN } from '../../../lib/enums';
-import { AppError, ApplicationError, BadRequestError, DatabaseError, ExternalApiError, NotFoundError, wrapApiError, wrapAppError, wrapDatabaseError, wrapExternalError, wrapNotFoundError } from '../../../lib/errors';
+import { AppError, ApplicationError, BadRequestError, BusinessError, DatabaseError, DomainError, ErrorCodes, ExternalApiError, NotFoundError, wrapApiError, wrapAppError, wrapDatabaseError, wrapExternalError, wrapNotFoundError } from '../../../lib/errors';
+import { destinatariPropagazione, MESSAGGIO_PILOTA_CAMBIATO, pilotaCambiato, propagazioneDa, riscriviMetaCorreggo } from '../../../lib/areeCanali/maschera';
 import {
   FileItemKit,
   FileItemKitLog,
@@ -44,6 +45,7 @@ import { ServerUtils } from '../utils/ServerUtils';
 import { verificaRisposta } from '../utils/rispostaServizi';
 import { TraduttoreReferenze } from '../utils/Translator';
 import { sostituisciReferenzeKit } from './ReferenzeService';
+import { kitMascheraPerId, vociAnagrafica, type KitMascheraConFigli } from './kitMaschera';
 
 /** Download da Olimpo contemporanei per uno ZIP: senza limite un kit grande li apriva tutti insieme. */
 export const DOWNLOAD_ZIP_IN_PARALLELO = 4;
@@ -1584,6 +1586,8 @@ export class FileManagementService implements IFileManagementService {
     meta: any,
     file: Express.Multer.File,
     req: ExpressRequest,
+    // TASK-2a519749 (contratto §7): solo per un kit maschera; per un runtime normale si ignorano
+    opzioniMaschera: { propagazione?: unknown; guidPilotaAtteso?: unknown } = {},
   ): Promise<any> {
     try {
       if (!file) {
@@ -1600,27 +1604,17 @@ export class FileManagementService implements IFileManagementService {
           entityId: tipoExport
         });
       }
-      const codiceExport = tipoDiExportModel.codice;
-      // TASK-7761b5e1: Correggo si riconosce dal nome del tipo di export, non dal codice (nome della joboption)
-      const nomeExport = tipoDiExportModel.nome;
+      // TASK-7761b5e1: Correggo si riconosce dal nome del tipo di export, non dal codice (nome della
+      // joboption): vedi smistaMateriale
 
-      if (this.isPdfForStandardExport(fileExtension, codiceExport, nomeExport)) {
-        return await this.handlePdfUpload(file, nomeFile, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req);
+      // TASK-2a519749: Istanta manda il materiale di un kit maschera con l'id del kit maschera, che non
+      // riceve nulla: il materiale va ai figli. Per un runtime normale il percorso e' quello di sempre.
+      const kitMaschera = await kitMascheraPerId(guidKitRuntime);
+      if (kitMaschera) {
+        return await this.invioMaterialeKitMaschera(kitMaschera, opzioniMaschera, file, fileExtension, nomeFile, meta, tipoExport, tipoDiExportModel, req);
       }
-      else if (this.isVolFile(fileExtension, codiceExport)) {
-        return await this.handleVOLUpload(file, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req)
-      }
-      else if (this.isWebpliantFile(fileExtension, codiceExport)) {
-        return await this.handleWebpliantUpload(file, nomeFile, guidKitRuntime);
-      }
-      else if (this.isCorreggoPackFile(nomeExport)) {
-        return await this.handleCorreggoPackUpload(file, nomeFile, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req);
-      }
-      else {
-        throw new BadRequestError({
-          message: `Tipo di file '${fileExtension}' non supportato per il codice export '${codiceExport}'`,
-        });
-      }
+
+      return await this.smistaMateriale(file, fileExtension, nomeFile, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req);
 
     } catch (error) {
       if (error instanceof ExternalApiError) {
@@ -1648,6 +1642,111 @@ export class FileManagementService implements IFileManagementService {
   }
 
   // ── Private helpers ─────────────────────────────────────────────────
+
+  /** Il ramo di invioMaterialeAdFP per il tipo di file e di export (PDF, VOL, WEB, Correggo). */
+  private async smistaMateriale(
+    file: Express.Multer.File,
+    fileExtension: string,
+    nomeFile: string,
+    meta: unknown,
+    guidKitRuntime: string,
+    tipoExport: string,
+    tipoDiExportModel: TipiDiExportResponseDTO,
+    req: ExpressRequest,
+  ): Promise<unknown> {
+    const codiceExport = tipoDiExportModel.codice;
+    const nomeExport = tipoDiExportModel.nome;
+    if (this.isPdfForStandardExport(fileExtension, codiceExport, nomeExport)) {
+      return await this.handlePdfUpload(file, nomeFile, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req);
+    }
+    else if (this.isVolFile(fileExtension, codiceExport)) {
+      return await this.handleVOLUpload(file, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req)
+    }
+    else if (this.isWebpliantFile(fileExtension, codiceExport)) {
+      return await this.handleWebpliantUpload(file, nomeFile, guidKitRuntime);
+    }
+    else if (this.isCorreggoPackFile(nomeExport)) {
+      return await this.handleCorreggoPackUpload(file, nomeFile, meta, guidKitRuntime, tipoExport, tipoDiExportModel, req);
+    }
+    else {
+      throw new BadRequestError({
+        message: `Tipo di file '${fileExtension}' non supportato per il codice export '${codiceExport}'`,
+      });
+    }
+  }
+
+  /**
+   * TASK-2a519749 (contratto §7): il materiale di un kit maschera va ai destinatari (il pilota, o
+   * tutti i figli vivi), ognuno con il ramo di sempre e il suo guid. I rami consumano il file: ogni
+   * destinatario ne riceve una copia, e il temporaneo originale si cancella una volta sola alla fine
+   * (finally di invioMaterialeAdFP). Per Correggo il meta di ogni copia porta il guid e le sigle del
+   * destinatario. Restituisce l'esito del primo destinatario (il pilota, se riceve).
+   */
+  private async invioMaterialeKitMaschera(
+    kit: KitMascheraConFigli,
+    opzioni: { propagazione?: unknown; guidPilotaAtteso?: unknown },
+    file: Express.Multer.File,
+    fileExtension: string,
+    nomeFile: string,
+    meta: unknown,
+    tipoExport: string,
+    tipoDiExportModel: TipiDiExportResponseDTO,
+    req: ExpressRequest,
+  ): Promise<unknown> {
+    if (pilotaCambiato(opzioni.guidPilotaAtteso, kit.idPilota)) {
+      throw new DomainError({
+        name: 'BusinessError',
+        message: MESSAGGIO_PILOTA_CAMBIATO,
+        code: ErrorCodes.BUSINESS_RULE_VIOLATION,
+        httpStatus: HttpStatusCode.CONFLICT,
+        details: { idKitMaschera: kit.id, guidPilotaAtteso: opzioni.guidPilotaAtteso, idPilota: kit.idPilota },
+      });
+    }
+    const propagazione = propagazioneDa(opzioni.propagazione);
+    const destinatari = destinatariPropagazione(kit, propagazione);
+    if (destinatari.length === 0) {
+      throw new BusinessError({ message: 'Il kit maschera non ha kit figli che possano ricevere il materiale.', rule: 'Il materiale di un kit maschera va ai figli vivi' });
+    }
+
+    // Correggo: sigle dei destinatari e del pilota, con cui Istanta ha scritto il titolo del meta
+    const ramoCorreggo = !this.isPdfForStandardExport(fileExtension, tipoDiExportModel.codice, tipoDiExportModel.nome)
+      && !this.isVolFile(fileExtension, tipoDiExportModel.codice)
+      && !this.isWebpliantFile(fileExtension, tipoDiExportModel.codice)
+      && this.isCorreggoPackFile(tipoDiExportModel.nome);
+    const figlioDi = (id: string) => kit.figli.find(f => f.guidIdRuntime === id);
+    const voci = ramoCorreggo
+      ? await vociAnagrafica([...new Set(kit.figli.map(f => f.guidCanale))], [...new Set(kit.figli.map(f => f.guidArea))])
+      : null;
+    const sigle = (id: string) => {
+      const figlio = figlioDi(id);
+      return {
+        siglaCanale: (figlio && voci?.canali.get(figlio.guidCanale)?.codice) ?? '',
+        siglaArea: (figlio && voci?.aree.get(figlio.guidArea)?.codice) ?? '',
+      };
+    };
+
+    log.info('Materiale di un kit maschera: smistato ai figli', {
+      idKitMaschera: kit.id, propagazione, destinatari, tipoExport, nomeFile,
+    });
+    const copie: string[] = [];
+    try {
+      let primoEsito: unknown;
+      for (const [indice, destinatario] of destinatari.entries()) {
+        const copia = `${file.path}.maschera-${indice}`;
+        await fs.promises.copyFile(file.path, copia);
+        copie.push(copia);
+        const metaDestinatario = ramoCorreggo
+          ? riscriviMetaCorreggo(meta, { guidIdRuntime: destinatario, ...sigle(destinatario) }, sigle(kit.idPilota))
+          : meta;
+        const esito = await this.smistaMateriale({ ...file, path: copia }, fileExtension, nomeFile, metaDestinatario, destinatario, tipoExport, tipoDiExportModel, req);
+        if (indice === 0) primoEsito = esito;
+      }
+      return primoEsito;
+    } finally {
+      // I rami rimuovono la propria copia; quelle rimaste dopo un errore si tolgono qui
+      await Promise.all(copie.map(copia => fs.promises.rm(copia, { force: true })));
+    }
+  }
 
   private isPdfForStandardExport(fileExtension: string, codiceExport: string, nomeExport: string): boolean {
     return fileExtension === ".pdf" && codiceExport !== "WEB" && !eExportCorreggo(nomeExport) && codiceExport !== EXPORT_DI_SISTEMA.VOL;

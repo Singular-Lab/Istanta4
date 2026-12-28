@@ -14,6 +14,12 @@ vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
 }));
 
+// TASK-2a519749: l'invio cerca prima un kit maschera con quel guid; di default non ce n'e'
+vi.mock('../kitMaschera', () => ({
+  kitMascheraPerId: vi.fn().mockResolvedValue(null),
+  vociAnagrafica: vi.fn().mockResolvedValue({ canali: new Map(), aree: new Map() }),
+}));
+
 /*
  * Contratto Fidelity -> Correggo4: POST {CORREGGO_IP_ADDRESS}/UploadVolFromFP.ashx con un .pack
  *   [4 byte big-endian: lunghezza dell'header] [header JSON UTF-8] [4 byte big-endian: lunghezza del PDF] [PDF]
@@ -101,10 +107,11 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
       ...(dipendenze as unknown as ConstructorParameters<typeof FileManagementService>)
     );
 
-    const invia = (meta: unknown = HEADER) => service.invioMaterialeAdFP(
-      'kit-1', 'tipo-correggo', 'materiale.pdf', meta,
+    const invia = (meta: unknown = HEADER, guid = 'kit-1', opzioni?: Record<string, unknown>) => service.invioMaterialeAdFP(
+      guid, 'tipo-correggo', 'materiale.pdf', meta,
       { path: temporaneo, originalname: 'materiale.pdf', mimetype: 'application/pdf' } as Express.Multer.File,
-      { headers: { authorization: AUTORIZZAZIONE }, session: {} } as unknown as Request
+      { headers: { authorization: AUTORIZZAZIONE }, session: {} } as unknown as Request,
+      opzioni
     );
 
     return { invia, cercaLog, aggiornaLog, creaLog, attivita, kitRuntimeService };
@@ -290,5 +297,55 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
     expect(esito).toMatchObject({ esito: true, rispostaServizio: risposta });
     const [valori] = aggiornaLog.mock.calls[0] as unknown as [{ stato: STATO_LOG_FILE }];
     expect(valori.stato).toBe(STATO_LOG_FILE.IN_ATTESA_DI_CORREGGO);
+  });
+
+  /** Header JSON dentro il .pack inviato a Correggo. */
+  const headerDelPack = async (chiamata: Chiamata) => {
+    const byte = Buffer.from(await ((chiamata.init.body as FormData).get('file') as File).arrayBuffer());
+    const lunghezza = byte.readUInt32BE(0);
+    return JSON.parse(byte.subarray(4, 4 + lunghezza).toString('utf8'));
+  };
+
+  it('TASK-2a519749: kit maschera con propagazione "tutti": un .pack per figlio vivo, col guid e le sigle del figlio', async () => {
+    const { kitMascheraPerId, vociAnagrafica } = await import('../kitMaschera');
+    vi.mocked(kitMascheraPerId).mockResolvedValueOnce({
+      id: 'km-1', canaliScelti: ['c1'], areeScelte: ['a1', 'a2'], idPilota: 'r1', tipiDiExportInKit: null,
+      figli: [
+        { guidCanale: 'c1', guidArea: 'a1', guidIdRuntime: 'r1', stato: 'IN_LAVORAZIONE' },
+        { guidCanale: 'c1', guidArea: 'a2', guidIdRuntime: 'r2', stato: 'IN_LAVORAZIONE' },
+      ],
+    } as never);
+    vi.mocked(vociAnagrafica).mockResolvedValueOnce({
+      canali: new Map([['c1', { codice: 'CN', nome: 'Canale' }]]),
+      aree: new Map([['a1', { codice: 'NO', nome: 'Nord' }], ['a2', { codice: 'SU', nome: 'Sud' }]]),
+    } as never);
+    const { invia } = prepara({ result: 'ok', errorDetails: '' }, []);
+    const meta = JSON.stringify({ promo: { titolo: 'VOL01_CN_NO', guidIdKitRuntime: 'km-1' } });
+
+    const esito = await invia(meta, 'km-1', { propagazione: 'tutti', guidPilotaAtteso: 'r1' });
+
+    const pacchi = chiamate.filter(c => c.url.endsWith('/UploadVolFromFP.ashx'));
+    expect(pacchi).toHaveLength(2);
+    const header = await Promise.all(pacchi.map(headerDelPack));
+    expect(header.map(h => h.promo)).toEqual([
+      { titolo: 'VOL01_CN_NO', guidIdKitRuntime: 'r1' },
+      { titolo: 'VOL01_CN_SU', guidIdKitRuntime: 'r2' },
+    ]);
+    // Il kit maschera non riceve nulla; l'esito e' quello del pilota
+    expect(esito).toMatchObject({ esito: true });
+    expect(fs.readdirSync(tmpRoot)).toEqual([]);
+  });
+
+  it('TASK-2a519749: kit maschera con il pilota atteso diverso: 409 e nessun .pack inviato', async () => {
+    const { kitMascheraPerId } = await import('../kitMaschera');
+    vi.mocked(kitMascheraPerId).mockResolvedValueOnce({
+      id: 'km-1', canaliScelti: ['c1'], areeScelte: ['a1'], idPilota: 'r1', tipiDiExportInKit: null,
+      figli: [{ guidCanale: 'c1', guidArea: 'a1', guidIdRuntime: 'r1', stato: 'IN_LAVORAZIONE' }],
+    } as never);
+    const { invia } = prepara({ result: 'ok', errorDetails: '' }, []);
+
+    await expect(invia(HEADER, 'km-1', { guidPilotaAtteso: 'r-vecchio' })).rejects.toMatchObject({ httpStatus: 409 });
+    expect(chiamate.filter(c => c.url.endsWith('/UploadVolFromFP.ashx'))).toHaveLength(0);
+    expect(fs.existsSync(temporaneo)).toBe(false);
   });
 });

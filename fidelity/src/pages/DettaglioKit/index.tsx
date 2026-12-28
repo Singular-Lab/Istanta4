@@ -2,14 +2,16 @@ import PageError from "@/components/Base/PageError";
 import Skeleton from "@/components/Base/Skeleton";
 import { KitOverviewLayout, KitPreStartView } from "@/components/KitOverview";
 import withSessionCheck from "@/components/SessionChecker";
+import { useUser } from "@/context/UserContext";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { useLoaderData, useParams, useRevalidator } from "react-router-dom";
-import { eExportCorreggo, EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from "../../../lib/enums";
+import { eExportCorreggo, EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE, TIPO_UTENTI } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
 import { FileItemKit, RUNTIME_KIT } from "../../../lib/types";
 import { KitProvider, KitType, useKit } from "./context/KitContext";
 import useKitLogic from "./hooks/useKitLogic";
+import SezioneKitMaschera from "./SezioneKitMaschera";
 
 // Import dialogs from existing page (will be reused)
 import DeleteProcessingDialog from "../DettaglioSingolaLavorazione/dialogs/DeleteProcessingDialog";
@@ -62,6 +64,10 @@ const DettaglioKitContent: React.FC<{
   // Lavorazione state
   const [lavorazioneStarted, setLavorazioneStarted] = useState(kit.lavorazioneStarted ?? false);
   const { idPromo } = useParams();
+  // TASK-2a519749: la sezione Kit maschera e' per gli utenti di produzione, sui figli di un kit maschera
+  const { user } = useUser();
+  const utenteDiProduzione = user?.tipo === TIPO_UTENTI.SUPERADMIN || user?.tipo === TIPO_UTENTI.AGENZIA;
+  const mostraKitMaschera = utenteDiProduzione && lavorazioneStarted && Boolean(kit.kitMaschera);
 
   useEffect(() => {
     setLavorazioneStarted(kit.lavorazioneStarted ?? false);
@@ -209,6 +215,8 @@ const DettaglioKitContent: React.FC<{
         mutationAvvioRevisione={mutationAvvioRevisione as any}
         stagedFiles={state.staged}
       />
+
+      {mostraKitMaschera && <SezioneKitMaschera idRuntime={kit.guidId} />}
 
       {/* Main Content */}
       {!lavorazioneStarted ? (

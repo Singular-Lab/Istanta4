@@ -827,6 +827,8 @@ namespace Istanta.Controllers
                 cn.nome= obj.nome;
                 cn.sigla = obj.sigla;
             }
+            //TASK-2a519749: i membri del canale proxy, solo se Fidelity li manda: senza, resta com'era.
+            KitMaschera.CopiaProxy(obj, cn);
             
             SingletonConfiguration.DBACPV!.canali = db.canali;
 
@@ -886,6 +888,8 @@ namespace Istanta.Controllers
                 ar.nome = obj.nome;
                 ar.sigla = obj.sigla;
             }
+            //TASK-2a519749: i membri dell'area proxy, solo se Fidelity li manda: senza, resta com'era.
+            KitMaschera.CopiaProxy(obj, ar);
             SingletonConfiguration.DBACPV!.aree = db.aree;
             db.SaveChanges();
 

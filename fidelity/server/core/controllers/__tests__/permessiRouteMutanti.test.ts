@@ -62,6 +62,9 @@ describe('permessi sulle route che modificano dati', () => {
     ['export xlsx del menabo', 'post', '/api/promo/p1/export/xlsx', 'promo.visualizza'],
     ['avvio di una lavorazione (getKitByPromo)', 'put', '/api/getKitByPromo', 'kit_runtime.crea'],
     ['cancellazione dei file di un kit runtime', 'delete', '/api/clearAllFilesKitRuntime/k1/e1', 'kit_runtime.elimina_file'],
+    // TASK-2a519749: pilota e tipi di export di un kit maschera, dalla pagina del kit
+    ['cambio del pilota di un kit maschera', 'put', '/api/kitMaschera/km1/pilota', 'kit_runtime.cambia_stato'],
+    ['tipi di export di un kit maschera', 'put', '/api/kitMaschera/km1/tipiDiExport', 'kit_runtime.cambia_stato'],
     ['creazione di un contesto display', 'post', '/api/display-contexts', 'gdo.gestisci_punti_vendita'],
     ['download dei kit per tipo di export', 'post', '/api/downloadKitsByTipoDiExport', 'file.download'],
     ['import dei punti vendita da Excel', 'post', '/api/ACPV/importaPV', 'gdo.gestisci_punti_vendita'],

@@ -159,6 +159,8 @@ function DettagliKitManualiInCorso() {
               {lavorazioniFiltrate.length > 0 ? lavorazioniFiltrate.map((lavorazione) => {
                 const isManuale = lavorazione.tipo === TIPO_KIT_DESIGN.MANUALE;
                 const nomeKit = lavorazione.nome || lavorazione.titolo;
+                // TASK-2a519749: solo i figli di un kit maschera hanno kitMaschera
+                const kitMaschera = (lavorazione as { kitMaschera?: { id: string; pilota: boolean } }).kitMaschera;
                 return (
                   <Table.Tr key={lavorazione.guidId} className={twMerge(promoChiusa && "opacity-60")}>
                     <Table.Td>
@@ -178,6 +180,11 @@ function DettagliKitManualiInCorso() {
                         <Lucide icon={isManuale ? "FileDigit" : "Zap"} aria-hidden="true" className="h-3 w-3" />
                         {isManuale ? "Manuale" : "Automatico"}
                       </Badge>
+                      {kitMaschera && (
+                        <Badge variant={kitMaschera.pilota ? "success" : "secondary"} size="sm" className="ml-1">
+                          {kitMaschera.pilota ? "Pilota" : "Figlio maschera"}
+                        </Badge>
+                      )}
                     </Table.Td>
                     <Table.Td>
                       {/* Un kit di design non ancora avviato non ha uno stato di lavorazione */}

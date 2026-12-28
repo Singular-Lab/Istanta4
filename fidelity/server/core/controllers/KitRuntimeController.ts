@@ -3,10 +3,12 @@ import 'express-session';
 import _ from "lodash";
 import { v4 as uuidv4 } from "uuid";
 import { CATEGORIA_ATTIVITA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO, TIPO_ATTIVITA } from '../../../lib/enums';
+import { MESSAGGIO_AVVIO_PROXY, NESSUN_PROXY, type ProxyNoti } from '../../../lib/areeCanali/proxy';
 import {
-  chiaveCoppia, eSuProxy, kitConfusiDaIstanta, messaggioKitConfusi, MESSAGGIO_AVVIO_PROXY, NESSUN_PROXY, vociRichieste,
-  type KitConfrontabile,
-} from '../../../lib/areeCanali/proxy';
+  assiMaschera, costruisciMaschera, eSuMaschera, figliVivi, kitSuCombinazioniRiservate, messaggioCombinazioneRiservata,
+  destinatariPropagazione, MESSAGGIO_PILOTA_CAMBIATO, MESSAGGIO_SELEZIONE_SU_DESIGN_NORMALE, pilotaCambiato, propagazioneDa,
+  selezioneDaRichiesta, selezioneDelKit, stessaScelta, validaSelezione, type KitDaRiservare,
+} from '../../../lib/areeCanali/maschera';
 import { DESIGN_KIT } from '../../../lib/types';
 import { BaseController } from '../base/BaseController';
 import { IDesignKitService } from '../interfaces/IDesignKitService';
@@ -16,7 +18,13 @@ import { authMiddleware, integrationAuthMiddleware } from '../middleware/authMid
 import { routeDeprecata } from '../middleware/routeDeprecata';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { Promo } from '../models/promo';
-import { caricaProxy, contestoPezzi, kitDellaPromo, NESSUN_PEZZO, pezziPerIstanta, trovaPezzo } from '../services/areeCanaliProxy';
+import { caricaProxy } from '../services/areeCanaliProxy';
+import {
+  combinazioniAttive, creaKitMascheraConFigli, figliRiservati, kitMascheraDelFiglio, kitMascheraDi, kitMascheraPerId,
+  promoHaKitMaschera, runtimeNormalizzato, runtimeViviSulleCombinazioni, salvaPilota, salvaTipiDiExport,
+  tipiDiExportPerColonna, vociAnagrafica, type DesignDaAvviare, type KitMascheraConFigli,
+} from '../services/kitMaschera';
+import { scriviSuIstanta } from '../utils/istanta';
 import { ServerUtils } from '../utils/ServerUtils';
 
 /** I dati del design che dicono cosa si sta avviando, senza scrivere nel log tutto l'oggetto. */
@@ -68,6 +76,10 @@ export class KitRuntimeController extends BaseController {
     this.router.put('/pubblicaKitRuntime', authMiddleware, permissionGuard('kit_runtime.pubblica'), this.pubblicaKitRuntime.bind(this));
     this.router.get('/getAllKitRuntime', authMiddleware, permissionGuard('kit_runtime.visualizza'), this.getAllKitRuntime.bind(this));
     this.router.put('/cambioStatoCombinazione', authMiddleware, permissionGuard('kit_runtime.cambia_stato'), this.cambioStatoCombinazione.bind(this));
+    // TASK-2a519749: kit maschera, dalla pagina del kit (solo FP)
+    this.router.get('/kitMaschera/diRuntime/:idRuntime', authMiddleware, permissionGuard('kit_runtime.visualizza'), this.getKitMascheraDiRuntime.bind(this));
+    this.router.put('/kitMaschera/:id/pilota', authMiddleware, permissionGuard('kit_runtime.cambia_stato'), this.cambiaPilotaKitMaschera.bind(this));
+    this.router.put('/kitMaschera/:id/tipiDiExport', authMiddleware, permissionGuard('kit_runtime.cambia_stato'), this.aggiornaTipiDiExportKitMaschera.bind(this));
 
     // From PromoController
     this.router.get('/get_kit_runtime_by_promo/:idPromo', authMiddleware, permissionGuard('kit_runtime.visualizza'), routeDeprecata, this.getKitRuntimeByPromo.bind(this));
@@ -122,6 +134,8 @@ export class KitRuntimeController extends BaseController {
         user_value: string;
       }[],
       tipoLavorazione?: number
+      /** TASK-2a519749: la scelta dei membri per avviare un kit maschera (contratto §4). */
+      selezioneMaschera?: unknown
     }
     const parametri = {
       lettura: data.lettura,
@@ -134,6 +148,7 @@ export class KitRuntimeController extends BaseController {
       tipoLavorazione: data.tipoLavorazione,
       tags: data.tags,
       promoContext: data.promoContext?.map(c => `${c.nome_field}=${c.user_value}`),
+      ...(data.selezioneMaschera !== undefined ? { selezioneMaschera: data.selezioneMaschera } : {}),
     };
     try {
       log.info('Richiesta ricevuta', {
@@ -144,61 +159,55 @@ export class KitRuntimeController extends BaseController {
         tipoUtente: req.session?.tipo_utente,
         ...parametri,
       });
-      // Istanta (bearer) conosce i proxy come voci normali: chiedendo un proxy riceve anche i kit dei
-      // membri, e i design proxy gli arrivano divisi in pezzi, uno per combinazione membro attiva;
-      // ogni pezzo ha un id suo e si avvia come un kit (lib/areeCanali/proxy.ts)
+      // TASK-2a519749: un design su un canale o un'area proxy e' un kit maschera
+      // (lib/areeCanali/maschera.ts). Istanta (bearer) che chiede una maschera riceve solo i design
+      // maschera, con l'oggetto `maschera`; si avvia con selezioneMaschera, mai senza. Per canali,
+      // aree e design normali il percorso e' quello di sempre.
       const perIstanta = res.locals.authVia === 'bearer';
-      const contesto = perIstanta ? await contestoPezzi() : NESSUN_PEZZO;
-      const conProxy = contesto !== NESSUN_PEZZO;
-      const rifiutaKitConfusi = (coppie: Array<[KitConfrontabile, KitConfrontabile]>) => {
-        const motivo = messaggioKitConfusi(coppie);
-        log.warn('Kit che Istanta unirebbe: risposta 409', { ...traccia, coppie: coppie.map(([a, b]) => [a.guidId, b.guidId]), ...durata() });
-        res.status(HttpStatusCode.CONFLICT).json({ esito: false, content: null, error: motivo });
-      };
       const rifiutaAvvioProxy = (titoli: Array<string | undefined>) => {
-        log.warn('Avvio di un design proxy intero: risposta 400', { ...traccia, titoli, ...durata() });
+        log.warn('Avvio di un kit maschera senza la scelta dei membri: risposta 400', { ...traccia, titoli, ...durata() });
         res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: MESSAGGIO_AVVIO_PROXY });
+      };
+      // Contratto §5: un kit normale non si avvia sulla combinazione di un figlio di un kit maschera
+      const rifiutaSeRiservati = async (idPromo: string | undefined, kit: KitDaRiservare[]): Promise<boolean> => {
+        if (!idPromo || kit.length === 0 || !(await promoHaKitMaschera(idPromo))) return false;
+        const coppie = kitSuCombinazioniRiservate(kit, await figliRiservati(idPromo));
+        if (coppie.length === 0) return false;
+        log.warn('Combinazione riservata a un figlio di un kit maschera: risposta 409', { ...traccia, figli: coppie.map(([, f]) => f.guidIdRuntime), ...durata() });
+        res.status(HttpStatusCode.CONFLICT).json({ esito: false, content: null, error: messaggioCombinazioneRiservata(coppie) });
+        return true;
       };
 
       if (data.id != undefined) {
-        let resultDesignKit = await this.designKitService.getCombinazioneDesignById(data.id) as DESIGN_KIT | undefined;
-        // Un id che non e' un design puo' essere quello di un pezzo: il design proxy sul canale e l'area del membro
-        let pezzo = false;
-        if (resultDesignKit == undefined) {
-          const trovato = await trovaPezzo(data.id);
-          const design = trovato ? await this.designKitService.getCombinazioneDesignById(trovato.idDesign) as DESIGN_KIT | undefined : undefined;
-          if (trovato && design) {
-            const perPezzo = { ...(conProxy ? contesto : await contestoPezzi()), attive: new Set([chiaveCoppia(trovato.idCanale, trovato.idArea)]) };
-            resultDesignKit = pezziPerIstanta([design], perPezzo)[0] as unknown as DESIGN_KIT;
-            pezzo = true;
-          }
-        }
+        const resultDesignKit = await this.designKitService.getCombinazioneDesignById(data.id) as DESIGN_KIT | undefined;
         if (resultDesignKit == undefined) {
           log.warn('Design non trovato: risposta 404', { ...traccia, id: data.id, ...durata() });
           res.status(HttpStatusCode.NOT_FOUND).json({ esito: false, content: null, error: "Kit runtime non trovato" });
           return;
         }
-        const idDesign = pezzo ? (resultDesignKit as DESIGN_KIT & { guidIdDesign: string }).guidIdDesign : resultDesignKit.guidId;
-        log.info(pezzo ? 'Pezzo di un design proxy trovato' : 'Design trovato', { ...traccia, ...riassuntoDesign(resultDesignKit), ...(pezzo ? { idDesign } : {}) });
+        log.info('Design trovato', { ...traccia, ...riassuntoDesign(resultDesignKit) });
         if (data.lettura == false) {
           if (data.idPromo == undefined) {
             log.warn('idPromo mancante: risposta 400', { ...traccia, ...durata() });
             res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: "Id promo mancante" });
             return;
           }
-          if (!pezzo && eSuProxy(resultDesignKit, conProxy ? contesto.proxy : await caricaProxy())) {
+          const proxy = await caricaProxy();
+          const suMaschera = eSuMaschera(resultDesignKit, proxy);
+          if (data.selezioneMaschera !== undefined) {
+            if (!suMaschera) {
+              log.warn('Scelta dei membri su un design normale: risposta 400', { ...traccia, ...durata() });
+              res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, error: MESSAGGIO_SELEZIONE_SU_DESIGN_NORMALE });
+              return;
+            }
+            await this.avviaKitMaschera(req, res, resultDesignKit, data.idPromo, data.selezioneMaschera, proxy, traccia, durata);
+            return;
+          }
+          if (suMaschera) {
             rifiutaAvvioProxy([resultDesignKit.titolo]);
             return;
           }
-          if (conProxy) {
-            const nuovo: KitConfrontabile = { ...resultDesignKit, guidId: `nuovo:${resultDesignKit.guidId}`, pezzo };
-            const altri = (await kitDellaPromo(data.idPromo)).filter(k => k.guidIdDesign !== idDesign);
-            const coppie = kitConfusiDaIstanta([nuovo, ...altri]).filter(([a, b]) => a === nuovo || b === nuovo);
-            if (coppie.length > 0) {
-              rifiutaKitConfusi(coppie);
-              return;
-            }
-          }
+          if (await rifiutaSeRiservati(data.idPromo, [resultDesignKit])) return;
           const kitPerPromo = await this.kitRuntimeService.getAllKitRuntimeByIdPromo(data.idPromo)
           // getAllKitRuntimeByIdPromo conta solo i runtime con formato di tipo lavorazione 2
           log.info('Runtime gia presenti nella promo', { ...traccia, idPromo: data.idPromo, runtime: kitPerPromo.length });
@@ -207,109 +216,61 @@ export class KitRuntimeController extends BaseController {
             ...resultDesignKit,
             guidId: guidIdNuovo,
             idPromo: data.idPromo as string,
-            guidIdDesign: idDesign,
+            guidIdDesign: resultDesignKit.guidId,
             stato_lavorazione: STATO_LAVORAZIONE_KIT_RUNTIME.IN_LAVORAZIONE,
             filtroContesto: resultDesignKit.filtroContesto || [],
             inizioLavorazione: new Date(),
             createdAt: new Date(),
             updatedAt: new Date()
-          }, { perCombinazione: pezzo });
-          // createKitRunTime restituisce il runtime gia esistente per design e promo (per un pezzo: anche canale e area), se c'e
+          });
+          // createKitRunTime restituisce il runtime gia esistente per design e promo, se c'e
           log.info(resultInizioLavorazionePerIstanta.guidId === guidIdNuovo ? 'Runtime creato' : 'Runtime gia esistente per design e promo: restituito quello', {
             ...traccia,
             idRuntime: resultInizioLavorazionePerIstanta.guidId,
-            idDesign,
+            idDesign: resultDesignKit.guidId,
             idPromo: data.idPromo,
             statoLavorazione: resultInizioLavorazionePerIstanta.stato_lavorazione,
           });
-          log.info('Attivita di creazione registrata', { ...traccia, autore: req.session.id_utente ?? 'sistema' });
-          const datiAttivita = {
-            titolo: resultDesignKit.titolo,
-            guidId: idDesign,
-            guidIdFormato: resultDesignKit.guidFormato,
-            guidIdCanale: resultDesignKit.guidCanale,
-            guidIdArea: resultDesignKit.guidArea,
-            guidIdPv: resultDesignKit.guidPv ?? "",
-            quantita: resultDesignKit.quantitaCopie,
-            tipo: resultDesignKit.tipo,
-            idPromo: data.idPromo as string
-          };
-          if (req.session.id_utente != undefined) {
-            ServerUtils.CREA_ATTIVITA(
-              req.session.id_utente as string,
-              TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO,
-              CATEGORIA_ATTIVITA.PRODUZIONE,
-              datiAttivita).catch(error => log.warn('Attivita di creazione runtime non registrata', { ...traccia, error }))
-          } else {
-            //FIXME attenzione cambiato da "System" a null perché il DB crashava
-            ServerUtils.CREA_ATTIVITA(
-              null,
-              TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO,
-              CATEGORIA_ATTIVITA.PRODUZIONE,
-              datiAttivita).catch(error => log.warn('Attivita di creazione runtime non registrata', { ...traccia, error }))
-          }
+          this.registraAttivitaAvvio(req, resultDesignKit, data.idPromo, traccia);
           delete resultInizioLavorazionePerIstanta._id;
           if (kitPerPromo.length == 0) {
-            await Promo.update(
-              { updatedat: new Date(), stato: STATO_PROMO.IN_LAVORAZIONE },
-              {
-                where: {
-                  id_promo: data.idPromo as string
-                }
-              }
-            );
-            log.info('Primo runtime della promo: promo passata a IN_LAVORAZIONE', { ...traccia, idPromo: data.idPromo });
+            await this.promoInLavorazione(data.idPromo, traccia);
           }
           log.info('Risposta inviata', { ...traccia, esito: 'runtime', runtime: 1, ...durata() });
           res.status(HttpStatusCode.OK).json({ esito: true, content: [resultInizioLavorazionePerIstanta], error: "" });
           return;
         } else {
-          // Istanta che legge un design proxy per id lo riceve diviso in pezzi
-          const content = conProxy && !pezzo ? pezziPerIstanta([resultDesignKit], contesto) : [resultDesignKit];
-          log.info('Sola lettura: restituito il design', { ...traccia, pezzi: pezzo ? 1 : content.length, ...durata() });
+          // Istanta che legge per id un design maschera lo riceve con l'oggetto `maschera`
+          const proxy = perIstanta ? await caricaProxy() : NESSUN_PROXY;
+          const content = perIstanta && eSuMaschera(resultDesignKit, proxy)
+            ? [await this.kitConMaschera(resultDesignKit, data.idPromo, proxy)]
+            : [resultDesignKit];
+          log.info('Sola lettura: restituito il design', { ...traccia, ...durata() });
           res.status(HttpStatusCode.OK).json({ esito: true, content, error: "" });
           return;
         }
       }
-      const dataPerQuery = {
-        ..._.omit(data, ["lettura"]),
-        ...(conProxy && data.idCanale ? { idCanale: vociRichieste(data.idCanale, contesto.proxy.canali) } : {}),
-        ...(conProxy && data.idArea ? { idArea: vociRichieste(data.idArea, contesto.proxy.aree) } : {}),
-      };
-      const trovati = await this.kitRuntimeService.getAllKitByAreaCanalePV(dataPerQuery, traccia);
-      const result = conProxy ? pezziPerIstanta(trovati as DESIGN_KIT[], contesto) as Array<DESIGN_KIT & { guidIdDesign?: string; pezzo?: true }> : trovati;
-      if (conProxy) {
-        // Con la creazione contano anche i kit gia' nella promo, salvo quelli degli stessi design
-        const design = new Set(result.map((k: DESIGN_KIT & { guidIdDesign?: string }) => k.guidIdDesign ?? k.guidId));
-        const giaNellaPromo = data.lettura == false && data.idPromo
-          ? (await kitDellaPromo(data.idPromo)).filter(k => !design.has(k.guidIdDesign ?? ''))
-          : [];
-        const coppie = kitConfusiDaIstanta([...(result as KitConfrontabile[]), ...giaNellaPromo]);
-        if (coppie.length > 0) {
-          rifiutaKitConfusi(coppie);
-          return;
-        }
-      }
+      const dataPerQuery = _.omit(data, ["lettura", "selezioneMaschera"]);
+      // Istanta che chiede un canale o un'area maschera riceve solo i design maschera, niente kit dei membri
+      const proxyPerIstanta = perIstanta ? await caricaProxy() : NESSUN_PROXY;
+      const richiestaMaschera = eSuMaschera({ guidCanale: data.idCanale, guidArea: data.idArea }, proxyPerIstanta);
+      const result = await this.kitRuntimeService.getAllKitByAreaCanalePV(dataPerQuery, traccia);
       if (data.lettura == false) {
         if (data.idPromo == undefined) {
           log.warn('idPromo mancante: i runtime vengono cercati e creati senza promo', traccia);
         }
-        // Fuori da Istanta un design proxy non si avvia intero
-        const proxyNoti = conProxy ? NESSUN_PROXY : await caricaProxy();
-        const interi = result.filter((k: DESIGN_KIT) => eSuProxy(k, proxyNoti));
+        // Un kit maschera non si avvia in blocco: si avvia dal plugin, con la scelta dei membri
+        const proxyNoti = richiestaMaschera ? proxyPerIstanta : await caricaProxy();
+        const interi = result.filter((k: DESIGN_KIT) => eSuMaschera(k, proxyNoti));
         if (interi.length > 0) {
           rifiutaAvvioProxy(interi.map((k: DESIGN_KIT) => k.titolo));
           return;
         }
+        if (await rifiutaSeRiservati(data.idPromo, result)) return;
         for (const singleKit of result) {
           singleKit.idPromo = data.idPromo;
         }
-        // Per bulkCreateRuntime guidId e' il design: per un pezzo quello del design proxy
-        const resultInizioLavorazionePerIstanta = await this.kitRuntimeService.bulkCreateRuntime(result.map((singleKit: DESIGN_KIT & { guidIdDesign?: string }) => ({
-          ...singleKit,
-          guidId: singleKit.guidIdDesign ?? singleKit.guidId,
-          idPromo: data.idPromo,
-        })) as (DESIGN_KIT & { idPromo: string; pezzo?: boolean })[], traccia)
+        const resultInizioLavorazionePerIstanta = await this.kitRuntimeService.bulkCreateRuntime(result.map((singleKit: DESIGN_KIT) => ({ ...singleKit, idPromo: data.idPromo })) as (DESIGN_KIT & { idPromo: string; })[], traccia)
 
         if (req.session.id_utente) {
           await ServerUtils.CREA_ATTIVITA(
@@ -330,6 +291,12 @@ export class KitRuntimeController extends BaseController {
         log.info('Risposta inviata', { ...traccia, esito: 'runtime', runtime: resultInizioLavorazionePerIstanta.length, ...durata() });
         res.status(HttpStatusCode.OK).json({ esito: true, content: resultInizioLavorazionePerIstanta, error: "" });
         return;
+      } else if (richiestaMaschera) {
+        const content = await Promise.all((result as DESIGN_KIT[])
+          .filter(k => eSuMaschera(k, proxyPerIstanta))
+          .map(k => this.kitConMaschera(k, data.idPromo, proxyPerIstanta)));
+        log.info('Sola lettura: restituiti i kit maschera', { ...traccia, combinazioni: content.length, ...durata() });
+        res.status(HttpStatusCode.OK).json({ error: "", esito: true, content });
       } else {
         log.info('Sola lettura: restituite le combinazioni', { ...traccia, combinazioni: result.length, ...durata() });
         res.status(HttpStatusCode.OK).json({ error: "", esito: true, content: result });
@@ -342,6 +309,255 @@ export class KitRuntimeController extends BaseController {
 
 
 
+
+  // === TASK-2a519749: kit maschera (lib/areeCanali/maschera.ts, services/kitMaschera.ts) ===
+
+  /** I tipi di export del kit maschera nella forma di FicoRuntimeKit.tipiDiExportInKit (come un runtime). */
+  private tipiPerIstanta(kit: Pick<KitMascheraConFigli, 'tipiDiExportInKit'>): Array<Record<string, unknown>> {
+    return (kit.tipiDiExportInKit ?? []).map(t => ({
+      ...t,
+      tipoDiExportGuidID: t.tipo_di_export_guid_id,
+      useWebhook: t.use_webhook,
+      webhookEvents: t.webhook_events,
+    }));
+  }
+
+  /** Il runtime pilota come oggi un runtime, con i tipi di export del kit maschera e `maschera` completo (contratto §3, avviato). */
+  private async kitPilotaConMaschera(kit: KitMascheraConFigli, proxy: ProxyNoti, attiveNote?: Set<string>): Promise<Record<string, unknown>> {
+    const assi = assiMaschera({ guidCanale: kit.idCanale, guidArea: kit.idArea }, proxy);
+    const [attive, pilota] = await Promise.all([
+      attiveNote ? Promise.resolve(attiveNote) : combinazioniAttive(assi.canali, assi.aree),
+      runtimeNormalizzato(kit.idPilota),
+    ]);
+    const tipiDiExportInKit = this.tipiPerIstanta(kit);
+    const maschera = costruisciMaschera({ assi, titolo: kit.titolo ?? '', attive, kit, tipiDiExportInKit });
+    return { ...(pilota ?? {}), tipiDiExportInKit, maschera };
+  }
+
+  /** Un design maschera per Istanta: il design con `maschera` se non e' avviato nella promo, altrimenti il pilota. */
+  private async kitConMaschera(design: DESIGN_KIT, idPromo: string | undefined, proxy: ProxyNoti): Promise<Record<string, unknown>> {
+    const assi = assiMaschera(design, proxy);
+    const [attive, kit] = await Promise.all([
+      combinazioniAttive(assi.canali, assi.aree),
+      idPromo ? kitMascheraDi(idPromo, design.guidId) : Promise.resolve(null),
+    ]);
+    if (kit) return this.kitPilotaConMaschera(kit, proxy, attive);
+    return { ...design, maschera: costruisciMaschera({ assi, titolo: design.titolo ?? '', attive }) };
+  }
+
+  /** L'attivita' di avvio di un runtime, come per l'avvio automatico. Un errore non ferma l'avvio. */
+  private registraAttivitaAvvio(req: Request, design: DESIGN_KIT, idPromo: string, traccia: Record<string, unknown>): void {
+    log.info('Attivita di creazione registrata', { ...traccia, autore: req.session.id_utente ?? 'sistema' });
+    const datiAttivita = {
+      titolo: design.titolo,
+      guidId: design.guidId,
+      guidIdFormato: design.guidFormato,
+      guidIdCanale: design.guidCanale,
+      guidIdArea: design.guidArea,
+      guidIdPv: design.guidPv ?? "",
+      quantita: design.quantitaCopie,
+      tipo: design.tipo,
+      idPromo
+    };
+    //FIXME attenzione: senza utente si passa null e non "System", perché il DB crashava
+    ServerUtils.CREA_ATTIVITA(
+      req.session.id_utente != undefined ? req.session.id_utente as string : null,
+      TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO,
+      CATEGORIA_ATTIVITA.PRODUZIONE,
+      datiAttivita).catch(error => log.warn('Attivita di creazione runtime non registrata', { ...traccia, error }))
+  }
+
+  private async promoInLavorazione(idPromo: string, traccia: Record<string, unknown>): Promise<void> {
+    await Promo.update(
+      { updatedat: new Date(), stato: STATO_PROMO.IN_LAVORAZIONE },
+      {
+        where: {
+          id_promo: idPromo
+        }
+      }
+    );
+    log.info('Primo runtime della promo: promo passata a IN_LAVORAZIONE', { ...traccia, idPromo });
+  }
+
+  /**
+   * Avvio di un kit maschera (contratto §4): scelta valida, nessun conflitto nella promo, poi in una
+   * transazione il kit, un runtime per combinazione e i legami. Un kit gia' avviato con la stessa
+   * scelta si restituisce com'e'.
+   */
+  private async avviaKitMaschera(
+    req: Request, res: Response, design: DESIGN_KIT, idPromo: string, selezioneGrezza: unknown, proxy: ProxyNoti,
+    traccia: Record<string, unknown>, durata: () => { durataMs: number }
+  ): Promise<void> {
+    const selezione = selezioneDaRichiesta(selezioneGrezza);
+    if (!selezione) {
+      log.warn('Scelta dei membri non valida: risposta 400', { ...traccia, ...durata() });
+      res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, error: 'Scelta dei membri non valida: servono canali, aree, pilotaCanale e pilotaArea.' });
+      return;
+    }
+    const assi = assiMaschera(design, proxy);
+    const attive = await combinazioniAttive(assi.canali, assi.aree);
+    const esito = validaSelezione(assi, selezione, attive);
+    if (esito.ok === false) {
+      log.warn('Scelta dei membri respinta: risposta 400', { ...traccia, motivo: esito.error, mancanti: esito.combinazioniMancanti?.length ?? 0, ...durata() });
+      res.status(HttpStatusCode.BAD_REQUEST).json({
+        esito: false,
+        error: esito.error,
+        ...(esito.combinazioniMancanti ? { combinazioniMancanti: esito.combinazioniMancanti } : {}),
+      });
+      return;
+    }
+
+    const esistente = await kitMascheraDi(idPromo, design.guidId);
+    if (esistente) {
+      const sceltaEsistente = selezioneDelKit(esistente);
+      if (!stessaScelta(sceltaEsistente, selezione)) {
+        log.warn('Kit maschera gia avviato con un\'altra scelta: risposta 409', { ...traccia, idKitMaschera: esistente.id, ...durata() });
+        res.status(HttpStatusCode.CONFLICT).json({
+          esito: false,
+          error: 'Il kit maschera è già avviato in questa promo con un\'altra scelta di canali, aree o pilota.',
+          sceltaEsistente,
+        });
+        return;
+      }
+      log.info('Kit maschera gia avviato con la stessa scelta: restituito quello', { ...traccia, idKitMaschera: esistente.id, ...durata() });
+      res.status(HttpStatusCode.OK).json({ esito: true, content: [await this.kitPilotaConMaschera(esistente, proxy, attive)], error: "" });
+      return;
+    }
+
+    const conflitti = await runtimeViviSulleCombinazioni(idPromo, design.guidIdRaccoglitore, design.guidFormato, esito.combinazioni);
+    if (conflitti.length > 0) {
+      log.warn('Combinazioni del kit maschera gia occupate nella promo: risposta 409', { ...traccia, conflitti: conflitti.map(c => c.guidIdRuntime), ...durata() });
+      res.status(HttpStatusCode.CONFLICT).json({
+        esito: false,
+        error: 'Nella promo ci sono già kit sulle stesse combinazioni, con lo stesso raccoglitore e formato: Istanta li unirebbe ai figli del kit maschera.',
+        conflitti: conflitti.map(({ guidCanale, guidArea, titolo }) => ({ guidCanale, guidArea, titolo })),
+      });
+      return;
+    }
+
+    const kitPerPromo = await this.kitRuntimeService.getAllKitRuntimeByIdPromo(idPromo);
+    const voci = await vociAnagrafica(esito.scelta.canali, esito.scelta.aree);
+    const creato = await creaKitMascheraConFigli({
+      design: design as unknown as DesignDaAvviare,
+      idPromo,
+      scelta: esito.scelta,
+      pilota: esito.pilota,
+      combinazioni: esito.combinazioni,
+      voci,
+    });
+    log.info('Kit maschera creato', { ...traccia, idKitMaschera: creato.id, idDesign: design.guidId, idPromo, figli: creato.figli.length, idPilota: creato.idPilota });
+    this.registraAttivitaAvvio(req, design, idPromo, traccia);
+    if (kitPerPromo.length == 0) {
+      await this.promoInLavorazione(idPromo, traccia);
+    }
+    log.info('Risposta inviata', { ...traccia, esito: 'kitMaschera', runtime: creato.figli.length, ...durata() });
+    res.status(HttpStatusCode.OK).json({ esito: true, content: [await this.kitPilotaConMaschera(creato, proxy, attive)], error: "" });
+  }
+
+  /** Il kit maschera per la pagina del kit: figli vivi con nomi e codici, pilota, tipi di export. */
+  private async vistaKitMaschera(kit: KitMascheraConFigli): Promise<Record<string, unknown>> {
+    const vivi = figliVivi(kit.figli);
+    const voci = await vociAnagrafica([...new Set(vivi.map(f => f.guidCanale))], [...new Set(vivi.map(f => f.guidArea))]);
+    return {
+      id: kit.id,
+      idPromo: kit.idPromo,
+      idDesign: kit.idDesign,
+      titolo: kit.titolo,
+      idPilota: kit.idPilota,
+      canaliScelti: kit.canaliScelti,
+      areeScelte: kit.areeScelte,
+      tipiDiExportInKit: this.tipiPerIstanta(kit),
+      figli: vivi.map(f => ({
+        guidIdRuntime: f.guidIdRuntime,
+        guidCanale: f.guidCanale,
+        guidArea: f.guidArea,
+        stato: f.stato,
+        nomeCanale: voci.canali.get(f.guidCanale)?.nome ?? '',
+        codiceCanale: voci.canali.get(f.guidCanale)?.codice ?? '',
+        nomeArea: voci.aree.get(f.guidArea)?.nome ?? '',
+        codiceArea: voci.aree.get(f.guidArea)?.codice ?? '',
+        pilota: f.guidIdRuntime === kit.idPilota,
+      })),
+    };
+  }
+
+  /** GET /kitMaschera/diRuntime/:idRuntime: il kit maschera di un runtime figlio; content null per un runtime normale. */
+  private async getKitMascheraDiRuntime(req: Request<{ idRuntime: string }>, res: Response): Promise<void> {
+    try {
+      const kit = await kitMascheraDelFiglio(req.params.idRuntime);
+      res.status(HttpStatusCode.OK).json({ esito: true, content: kit ? await this.vistaKitMaschera(kit) : null, error: "" });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+  }
+
+  /**
+   * PUT /kitMaschera/:id/pilota { guidIdRuntime } (contratto §6): il nuovo pilota deve essere un figlio
+   * vivo. Prima Istanta (aggiornaPilota), poi FP: se Istanta non conferma il pilota resta quello di prima.
+   */
+  private async cambiaPilotaKitMaschera(req: Request<{ id: string }>, res: Response): Promise<void> {
+    try {
+      const guidIdRuntime = (req.body ?? {}).guidIdRuntime;
+      if (typeof guidIdRuntime !== 'string' || guidIdRuntime.trim() === '') {
+        res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: 'Indica il runtime del nuovo pilota.' });
+        return;
+      }
+      const kit = await kitMascheraPerId(req.params.id);
+      if (!kit) {
+        res.status(HttpStatusCode.NOT_FOUND).json({ esito: false, content: null, error: 'Kit maschera non trovato.' });
+        return;
+      }
+      if (!figliVivi(kit.figli).some(f => f.guidIdRuntime === guidIdRuntime)) {
+        res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: 'Il pilota deve essere uno dei kit figli ancora vivi del kit maschera.' });
+        return;
+      }
+      if (kit.idPilota === guidIdRuntime) {
+        res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera(kit), error: "" });
+        return;
+      }
+      const conNuovoPilota: KitMascheraConFigli = { ...kit, idPilota: guidIdRuntime };
+      const kitPerIstanta = await this.kitPilotaConMaschera(conNuovoPilota, await caricaProxy());
+      const esitoIstanta = await scriviSuIstanta(req, '/FicoProcess/aggiornaPilota', 'POST', {
+        guidIdKitMaschera: kit.id,
+        guidPromo: kit.idPromo,
+        kit: kitPerIstanta,
+      });
+      if (!esitoIstanta.sincronizzato) {
+        log.warn('Cambio pilota non confermato da Istanta: pilota invariato', { idKitMaschera: kit.id, guidIdRuntime });
+        res.status(HttpStatusCode.BAD_GATEWAY).json({
+          esito: false, content: null, error: 'Istanta non ha confermato il cambio del pilota: il pilota resta quello di prima.',
+        });
+        return;
+      }
+      await salvaPilota(kit.id, guidIdRuntime);
+      log.info('Pilota del kit maschera cambiato', { idKitMaschera: kit.id, da: kit.idPilota, a: guidIdRuntime, utente: req.session?.id_utente });
+      res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera(conNuovoPilota), error: "" });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+  }
+
+  /** PUT /kitMaschera/:id/tipiDiExport { tipiDiExportInKit }: i tipi di export del kit maschera (solo FP). */
+  private async aggiornaTipiDiExportKitMaschera(req: Request<{ id: string }>, res: Response): Promise<void> {
+    try {
+      const grezzi = (req.body ?? {}).tipiDiExportInKit;
+      const tipi = Array.isArray(grezzi) ? tipiDiExportPerColonna(grezzi.filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === 'object')) : [];
+      const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (tipi.length === 0 || tipi.some(t => !guid.test(t.tipo_di_export_guid_id))) {
+        res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: 'Serve almeno un tipo di export valido.' });
+        return;
+      }
+      const kit = await kitMascheraPerId(req.params.id);
+      if (!kit) {
+        res.status(HttpStatusCode.NOT_FOUND).json({ esito: false, content: null, error: 'Kit maschera non trovato.' });
+        return;
+      }
+      await salvaTipiDiExport(kit.id, tipi);
+      res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera({ ...kit, tipiDiExportInKit: tipi }), error: "" });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+  }
 
   private async mettiInStatoDiEliminazione(req: Request<{ id: string }>, res: Response): Promise<void> {
     try {
@@ -534,6 +750,22 @@ export class KitRuntimeController extends BaseController {
   private async clearAllFilesKitRuntime(req: Request<{ idKitRuntime: string; guidIdExport: string }>, res: Response): Promise<void> {
     try {
       const { idKitRuntime, guidIdExport } = req.params;
+      // TASK-2a519749 (contratto §7): per un kit maschera si svuotano i destinatari (pilota o tutti i
+      // figli vivi); per un runtime normale propagazione e guidPilotaAtteso si ignorano
+      const kitMaschera = await kitMascheraPerId(idKitRuntime);
+      if (kitMaschera) {
+        if (pilotaCambiato(req.query.guidPilotaAtteso, kitMaschera.idPilota)) {
+          res.status(HttpStatusCode.CONFLICT).json({ esito: false, message: MESSAGGIO_PILOTA_CAMBIATO, error: MESSAGGIO_PILOTA_CAMBIATO });
+          return;
+        }
+        const destinatari = destinatariPropagazione(kitMaschera, propagazioneDa(req.query.propagazione));
+        for (const destinatario of destinatari) {
+          await this.kitRuntimeService.clearAllFilesKitRuntime(destinatario, guidIdExport);
+        }
+        log.info('Materiale del kit maschera svuotato', { idKitMaschera: idKitRuntime, guidIdExport, destinatari });
+        res.status(HttpStatusCode.OK).json({ message: "File eliminati con successo" });
+        return;
+      }
       await this.kitRuntimeService.clearAllFilesKitRuntime(idKitRuntime, guidIdExport)
       res.status(HttpStatusCode.OK).json({ message: "File eliminati con successo" });
     } catch (error: any) {
