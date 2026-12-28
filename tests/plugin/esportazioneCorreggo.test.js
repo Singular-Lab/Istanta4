@@ -571,20 +571,24 @@ test("IST-462: livelloBollini e' una voce di testo che il Plugin gestisce", () =
     assert.strictEqual(EsportazioneCorreggo.CHIAVE_ALIAS, "Correggo.Alias");
 });
 
-//TASK-2a519749: propagazioneKitProxy (chiedi | pilota | tutti) in fondo a tutte e due le liste, come le liste
-//gemelle della pagina agenzia di Istanta (agenziaPluginVisual.js).
-test("TASK-2a519749: propagazioneKitProxy e' una voce di testo, in fondo alle voci gestite", () => {
+//TASK-fa294d39: la propagazione dei kit maschera non e' una voce delle Impostazioni: la decide la casella
+//"Esporta solo pilota" della scheda Esporta. Le voci gestite sono quelle di prima, come le liste gemelle della
+//pagina agenzia di Istanta (agenziaPluginVisual.js).
+test("TASK-fa294d39: le voci gestite sono cinque, senza propagazioneKitProxy ne' esportaSoloPilota", () => {
     assert.deepStrictEqual(EsportazioneCorreggo.VOCI,
-        ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini", "propagazioneKitProxy"]);
-    assert.deepStrictEqual(EsportazioneCorreggo.VOCI_TESTO, ["simboloCensura", "livelloBollini", "propagazioneKitProxy"]);
-    assert.strictEqual(EsportazioneCorreggo.PROPAGAZIONE_KIT_PROXY, "propagazioneKitProxy");
+        ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"]);
+    assert.deepStrictEqual(EsportazioneCorreggo.VOCI_TESTO, ["simboloCensura", "livelloBollini"]);
+    assert.strictEqual(EsportazioneCorreggo.PROPAGAZIONE_KIT_PROXY, undefined);
+    assert.strictEqual(EsportazioneCorreggo.ESPORTA_SOLO_PILOTA, undefined);
+});
 
-    //La schermata Impostazioni la mostra come le altre voci di testo: gestita, in un campo di testo.
+test("TASK-fa294d39: propagazioneKitProxy ed esportaSoloPilota, se scritte nelle Impostazioni, non sono gestite", () => {
     const settings = { sezioni: [{ id: "esportazioneCorreggo", voci: [
-        { id: "propagazioneKitProxy", tipo: "opzioneExportCorreggo", etichetta: "Propagazione kit proxy", modificabile: true }] }] };
-    const sezioni = SchermataImpostazioni.sezioniDaMostrare(settings, () => "pilota", {});
-    assert.deepStrictEqual(sezioni[0].voci.map(v => [v.id, v.gestita, v.modificabile, v.testo, v.valore]),
-        [["propagazioneKitProxy", true, true, true, "pilota"]]);
+        { id: "propagazioneKitProxy", tipo: "opzioneExportCorreggo", etichetta: "Propagazione kit proxy", modificabile: true },
+        { id: "esportaSoloPilota", tipo: "opzioneExportCorreggo", etichetta: "Esporta solo pilota", modificabile: true }] }] };
+    const sezioni = SchermataImpostazioni.sezioniDaMostrare(settings, () => true, {});
+    assert.deepStrictEqual(sezioni[0].voci.map(v => [v.id, v.gestita, v.modificabile]),
+        [["propagazioneKitProxy", false, false], ["esportaSoloPilota", false, false]]);
 });
 
 test("IST-462: il livello dei bollini c'e' solo per CORREGGO e con la voce compilata", () => {
