@@ -1290,13 +1290,22 @@ test('la scheda manda al report solo i box che ci sono, e non dalla scheda apert
     const erroreVero = console.error;
     console.error = () => {};
     try {
-        global.ReportIntegrita = { boxSistematiFuoriDalReport: async (boxes, come) => { chiamate.push([boxes.length, come]); return boxes.length; } };
+        let dalReport = false;
+        global.ReportIntegrita = {
+            schedaDalReportAperta: () => dalReport,
+            boxSistematiFuoriDalReport: async (boxes, come) => { chiamate.push([boxes.length, come]); return boxes.length; }
+        };
         const scheda = Object.create(schedaRef);
         scheda.apertaDalReport = false;
         assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([{ id: 1 }, null], 'reimpaginaPagina'), 1);
         assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([null], 'azioneSulBox'), 0);
+        //La scheda aperta dal report si ricontrolla da se' alla chiusura.
         scheda.apertaDalReport = true;
+        dalReport = true;
         assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([{ id: 2 }], 'azioneSulBox'), 0);
+        //IST-664: aperta dalla schermata delle segnalazioni (vista controllata, ma non dal report) avvisa.
+        dalReport = false;
+        assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([{ id: 4 }], 'scheda'), 1);
         scheda.apertaDalReport = false;
         global.ReportIntegrita = { boxSistematiFuoriDalReport: async () => { throw new Error('report rotto'); } };
         assert.strictEqual(await scheda.avvisaReportDeiBoxRifatti([{ id: 3 }], 'azioneSulBox'), 0);
@@ -1305,7 +1314,7 @@ test('la scheda manda al report solo i box che ci sono, e non dalla scheda apert
         console.error = erroreVero;
         if (prima) { global.ReportIntegrita = prima.valore; } else { delete global.ReportIntegrita; }
     }
-    assert.deepStrictEqual(chiamate, [[1, 'reimpaginaPagina']]);
+    assert.deepStrictEqual(chiamate, [[1, 'reimpaginaPagina'], [1, 'scheda']]);
 });
 
 //IST-640: la linguetta Risolti e' l'ultima, e il suo pannello scrive gli stili senza leggerli.

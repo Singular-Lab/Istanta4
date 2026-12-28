@@ -140,16 +140,48 @@ const Segnalazioni = {
         const codici = (Array.isArray(codiciFoto) ? codiciFoto : []).filter(c => typeof c === "string" && c !== "");
         const ricalcolate = (Array.isArray(vociFoto) ? vociFoto : []).filter(v => v != null && codici.indexOf(v.c) >= 0);
         const nuove = etichettaSegnalazioni.senzaDoppioni(attuali.filter(v => codici.indexOf(v.c) < 0).concat(ricalcolate));
-        const chiavi = elenco => etichettaSegnalazioni.senzaDoppioni(elenco).map(v => JSON.stringify([v.g, v.c || null, v.t || ""])).sort();
-        const prima = chiavi(attuali);
-        const dopo = chiavi(nuove);
-        const cambiate = prima.length !== dopo.length || prima.some((chiave, i) => chiave !== dopo[i]);
-        return { voci: nuove, cambiate: cambiate };
+        return { voci: nuove, cambiate: !Segnalazioni.stesseVoci(attuali, nuove) };
+    },
+
+    /// IST-664: se due elenchi di voci del bollino sono le stesse segnalazioni, in qualunque ordine e
+    /// senza contare i doppioni: stessa gravita', stesso codice, stesso testo.
+    stesseVoci(a, b) {
+        const chiavi = elenco => etichettaSegnalazioni.senzaDoppioni((Array.isArray(elenco) ? elenco : []).filter(v => v != null))
+            .map(v => JSON.stringify([v.g, v.c || null, v.t || ""])).sort();
+        const prima = chiavi(a);
+        const dopo = chiavi(b);
+        return prima.length === dopo.length && prima.every((chiave, i) => chiave === dopo[i]);
+    },
+
+    /// IST-661: i codici delle segnalazioni personalizzate sui campi del record (le regole tranne quelle
+    /// su nomeFoto, che ricalcola il cambio foto) che sul record di adesso non scattano piu'. valuta e'
+    /// pluginMiddleware.segnalazioniPersonalizzate: (campo, valore) => [{ testo, gravita }]. Si guarda
+    /// solo il codice, non il testo: serve a togliere dal bollino, mai ad aggiungere, perche' le
+    /// segnalazioni nascono soltanto all'impaginazione. Una regola senza codice non si ritrova nel
+    /// bollino e non conta. Senza record nessuno: senza il dato non si toglie niente.
+    codiciPersonalizzatiSpenti(regole, record, valuta) {
+        if (record == null || typeof valuta !== "function") {
+            return [];
+        }
+        const sulRecord = (Array.isArray(regole) ? regole : [])
+            .filter(r => r != null && typeof r.campo === "string" && r.campo !== "" && r.campo !== "nomeFoto"
+                && typeof r.codice === "string" && r.codice !== "");
+        const accesi = new Set();
+        [...new Set(sulRecord.map(r => r.campo))].forEach(campo => {
+            (valuta(campo, record[campo]) || []).forEach(s => {
+                const codice = etichettaSegnalazioni.codice(s != null ? s.testo : null);
+                if (codice != null) {
+                    accesi.add(codice);
+                }
+            });
+        });
+        return [...new Set(sulRecord.map(r => r.codice))].filter(codice => !accesi.has(codice));
     },
 
     /// IST-631: scrive nel bollino del box le segnalazioni sul nome delle foto ricalcolate dopo un cambio
     /// foto (vociConFotoAggiornate). Se non cambia niente il box non si tocca; se non resta nessuna voce
     /// il bollino sparisce; altrimenti si ridisegna, e il box va preso da quello restituito.
+    /// IST-661: con vociFoto vuoto toglie soltanto le voci dei codici dati (codiciPersonalizzatiSpenti).
     /// Restituisce { box, cambiate }: tolto l'ultimo bollino il box e' lo stesso, ma le voci sono cambiate,
     /// e chi le mostra (l'elenco della scheda ref) le deve rileggere.
     aggiornaVociFoto(box, codiciFoto, vociFoto) {
