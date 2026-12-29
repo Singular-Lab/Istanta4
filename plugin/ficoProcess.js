@@ -1506,7 +1506,13 @@ const FicoProcess=
         const pagineNascoste = EsportazioneCorreggo.simboloDiCensura(titoloExport,
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce)) != null;
         $("#rigaPagineNascosteCorreggo").css("display", pagineNascoste ? "flex" : "none");
-        $("#opzioniExportCorreggo").css("display", visibili.intervalloPagine || visibili.promoAlias || pagineNascoste ? "flex" : "none");
+        //IST-611: la casella "Pubblica solo il PDF", con la voce soloPdf dichiarata: ne riporta il valore e, se la voce
+        //non e' modificabile, non si cambia.
+        const soloPdf = EsportazioneCorreggo.casellaSoloPdf(titoloExport,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+        this.aggiornaCasellaSoloPdfCorreggo();
+        $("#rigaSoloPdfCorreggo").css("display", soloPdf ? "flex" : "none");
+        $("#opzioniExportCorreggo").css("display", visibili.intervalloPagine || visibili.promoAlias || pagineNascoste || soloPdf ? "flex" : "none");
         if (!pagineNascoste) {
             $("#pagineNascostePerCorreggo").val("");
         }
@@ -1515,6 +1521,39 @@ const FicoProcess=
         }
         if (!visibili.promoAlias) {
             $("#aliasPromoCorreggo").val("");
+        }
+    },
+
+    /// IST-611: la casella "Pubblica solo il PDF" della scheda Esporta riporta il valore della voce soloPdf delle
+    /// Impostazioni, ed e' bloccata se la voce non e' modificabile.
+    aggiornaCasellaSoloPdfCorreggo: function () {
+        const casella = document.getElementById("soloPdfCorreggo");
+        if (casella == null) {
+            return;
+        }
+        const voce = pluginMiddleware.voceImpostazione(EsportazioneCorreggo.SEZIONE, EsportazioneCorreggo.SOLO_PDF);
+        casella.checked = voce != null && voce.valore === true;
+        casella.disabled = voce == null || voce.modificabile !== true;
+    },
+
+    /// IST-611: l'operatore cambia la casella: e' la voce soloPdf, e si salva su Istanta come dalla schermata
+    /// Impostazioni. Mentre salva la casella resta ferma; poi mostra il valore che vale davvero, quello di prima
+    /// (con l'avviso) se Istanta non l'ha salvato.
+    cambiaSoloPdfCorreggo: async function () {
+        const casella = document.getElementById("soloPdfCorreggo");
+        if (casella == null) {
+            return;
+        }
+        const valore = casella.checked === true;
+        casella.disabled = true;
+        try {
+            const esito = await pluginMiddleware.salvaImpostazione(EsportazioneCorreggo.SEZIONE, EsportazioneCorreggo.SOLO_PDF, valore);
+            if (!esito.esito) {
+                messaggioUtente("Code IMP-01 Impostazione Pubblica solo il PDF non salvata su Istanta: " + esito.errore, "error");
+            }
+        }
+        finally {
+            this.aggiornaCasellaSoloPdfCorreggo();
         }
     },
 
@@ -2191,9 +2230,25 @@ const FicoProcess=
             }
             riquadro.append(dettagli);
 
-            riquadro.append($('<div style="font-size: 11px; color: #777; margin-top: 12px; margin-bottom: 4px;"></div>').text("Link del volantino in Correggo"));
-            riquadro.append($('<div style="background-color: #f4f4f4; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>')
-                .text(String(link)).attr("title", String(link)));
+            //IST-611: il link di un Correggo esterno puo' essere un messaggio con righe separate da <br> e l'indirizzo
+            //in fondo: il messaggio per intero, a capo ai <br>, e sotto "Link utili:" con il solo indirizzo. L'indirizzo
+            //e' spezzato in righe (in UXP un testo senza spazi non va a capo da solo); Copia link copia solo lui.
+            //Senza indirizzo, il messaggio intero e niente "Link utili:".
+            const datiLink = EsportazioneCorreggo.linkDelPopup(link);
+            const messaggio = $('<div style="display: flex; flex-direction: column; margin-top: 8px; font-size: 12px; color: #333;"></div>');
+            datiLink.righeMessaggio.forEach(function (riga) {
+                messaggio.append($('<div></div>').text(riga));
+            });
+            riquadro.append(messaggio);
+            if (datiLink.indirizzo != null) {
+                riquadro.append($('<div style="font-size: 11px; color: #777; margin-top: 12px; margin-bottom: 4px;"></div>').text("Link utili:"));
+                const casellaLink = $('<div style="background-color: #f4f4f4; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column;"></div>')
+                    .attr("title", datiLink.indirizzo);
+                datiLink.righeIndirizzo.forEach(function (riga) {
+                    casellaLink.append($('<div></div>').text(riga));
+                });
+                riquadro.append(casellaLink);
+            }
 
             const pulsanti = $('<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 16px;"></div>');
             const chiudi = $('<button style="min-width: 88px; height: 26px; padding: 0 10px; background-color: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer;">Chiudi</button>');
@@ -2202,10 +2257,10 @@ const FicoProcess=
                 $("#popupEsportazioneCorreggo").remove();
             });
             copia.on("click", function () {
-                navigator.clipboard.writeText(String(link)).then(function () {
+                navigator.clipboard.writeText(datiLink.daCopiare).then(function () {
                     copia.text("Copiato \u2713");
                     setTimeout(function () { copia.text("Copia link"); }, 2000);
-                    messaggioUtente("Link copiato: " + link, "success", false, 3, false, true);
+                    messaggioUtente("Link copiato: " + datiLink.daCopiare, "success", false, 3, false, true);
                 }, function (e) {
                     messaggioUtente("Code FIP-14 Il link di Correggo non si e' potuto copiare: " + e, "warning", false, 0, false, true);
                 });
@@ -2599,6 +2654,11 @@ const FicoProcess=
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         let aliasDeiBox = {};
 
+        //IST-611: con la voce soloPdf delle Impostazioni si pubblica il solo PDF: pagine e lista dei box partono
+        //vuote. I controlli sui box (primaria, bollini) non servono: nessun box viene inviato.
+        const soloPdf = EsportazioneCorreggo.soloPdf(tipoExportObj.titolo,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+
         //TASK-2a519749: per una lavorazione maschera la propagazione (solo pilota o tutti i figli).
         //TASK-fa294d39: la decide la casella "Esporta solo pilota" della scheda Esporta (accesa: pilota; spenta:
         //tutti), che conta solo dove compare. Per le altre lavorazioni nessun campo nuovo.
@@ -2634,7 +2694,8 @@ const FicoProcess=
 
                     let marginXOffset=(app.activeDocument.marginPreferences.left + app.activeDocument.marginPreferences.right);
 
-                    for (let p = 0; p < pages.length; p++) {
+                    //IST-611: con soloPdf non si legge nessuna pagina: pagine e lista partono vuote, il PDF resta quello di sempre.
+                    for (let p = 0; p < pages.length && !soloPdf; p++) {
                         let pItem = pages.item(p);
                         //TASK-0dd7fb81: solo le pagine del campo Pagine, se l'operatore le ha indicate.
                         if (!EsportazioneCorreggo.includePagina(pagineScelte, pItem.name)) {
@@ -2900,6 +2961,10 @@ const FicoProcess=
 
                     console.log(resultEsportazioneDato);
 
+                    //IST-611: con soloPdf resultEsportazioneDato e pagsData sono vuoti: a Correggo arrivano lista e pagine vuote.
+                    if (soloPdf) {
+                        messaggioUtente("Code FIP-30 Pubblicazione del solo PDF: nessun dato dei box inviato a Correggo", "info");
+                    }
                     let pack = {lista:resultEsportazioneDato, pagine:pagsData};
                     //TASK-0dd7fb81: l'alias della promo, se l'operatore l'ha scritto. Istanta compone il resto della promo.
                     if (promoDelPacchetto != null) {
@@ -3038,7 +3103,8 @@ const FicoProcess=
 
         //I box senza primaria fermano l'esportazione prima di svuotare: dopo, su Fidelity il volantino
         //esportato prima sarebbe gia' cancellato e Correggo resterebbe senza.
-        const listaKit = readFile(Utility.percorsoListaKit(idKitLavorazione));
+        //IST-611: con soloPdf non parte nessun box, e il controllo non serve.
+        const listaKit = soloPdf ? null : readFile(Utility.percorsoListaKit(idKitLavorazione));
         if (listaKit != null && listaKit.records != null) {
             const senzaPrimaria = ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte, pagineNascoste);
             if (senzaPrimaria.length > 0) {
@@ -3052,7 +3118,8 @@ const FicoProcess=
 
         //IST-462: i bollini si legano ai box prima di svuotare: un bollino che non si sa a quale box dare ferma
         //l'export, e il volantino gia' esportato resta com'era.
-        if (livelloBollini != null) {
+        //IST-611: con soloPdf i bollini non si legano: nessun box viene inviato.
+        if (livelloBollini != null && !soloPdf) {
             const bollini = ficoProcess.bolliniPerCorreggo(app.activeDocument, livelloBollini, pagineScelte, pagineNascoste);
             if (bollini.errori.length > 0) {
                 hideLoading();
