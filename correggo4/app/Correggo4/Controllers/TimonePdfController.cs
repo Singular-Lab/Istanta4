@@ -3,6 +3,7 @@ using System.Text;
 using Correggo4.Servizi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Correggo4.Controllers;
 
@@ -42,8 +43,16 @@ public sealed class TimonePdfController : ControllerBase
     /// <summary>I20-1191: chi puo' scaricare il PDF del report: l'Agenzia e il Marketing, non il Category.</summary>
     public static bool PuoScaricare(ServizioTimone.Chi chi) => chi.Agenzia || chi.Marketing;
 
+    /// <summary>Il corpo piu' grande che la rotta del PDF accetta: l'HTML del report con le immagini dentro.</summary>
+    public const long MassimoCorpo = 26 * 1024 * 1024;
+
+    public const string MessaggioTroppoGrande =
+        "Il report e' troppo grande per essere spedito al server. Usa STAMPA e scegli «Salva come PDF».";
+
     [HttpPost("{idVol:int}/Pdf")]
-    [RequestSizeLimit(26 * 1024 * 1024)]
+    [RequestSizeLimit(MassimoCorpo)]
+    [CorpoTroppoGrandeInChiaro]
+    [ErroriDelPdfInChiaro]
     public async Task<IActionResult> Pdf(int idVol, [FromBody] Richiesta? corpo)
     {
         if (!short.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out short idUtente))
@@ -77,6 +86,65 @@ public sealed class TimonePdfController : ControllerBase
                               new { ok = false, codice = esito.Codice, messaggio = esito.Messaggio });
 
         return File(esito.Dati, "application/pdf", NomeFile(corpo?.Nome));
+    }
+
+    /// <summary>
+    /// TASK-d127ca4e: un corpo piu' grande del limite si rifiuta PRIMA di leggerlo, con la busta di
+    /// sempre e 413. Prima la lettura si fermava a 26 MB con un'eccezione, e il browser riceveva la
+    /// pagina d'errore generica: «Il server non ha fatto il PDF (errore 500)», senza un perche'
+    /// (29/12, Coop, volantino 145 di 40 pagine: 28.577.077 byte). Null = si va avanti.
+    /// </summary>
+    public static ObjectResult? RispostaPerCorpo(long? lunghezza) =>
+        lunghezza > MassimoCorpo
+            ? new ObjectResult(new { ok = false, codice = "html_troppo_grande", messaggio = MessaggioTroppoGrande }) { StatusCode = 413 }
+            : null;
+
+    /// <summary>
+    /// TASK-d127ca4e: un errore che la rotta non si aspettava - la lettura del corpo che supera il
+    /// limite senza averlo dichiarato, il motore che non si riesce ad avviare, la cartella temporanea
+    /// che non si puo' scrivere - risponde con la busta di sempre e il motivo, invece della pagina
+    /// d'errore generica. Il corpo oltre il limite resta un 413 «troppo grande».
+    /// </summary>
+    public static ObjectResult RispostaPerErrore(Exception e)
+    {
+        if (e is BadHttpRequestException b && b.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            return new ObjectResult(new { ok = false, codice = "html_troppo_grande", messaggio = MessaggioTroppoGrande }) { StatusCode = 413 };
+        return new ObjectResult(new
+        {
+            ok = false,
+            codice = "errore_imprevisto",
+            messaggio = "Il server non ha potuto fare il PDF (" + e.GetType().Name + ": " + e.Message +
+                        "). Usa STAMPA e scegli «Salva come PDF»."
+        }) { StatusCode = 500 };
+    }
+
+    /// <summary>Rifiuta il corpo dichiarato troppo grande prima che si legga (vedi RispostaPerCorpo).</summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class CorpoTroppoGrandeInChiaroAttribute : Attribute, IResourceFilter
+    {
+        public void OnResourceExecuting(ResourceExecutingContext context)
+        {
+            var risposta = RispostaPerCorpo(context.HttpContext.Request.ContentLength);
+            if (risposta != null) context.Result = risposta;
+        }
+
+        public void OnResourceExecuted(ResourceExecutedContext context) { }
+    }
+
+    /// <summary>
+    /// Gli errori imprevisti della rotta, anche quelli della lettura del corpo: nel log con lo stack,
+    /// e al browser il motivo (vedi RispostaPerErrore).
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class ErroriDelPdfInChiaroAttribute : Attribute, IExceptionFilter
+    {
+        public void OnException(ExceptionContext context)
+        {
+            var log = context.HttpContext.RequestServices.GetService<ILogger<TimonePdfController>>();
+            log?.LogError(context.Exception, "Report del timone in PDF non fatto: {Percorso}", context.HttpContext.Request.Path);
+            context.Result = RispostaPerErrore(context.Exception);
+            context.ExceptionHandled = true;
+        }
     }
 
     /// <summary>

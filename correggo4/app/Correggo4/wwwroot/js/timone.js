@@ -3467,6 +3467,31 @@ var STILE_REPORT = `
        nell'Edit avanzato: «No, basta il timone». */
     var schedePerBox = {};          // idElemento -> { stato: 'carico'|'ok'|'errore', foto, errore }
 
+    /* TASK-d127ca4e: AL MASSIMO 6 SCHEDE ALLA VOLTA. Il report completo chiede insieme le schede di
+       tutti i box che non ha: in un volantino grande sono centinaia di richieste nello stesso
+       istante, e ognuna fa chiedere Correggo4 a Istanta. Il 29/12 (Coop) il server davanti a
+       Correggo4 rispondeva 502 su alcune, e quei box restavano senza foto. Le richieste in piu'
+       aspettano in fila e partono man mano che le altre tornano, riuscite o no. */
+    var SCHEDE_INSIEME = 6;
+    var schedeInViaggio = 0;
+    var schedeInFila = [];
+
+    function chiediSchedaInFila(via) {
+        return new Promise(function (risolvi, rifiuta) {
+            schedeInFila.push({ via: via, risolvi: risolvi, rifiuta: rifiuta });
+            prossimaScheda();
+        });
+    }
+
+    function prossimaScheda() {
+        if (schedeInViaggio >= SCHEDE_INSIEME || !schedeInFila.length) return;
+        var r = schedeInFila.shift();
+        schedeInViaggio++;
+        function libera() { schedeInViaggio--; prossimaScheda(); }
+        chiedi(r.via).then(function (j) { libera(); r.risolvi(j); },
+                           function (e) { libera(); r.rifiuta(e); });
+    }
+
     function chiediSchedaBox(idElemento, poi) {
         var k = String(idElemento);
         var s = schedePerBox[k];
@@ -3482,7 +3507,7 @@ var STILE_REPORT = `
             schedePerBox[k] = esito;
             mio.attesa.forEach(function (cb) { cb(esito); });
         }
-        chiedi(C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(k) + '/Scheda').then(function (j) {
+        chiediSchedaInFila(C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(k) + '/Scheda').then(function (j) {
             finito((j && j.ok)
                 ? { stato: 'ok', foto: (j.dati && j.dati.foto) || [] }
                 // il messaggio arriva sempre come campo, ma vale null: senza il «or» qui si
@@ -7097,8 +7122,44 @@ function rpCostruisci(piano, opzioni) {
         return 'Report timone - ' + titolo + ' - v' + (p.versione || 0) + ' - ' + data;
     }
 
-    /* Le immagini dentro l'HTML: si scaricano e si rimettono come data:. Quella che non arriva si
-       lascia com'e' - nel PDF sara' un buco, ma il resto del foglio si salva. */
+    /* TASK-d127ca4e: LE IMMAGINI DEL PDF A 1600 PIXEL. Le preview in coda portano le pagine vere del
+       volantino, alla risoluzione che serve all'editor per lo zoom: un volantino di 40 pagine
+       superava i 26 MB che il server accetta (29/12, Coop, volantino 145: 28,6 MB, errore 500).
+       Nel PDF una pagina sta in mezza A4, circa 9 cm: 1600 pixel sono gia' piu' di 400 punti per
+       pollice. Si ridisegna solo l'immagine piu' larga di 1600 pixel, con le sue proporzioni, in
+       JPEG a qualita' 0,8, su fondo bianco (un PNG trasparente in JPEG uscirebbe nero). Le
+       miniature dei box (220 pixel) restano come sono; se qualcosa non va resta l'originale. */
+    var PDF_LARGHEZZA_MASSIMA = 1600;
+    var PDF_QUALITA_JPEG = 0.8;
+
+    function riduciPerIlPdf(dataUrl) {
+        return new Promise(function (risolvi) {
+            var img = new Image();
+            img.onload = function () {
+                var w = img.naturalWidth, h = img.naturalHeight;
+                if (!w || !h || w <= PDF_LARGHEZZA_MASSIMA) { risolvi(dataUrl); return; }
+                var nuovaAltezza = Math.round(h * PDF_LARGHEZZA_MASSIMA / w);
+                try {
+                    var tela = document.createElement('canvas');
+                    tela.width = PDF_LARGHEZZA_MASSIMA;
+                    tela.height = nuovaAltezza;
+                    var g = tela.getContext('2d');
+                    g.fillStyle = '#fff';
+                    g.fillRect(0, 0, PDF_LARGHEZZA_MASSIMA, nuovaAltezza);
+                    g.drawImage(img, 0, 0, PDF_LARGHEZZA_MASSIMA, nuovaAltezza);
+                    risolvi(tela.toDataURL('image/jpeg', PDF_QUALITA_JPEG));
+                } catch (e) {
+                    risolvi(dataUrl);
+                }
+            };
+            img.onerror = function () { risolvi(dataUrl); };
+            img.src = dataUrl;
+        });
+    }
+
+    /* Le immagini dentro l'HTML: si scaricano e si rimettono come data:, ridotte a 1600 pixel
+       (riduciPerIlPdf). Quella che non arriva si lascia com'e' - nel PDF sara' un buco, ma il resto
+       del foglio si salva. */
     function foteDentro(html) {
         var vie = [];
         var re = /src="([^"]+)"/g, m;
@@ -7121,6 +7182,8 @@ function rpCostruisci(piano, opzioni) {
                     l.onerror = function () { risolvi(null); };
                     l.readAsDataURL(b);
                 });
+            }).then(function (dato) {
+                return dato ? riduciPerIlPdf(dato) : null;
             }).catch(function () { return null; });
         })).then(function (dati) {
             var fuori = html;
@@ -7151,10 +7214,14 @@ function rpCostruisci(piano, opzioni) {
     }
 
     /* Il report del piano p in PDF, nei Download. I20-1191: la usano ESPORTA PDF del report e il
-       pulsante REPORT COMPLETO dell'editor. senzaMotore(documento), se c'e', si chiama quando il
-       server dice che il motore dei PDF non c'e' (codice «motore_mancante»), col documento gia'
-       pronto e le immagini dentro: REPORT COMPLETO lo manda alla stampa del browser. */
-    function mandaPdf(p, aspetta, senzaMotore) {
+       pulsante REPORT COMPLETO dell'editor. ripiego(documento), se c'e', si chiama quando il server
+       non fa il PDF, col documento gia' pronto e le immagini dentro: REPORT COMPLETO lo manda alla
+       stampa del browser. TASK-d127ca4e: per qualunque motivo, non solo il motore che manca
+       (codice «motore_mancante»): dall'editor non c'e' un pulsante STAMPA a cui rimandare, e il
+       29/12 il report troppo pesante finiva con un messaggio e basta. Non si ripiega solo quando la
+       richiesta e' stata interrotta («annullato»): chi l'ha interrotta non vuole una stampa.
+       ESPORTA PDF passa null: il report e' aperto e ha STAMPA, basta il messaggio col motivo. */
+    function mandaPdf(p, aspetta, ripiego) {
         aspetta(true);
 
         var chi = document.querySelector('.barra_alta .utente');
@@ -7180,11 +7247,22 @@ function rpCostruisci(piano, opzioni) {
                 '<style>' + STILE_REPORT + STILE_PDF + '</style></head>' +
                 '<body class="tim_stampa_report"><div id="tim_report">' + conFoto +
                 '</div></body></html>';
+            // TASK-d127ca4e: il report che il server rifiuterebbe per il peso non si spedisce:
+            // si dice subito quanto pesa e qual e' il massimo, invece di caricare decine di MB
+            // per sentirsi rispondere di no
+            var corpo = JSON.stringify({ html: documento, nome: nome });
+            var peso = new Blob([corpo]).size;
+            if (peso > PDF_MASSIMO_BYTE) {
+                var troppo = new Error('Il report è troppo pesante per essere trasformato in PDF dal server: pesa ' +
+                                       megabyte(peso) + ' MB e il massimo è ' + megabyte(PDF_MASSIMO_BYTE) + ' MB.');
+                troppo.codice = 'troppo_pesante';
+                throw troppo;
+            }
             return fetch(C4_BASE + 'Timone/' + ID_VOL + '/Pdf', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token() },
-                body: JSON.stringify({ html: documento, nome: nome })
+                body: corpo
             });
         }).then(function (r) {
             if (r.ok) return r.blob();
@@ -7212,10 +7290,28 @@ function rpCostruisci(piano, opzioni) {
             aspetta(false);
         }).catch(function (e) {
             aspetta(false);
-            if (senzaMotore && documento && e && e.codice === 'motore_mancante') { senzaMotore(documento); return; }
-            messaggio('Esporta PDF', ((e && e.message) || 'Non si e\' riusciti a fare il PDF.') +
-                      ' Puoi sempre usare STAMPA e scegliere «Salva come PDF».');
+            // il motivo senza il rimando a STAMPA che il server ci mette in fondo: lo si aggiunge
+            // qui, giusto per chi lo legge (dall'editor STAMPA non c'e', c'e' APRI LA STAMPA)
+            var motivo = String((e && e.message) || 'Non si e\' riusciti a fare il PDF.')
+                .replace(/\s*Usa STAMPA e scegli «Salva come PDF»\.?\s*$/, '');
+            if (ripiego && documento && !(e && e.codice === 'annullato')) {
+                // senza motore non c'e' niente da spiegare: si va diritti alla stampa, come sempre
+                if (e && e.codice === 'motore_mancante') { ripiego(documento); return; }
+                messaggio('Report completo', motivo + ' Puoi salvarlo dalla stampa del browser scegliendo «Salva come PDF».',
+                          'APRI LA STAMPA', function () { ripiego(documento); });
+                return;
+            }
+            messaggio('Esporta PDF', motivo + ' Puoi sempre usare STAMPA e scegliere «Salva come PDF».');
         });
+    }
+
+    /* TASK-d127ca4e: il corpo piu' grande che la rotta del PDF accetta. Deve restare uguale a
+       TimonePdfController.MassimoCorpo: lo controlla un test. */
+    var PDF_MASSIMO_BYTE = 26 * 1024 * 1024;
+
+    /* I MB come li legge una persona: 28,6 - e 26, non 26,0. */
+    function megabyte(n) {
+        return (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, '').replace('.', ',');
     }
 
     /* I20-1191: quando il server non puo' fare il PDF, il report va alla stampa del browser, da cui
