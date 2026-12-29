@@ -6,6 +6,8 @@ import {
   impronta,
   improntaInsightKit,
   ricorda,
+  rinnovaVersioneAnagrafica,
+  versioneAnagrafica,
   VERSIONE_CALCOLO_INSIGHT_KIT,
 } from '../cacheConsultazione';
 
@@ -61,5 +63,38 @@ describe('cacheConsultazione', () => {
     await ricorda(null, 'k', 30, calcola);
 
     expect(calcola).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('versione dell\'anagrafica di aree, canali e combinazioni', () => {
+  const inMemoria = (): CacheConsultazione => {
+    const valori = new Map<string, unknown>();
+    return {
+      leggi: async <T>(chiave: string) => (valori.get(chiave) as T | undefined) ?? null,
+      scrivi: async (chiave, valore) => { valori.set(chiave, valore); },
+    };
+  };
+
+  it('resta la stessa fra due letture e cambia a ogni rinnovo', async () => {
+    const cache = inMemoria();
+    const iniziale = await versioneAnagrafica(cache);
+    await rinnovaVersioneAnagrafica(cache);
+    const prima = await versioneAnagrafica(cache);
+
+    expect(prima).not.toBe(iniziale);
+    expect(await versioneAnagrafica(cache)).toBe(prima);
+    await rinnovaVersioneAnagrafica(cache);
+    expect(await versioneAnagrafica(cache)).not.toBe(prima);
+  });
+
+  it('senza cache, o con una cache che fallisce, non lancia errori', async () => {
+    const rotta: CacheConsultazione = {
+      leggi: () => Promise.reject(new Error('giu')),
+      scrivi: () => Promise.reject(new Error('giu')),
+    };
+
+    await expect(versioneAnagrafica(null)).resolves.toBe('');
+    await expect(versioneAnagrafica(rotta)).resolves.toBe('');
+    await expect(rinnovaVersioneAnagrafica(rotta)).resolves.toBeUndefined();
   });
 });

@@ -11,6 +11,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('getGdoDellaCombinazione', () => {
+  it('restituisce la GDO della combinazione, null se la combinazione non c\'e\'', async () => {
+    const combinazioneRepository = {
+      findById: vi.fn(async (id: string) => (id === 'k1' ? { id_gdo_combinazione_canale_area: 'g1' } : null)),
+    };
+    const servizio = new CombinazioneAreeCanaliService(combinazioneRepository as never, {} as never, {} as never);
+
+    expect(await servizio.getGdoDellaCombinazione('k1')).toBe('g1');
+    expect(await servizio.getGdoDellaCombinazione('k2')).toBeNull();
+  });
+});
+
 describe('getAllCombinazioniForGDOReworked', () => {
   it('restituisce anche i codici di canale e area, oltre ai nomi', async () => {
     const combinazioneRepository = {

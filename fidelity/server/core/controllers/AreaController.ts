@@ -8,11 +8,11 @@ import config from '../config/index';
 import { CreateAreaDTO } from '../dto';
 import { IAreaService } from '../interfaces/IAreaService';
 import { IGdoService } from '../interfaces/IGdoService';
-import { gdoOperativaPerRichiesta } from '../accessi/contestoAccesso';
+import { gdoAnagraficaPerRichiesta, gdoPerSalvataggio } from '../accessi/gdoAnagrafica';
 import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
-import { UtentiGDO } from '../models/utenti_gdo';
+import { rinnovaVersioneAnagrafica } from '../services/cacheConsultazione';
 import { ServerUtils } from '../utils/ServerUtils';
 import { scriviSuIstanta } from '../utils/istanta';
 import { eProxy, membriDaRichiesta, problemiVoce, proxyCheContengono, voceDa } from '../../../lib/areeCanali/proxy';
@@ -40,12 +40,8 @@ export class AreaController extends BaseController {
         });
       }
 
-      const gdo_utente = await UtentiGDO.findOne({
-        where: {
-          id_utente_utentegdo: req.session.id_utente
-        }
-      });
-      if (!gdo_utente) {
+      const idGDO = await gdoAnagraficaPerRichiesta(req, res);
+      if (!idGDO) {
         throw new NotFoundError({
           message: "GDO non specificata",
           entityType: "GDO",
@@ -53,7 +49,6 @@ export class AreaController extends BaseController {
         });
       }
 
-      const idGDO = gdo_utente.id_gdo_utentegdo;
       const aree = await this.areaService.getAllAreeForGDO(idGDO);
       res.status(HttpStatusCode.OK).json(aree);
     } catch (error) {
@@ -85,13 +80,13 @@ export class AreaController extends BaseController {
       if (data.id === "") {
         data.id = uuidv4();
       }
-      // Solo Superadmin e Agenzia (o le chiamate di servizio) scelgono la GDO; gli altri usano la propria.
-      const gdoDellArea = await gdoOperativaPerRichiesta(req, res, data.id_gdo);
-      if (gdoDellArea) data.id_gdo = gdoDellArea;
+      const esistente = idInviato ? await this.areaService.getAreaById(idInviato) : null;
+      data.id_gdo = await gdoPerSalvataggio(req, res, { richiesta: data.id_gdo, esistente: esistente?.id_gdo });
 
       if (req.headers['authorization']) {
         const area = await this.areaService.createArea(data);
         if (area) {
+          await rinnovaVersioneAnagrafica();
           // Determina se è una creazione o un aggiornamento
           const isUpdate = data.id && data.id !== '';
           const statusCode = isUpdate ? HttpStatusCode.OK : HttpStatusCode.CREATED;
@@ -109,10 +104,7 @@ export class AreaController extends BaseController {
       }
       // Dalla pagina Aree e canali: codice unico nella GDO e regole dei proxy (lib/areeCanali/proxy.ts)
       const membri = membriDaRichiesta(data.membri);
-      const [areeGdo, esistente] = await Promise.all([
-        data.id_gdo ? this.areaService.getAreasByGDOId(data.id_gdo) : Promise.resolve([]),
-        idInviato ? this.areaService.getAreaById(idInviato) : Promise.resolve(null),
-      ]);
+      const areeGdo = await this.areaService.getAreasByGDOId(data.id_gdo);
       const problemi = problemiVoce('area', { id: data.id, codice: data.codice ?? '', membri }, areeGdo.map(voceDa), esistente && voceDa(esistente));
       if (problemi.length > 0) {
         res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, error: problemi.join(' '), message: problemi.join(' '), problemi });
@@ -139,6 +131,7 @@ export class AreaController extends BaseController {
       if (!area) {
         throw new DatabaseError({ message: "Errore durante il salvataggio dell'area", entity: 'Area' });
       }
+      await rinnovaVersioneAnagrafica();
       const isUpdate = Boolean(esistente);
       const statusCode = isUpdate ? HttpStatusCode.OK : HttpStatusCode.CREATED;
       const message = isUpdate ? 'Area aggiornata con successo' : 'Area creata con successo';
@@ -163,6 +156,7 @@ export class AreaController extends BaseController {
       if (req.headers['authorization']) {
         try {
           const result = await this.areaService.deleteArea(guidID);
+          await rinnovaVersioneAnagrafica();
           res.status(HttpStatusCode.OK).json({
             esito: result,
             error: ""
@@ -190,6 +184,7 @@ export class AreaController extends BaseController {
       await scriviSuIstanta(req, `/ACPV/eliminaArea/${guidID}`, 'DELETE', undefined);
 
       const result = await this.areaService.deleteArea(guidID);
+      await rinnovaVersioneAnagrafica();
       res.status(HttpStatusCode.OK).json(result);
     } catch (error) {
       log.error('Errore nella cancellazione area', error);

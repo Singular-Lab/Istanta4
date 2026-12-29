@@ -3,13 +3,14 @@ import 'express-session';
 import { v4 as uuidv4 } from 'uuid';
 import { HttpStatusCode } from '../../../lib/enums';
 import { DatabaseError } from '../../../lib/errors';
+import { gdoAnagraficaPerRichiesta, gdoPerSalvataggio } from '../accessi/gdoAnagrafica';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
 import { ICanaleService } from '../interfaces/ICanaleService';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { GDO } from '../models/gdo';
-import { UtentiGDO } from '../models/utenti_gdo';
+import { rinnovaVersioneAnagrafica } from '../services/cacheConsultazione';
 import { ServerUtils } from '../utils/ServerUtils';
 import { scriviSuIstanta } from '../utils/istanta';
 import { eProxy, membriDaRichiesta, problemiVoce, proxyCheContengono, voceDa } from '../../../lib/areeCanali/proxy';
@@ -41,16 +42,13 @@ export class CanaleController extends BaseController {
 
   private async getAllCanaliForGDO(req: Request, res: Response): Promise<void> {
     try {
-      const session = req.session;
-      const utenti_gdo = await UtentiGDO.findOne({
-        where: { id_utente_utentegdo: session.id_utente }
-      });
-      if (!utenti_gdo) {
+      const idGDO = await gdoAnagraficaPerRichiesta(req, res);
+      if (!idGDO) {
         res.status(HttpStatusCode.BAD_REQUEST).json({ message: "GDO non specificata" });
         return;
       }
       const gdo = await GDO.findOne({
-        where: { id_gdo: utenti_gdo.id_gdo_utentegdo }
+        where: { id_gdo: idGDO }
       });
       if (!gdo) {
         res.status(HttpStatusCode.BAD_REQUEST).json({ message: "GDO non specificata" });
@@ -66,7 +64,6 @@ export class CanaleController extends BaseController {
 
   private async salvaCanale(req: Request, res: Response): Promise<void> {
     try {
-      const session = req.session;
       const data = req.body as { nome: string, sigla: string, id: string, idGDO: string, membri?: unknown };
       // Senza id e' una creazione: l'id lo genera FP e Istanta lo riceve gia' fatto
       const idInviato = ServerUtils.checkIfValueIsValid(data.id) ? data.id : '';
@@ -77,19 +74,14 @@ export class CanaleController extends BaseController {
       if (!ServerUtils.checkIfValueIsValid(data.id)) {
         data.id = uuidv4();
       }
-      if (!ServerUtils.checkIfValueIsValid(data.idGDO)) {
-        const utenti_gdo = await UtentiGDO.findOne({
-          where: { id_utente_utentegdo: session.id_utente }
-        });
-        if (utenti_gdo) {
-          data.idGDO = utenti_gdo.id_gdo_utentegdo;
-        }
-      }
+      const esistente = idInviato ? await this.canaleService.getCanaleById(idInviato) : null;
+      data.idGDO = await gdoPerSalvataggio(req, res, { richiesta: data.idGDO, esistente: esistente?.id_gdo });
 
       if (req.headers['authorization']) {
         // Da Istanta, che non conosce i membri: restano quelli che ci sono
         const canale = await this.canaleService.createCanale({ nome: data.nome, sigla: data.sigla, id: data.id, idGDO: data.idGDO });
         if (canale) {
+          await rinnovaVersioneAnagrafica();
           // Determina se è una creazione o un aggiornamento
           const isUpdate = data.id && data.id !== '';
           const statusCode = isUpdate ? HttpStatusCode.OK : HttpStatusCode.CREATED;
@@ -108,10 +100,7 @@ export class CanaleController extends BaseController {
 
       // Dalla pagina Aree e canali: codice unico nella GDO e regole dei proxy (lib/areeCanali/proxy.ts)
       const membri = membriDaRichiesta(data.membri);
-      const [canaliGdo, esistente] = await Promise.all([
-        data.idGDO ? this.canaleService.getCanaliByGDOId(data.idGDO) : Promise.resolve([]),
-        idInviato ? this.canaleService.getCanaleById(idInviato) : Promise.resolve(null),
-      ]);
+      const canaliGdo = await this.canaleService.getCanaliByGDOId(data.idGDO);
       const problemi = problemiVoce('canale', { id: data.id, codice: data.sigla ?? '', membri }, canaliGdo.map(voceDa), esistente && voceDa(esistente));
       if (problemi.length > 0) {
         res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, error: problemi.join(' '), message: problemi.join(' '), problemi });
@@ -138,6 +127,7 @@ export class CanaleController extends BaseController {
       if (!canale) {
         throw new DatabaseError({ message: 'Errore durante il salvataggio del canale', entity: 'canale' });
       }
+      await rinnovaVersioneAnagrafica();
       const isUpdate = Boolean(esistente);
       const statusCode = isUpdate ? HttpStatusCode.OK : HttpStatusCode.CREATED;
       const message = isUpdate ? 'Canale aggiornato con successo' : 'Canale creato con successo';
@@ -180,6 +170,7 @@ export class CanaleController extends BaseController {
         guidID,
         req
       );
+      await rinnovaVersioneAnagrafica();
 
       if (req.headers['authorization']) {
         res.status(HttpStatusCode.OK).json({

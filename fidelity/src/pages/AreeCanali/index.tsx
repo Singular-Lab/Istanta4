@@ -18,6 +18,7 @@ import withSessionChecked from "@/components/SessionChecker";
 import { PERMISSIONS } from "@/constants/permissions";
 import { useNotification } from "@/context/NotificationContext";
 import { useFetchAreeCanaliECombinazioni } from "@/query/query";
+import { rileggiDopoSalvataggio } from "@/realtime/aggiornamentoDati";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { AnagraficaAreeCanali, CombinazioneAnagrafica, VoceAnagraficaDTO } from "../../../lib/areeCanali/anagrafica";
@@ -30,15 +31,8 @@ import { ServerCall } from "../../../lib/server_call";
  * in un pezzo per combinazione membro attiva (lib/areeCanali/proxy.ts).
  */
 
-// Dopo ogni salvataggio si rileggono anche le copie delle altre pagine (filtri, form dei PV)
-const CHIAVI_DA_RILEGGERE = [
-  ["fetchAreeCanaliECombinazioni"],
-  ["allAreeForGDO"],
-  ["allCanaliForGDO"],
-  ["fetchCanali"],
-  ["fetchAree"],
-  ["combinazioniDisponibili"],
-];
+/** Il tipo di dato delle rotte /ACPV, lo stesso degli avvisi in tempo reale. */
+const RISORSA_ANAGRAFICA = "acpv";
 
 interface FormVoce {
   tipo: TipoVoce;
@@ -100,7 +94,8 @@ function Main() {
   const notifica = (titolo: string, dettaglio?: string, errore = false) =>
     showNotification({ titolo, dettaglio }, { variant: errore ? "error" : "success" });
 
-  const rileggi = () => Promise.all(CHIAVI_DA_RILEGGERE.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  // Nomi, codici e stati compaiono in quasi tutte le pagine (punti vendita, kit, promo, volantini, filtri)
+  const rileggi = () => rileggiDopoSalvataggio(queryClient, RISORSA_ANAGRAFICA);
 
   const salvaVoce = useMutation<{ isUpdate?: boolean }, Error, FormVoce>({
     mutationFn: (form) => {

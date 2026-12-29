@@ -80,6 +80,16 @@ export function queryInteressata(query: Pick<Query, 'meta'>, risorse: ReadonlySe
   return meta.risorse.some((risorsa: unknown) => typeof risorsa === 'string' && risorse.has(risorsa.toLowerCase()));
 }
 
+/**
+ * Rilettura nella scheda che ha salvato. Il suo avviso in tempo reale torna indietro e si ignora, quindi
+ * chi salva un dato usato da molte pagine rilegge qui, con lo stesso criterio degli avvisi: subito le
+ * query in uso, le altre (anche quelle con una lunga `staleTime`) alla prossima apertura.
+ */
+export function rileggiDopoSalvataggio(queryClient: QueryClient, risorsa: string): Promise<void> {
+  const risorse = new Set([risorsa.toLowerCase()]);
+  return queryClient.invalidateQueries({ predicate: (query) => queryInteressata(query, risorse), refetchType: 'active' });
+}
+
 /** Ogni quanto al massimo si rilegge la query: `meta.realtimeMinMs`, o l'intervallo delle query pesanti. */
 export function intervalloMinimo(query: Pick<Query, 'meta' | 'queryKey'>): number {
   const meta = query.meta as { realtimeMinMs?: unknown } | undefined;

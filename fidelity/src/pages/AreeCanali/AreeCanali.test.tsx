@@ -261,9 +261,11 @@ describe("Aree e canali: proxy, codici doppi e combinazioni", () => {
     }));
   });
 
-  it("l'interruttore salva subito lo stato della combinazione, con il suo canale e la sua area, e la pagina si rilegge", async () => {
+  it("l'interruttore salva subito lo stato della combinazione, con il suo canale e la sua area, e si rileggono i dati di tutte le pagine", async () => {
     const client = new QueryClient();
-    const rileggi = vi.spyOn(client, "invalidateQueries");
+    // Copie gia' lette da altre pagine: punti vendita, kit, promo
+    const chiavi = [["fetchAreeCanaliECombinazioni"], ["dataPuntiVendita"], ["kitDesign"], ["promo", "p1"]];
+    for (const chiave of chiavi) client.setQueryData(chiave, []);
     apriCon(client);
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Attiva SS_LA" }));
@@ -271,7 +273,9 @@ describe("Aree e canali: proxy, codici doppi e combinazioni", () => {
     await waitFor(() => expect(ServerCall.put).toHaveBeenCalledWith("/ACPV/setCombinazione", {
       guidID: "k2", guidIDCanale: "ss", guidIDArea: "la", enabled: true,
     }));
-    await waitFor(() => expect(rileggi).toHaveBeenCalledWith({ queryKey: ["fetchAreeCanaliECombinazioni"] }));
+    await waitFor(() => {
+      for (const chiave of chiavi) expect(client.getQueryState(chiave)?.isInvalidated).toBe(true);
+    });
   });
 
   it("se lo stato non si salva l'interruttore torna com'era", async () => {

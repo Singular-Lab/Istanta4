@@ -115,6 +115,21 @@ export class CombinazioneAreeCanaliService implements ICombinazioneAreeCanaliSer
     }
   }
 
+  async getGdoDellaCombinazione(guidID: string): Promise<string | null> {
+    try {
+      const combinazione = await this.combinazioneRepository.findById(guidID);
+      return combinazione?.id_gdo_combinazione_canale_area ?? null;
+    } catch (error) {
+      log.error('Impossibile leggere la GDO della combinazione', error, { guidID });
+      throw wrapDatabaseError(error, {
+        message: `Errore nella lettura della combinazione ${guidID}`,
+        operation: 'findByPk',
+        entity: 'CombinazioneCanaleArea',
+        details: { guidID },
+      });
+    }
+  }
+
   async createCombinazione(data: {
     guidID: string,
     guidIDCanale: string,

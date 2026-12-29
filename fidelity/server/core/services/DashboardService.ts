@@ -4,11 +4,25 @@ import { wrapDatabaseError } from '../../../lib/errors';
 import { FileItemKit } from '../../../lib/types';
 import { urlOlimpo } from '../utils/urlOlimpo';
 import { DashboardFilterParams, FileAnteprima, IDashboardService, KitVolantino, StoricoVolantiniDTO, type VolantiniInCorsoDTO, type VolantiniInLavorazioneDTO, type VolantiniPubblicatiInLavorazioneDTO } from '../interfaces/IDashboardService';
+import { Area } from '../models/aree';
+import { Canale } from '../models/canali';
 import { FilesRuntime } from '../models/files_runtime';
 import { RuntimeKit } from '../models/runtime_kit';
 import { TipiDiExport } from '../models/tipi_di_export';
 import type { IFormatiRepository } from '../repositories/FormatiRepository';
 import type { IPromoRepository } from '../repositories/PromoRepository';
+
+/** Nome attuale per id di area e di canale. */
+interface NomiAnagrafica {
+    aree: Map<string, string>;
+    canali: Map<string, string>;
+}
+
+/** I soli campi del kit che servono per leggere i nomi. */
+interface KitConAnagrafica {
+    id_area?: string | null;
+    id_canale?: string | null;
+}
 
 export class DashboardService implements IDashboardService {
     constructor(
@@ -35,9 +49,26 @@ export class DashboardService implements IDashboardService {
     }
 
     /**
+     * Nomi attuali di aree e canali dei kit, con una lettura per tutto l'elenco. Il kit ne ha una copia
+     * scritta all'avvio della lavorazione, che resta quella di allora anche se la voce si rinomina.
+     */
+    private async nomiAttuali(kit: KitConAnagrafica[]): Promise<NomiAnagrafica> {
+        const idDi = (campo: 'id_area' | 'id_canale'): string[] =>
+            [...new Set(kit.map(k => k[campo]).filter((id): id is string => Boolean(id)))];
+        const [aree, canali] = await Promise.all([
+            Area.findAll({ where: { id_aree: { [Op.in]: idDi('id_area') } } }),
+            Canale.findAll({ where: { id_canali: { [Op.in]: idDi('id_canale') } } }),
+        ]);
+        return {
+            aree: new Map(aree.map(a => [a.id_aree, a.nome_aree] as const)),
+            canali: new Map(canali.map(c => [c.id_canali, c.nome_canali] as const)),
+        };
+    }
+
+    /**
      * Costruisce un KitVolantino a partire da un kit runtime PG
      */
-    private async buildKitVolantino(kit: any, validita_dal?: Date, validita_al?: Date, tipoExportFilter?: string): Promise<KitVolantino> {
+    private async buildKitVolantino(kit: any, nomi: NomiAnagrafica, validita_dal?: Date, validita_al?: Date, tipoExportFilter?: string): Promise<KitVolantino> {
         const fileWhere: any = { id_runtime: kit.id };
         if (tipoExportFilter) {
             fileWhere.tipo_export = tipoExportFilter;
@@ -48,8 +79,8 @@ export class DashboardService implements IDashboardService {
         return {
             id: kit.id,
             titolo: kit.titolo,
-            nome_area: kit.nome_area,
-            nome_canale: kit.nome_canale,
+            nome_area: nomi.aree.get(kit.id_area) || kit.nome_area,
+            nome_canale: nomi.canali.get(kit.id_canale) || kit.nome_canale,
             stato_lavorazione: kit.stato_lavorazione,
             nome_promo,
             id_promo: kit.id_promo,
@@ -155,10 +186,11 @@ export class DashboardService implements IDashboardService {
                 });
             }
 
+            const nomi = await this.nomiAttuali(kitPubblicati);
             const kitVolantini: KitVolantino[] = await Promise.all(
                 kitPubblicati.map(kit => {
                     const promoDates = promoMap.get(kit.id_promo);
-                    return this.buildKitVolantino(kit, promoDates?.validita_dal, promoDates?.validita_al, volExportId);
+                    return this.buildKitVolantino(kit, nomi, promoDates?.validita_dal, promoDates?.validita_al, volExportId);
                 })
             );
 
@@ -248,8 +280,9 @@ export class DashboardService implements IDashboardService {
 
             const tuttiIKit = [...kitInLavorazione, ...kitInRevisione];
 
+            const nomi = await this.nomiAttuali(tuttiIKit);
             const kitVolantini: KitVolantino[] = await Promise.all(
-                tuttiIKit.map(kit => this.buildKitVolantino(kit, undefined, undefined, volExportId))
+                tuttiIKit.map(kit => this.buildKitVolantino(kit, nomi, undefined, undefined, volExportId))
             );
 
             return {
@@ -330,10 +363,11 @@ export class DashboardService implements IDashboardService {
                 });
             }
 
+            const nomi = await this.nomiAttuali(kitPubblicati);
             const kitVolantini: KitVolantino[] = await Promise.all(
                 kitPubblicati.map(kit => {
                     const promoDates = promoMap.get(kit.id_promo);
-                    return this.buildKitVolantino(kit, promoDates?.validita_dal, promoDates?.validita_al, volExportId);
+                    return this.buildKitVolantino(kit, nomi, promoDates?.validita_dal, promoDates?.validita_al, volExportId);
                 })
             );
 
@@ -407,10 +441,11 @@ export class DashboardService implements IDashboardService {
                 kitPubblicati = kitPubblicati.slice(0, limit);
             }
 
+            const nomi = await this.nomiAttuali(kitPubblicati);
             const kitVolantini: KitVolantino[] = await Promise.all(
                 kitPubblicati.map(kit => {
                     const promoDates = promoMap.get(kit.id_promo);
-                    return this.buildKitVolantino(kit, promoDates?.validita_dal, promoDates?.validita_al);
+                    return this.buildKitVolantino(kit, nomi, promoDates?.validita_dal, promoDates?.validita_al);
                 })
             );
 

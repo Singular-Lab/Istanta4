@@ -11,6 +11,7 @@ import {
   intervalloMinimo,
   leggiAvviso,
   queryInteressata,
+  rileggiDopoSalvataggio,
   TUTTE_LE_RISORSE,
   type AvvisoDati,
 } from './aggiornamentoDati';
@@ -290,6 +291,24 @@ describe('molti utenti: le richieste non arrivano tutte insieme', () => {
     avanza(FINESTRA_RILETTURA_MS + 10);
 
     expect(predicatoDi(invalida)(vecchia)).toBe(true);
+  });
+});
+
+describe('rileggiDopoSalvataggio', () => {
+  it('segna da rileggere le query di tutte le pagine, tranne quelle che riguardano altri dati', async () => {
+    const client = new QueryClient();
+    client.setQueryData(['fetchAree'], []);
+    client.setQueryData(['dataPuntiVendita', 1], []);
+    client.getQueryCache().build(client, { queryKey: ['soloPromo'], meta: { risorse: ['promo'] } }).setData([]);
+    client.getQueryCache().build(client, { queryKey: ['mai'], meta: { realtime: false } }).setData([]);
+
+    await rileggiDopoSalvataggio(client, 'ACPV');
+
+    const daRileggere = (chiave: unknown[]) => client.getQueryState(chiave)?.isInvalidated;
+    expect(daRileggere(['fetchAree'])).toBe(true);
+    expect(daRileggere(['dataPuntiVendita', 1])).toBe(true);
+    expect(daRileggere(['soloPromo'])).toBe(false);
+    expect(daRileggere(['mai'])).toBe(false);
   });
 });
 
