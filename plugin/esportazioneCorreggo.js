@@ -17,6 +17,10 @@
  *     bollino che non copre nessun box, che copre due box allo stesso modo o senza testo, e un box con piu'
  *     bollini fermano l'export prima di svuotare. Voce assente o vuota: niente bollini. Correggo.Alias c'e'
  *     sempre nei box esportati verso Correggo, "" senza bollino (TASK-f458dc76, aliasDelBox).
+ *   - soloPdf (IST-611): acceso, l'export manda il PDF con la lista dei box vuota: nessun dato delle referenze.
+ *     Pagine, alias e pagine nascoste valgono come prima; i controlli sui box (primaria, bollini) non servono.
+ *     Con la voce dichiarata, la scheda Esporta la mostra anche come casella fra le opzioni Correggo: e' la
+ *     stessa impostazione, e cambiarla la salva su Istanta come dalla schermata Impostazioni (casellaSoloPdf).
  * Valgono solo per il tipo di export Correggo: con gli altri i campi non compaiono e non contano. Il tipo di export
  * Correggo si riconosce dal titolo, non dal codice (TASK-7761b5e1, eCorreggo).
  *
@@ -36,6 +40,7 @@ const EsportazioneCorreggo = {
     PAGINE_NASCOSTE: "pagineNascoste",
     SIMBOLO_CENSURA: "simboloCensura",
     LIVELLO_BOLLINI: "livelloBollini",
+    SOLO_PDF: "soloPdf",
 
     /// IST-462: la chiave di itemRefStringfied con il testo del bollino del box, accanto a "Correggo.Box".
     CHIAVE_ALIAS: "Correggo.Alias",
@@ -43,7 +48,8 @@ const EsportazioneCorreggo = {
     /// Le voci che questa versione del Plugin sa usare.
     /// TASK-fa294d39: la propagazione dei kit maschera non e' una voce: la decide la casella "Esporta solo pilota"
     /// della scheda Esporta (kitProxy.js).
-    VOCI: ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"],
+    /// IST-611: soloPdf, acceso/spento.
+    VOCI: ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini", "soloPdf"],
 
     /// I20-1316: le voci il cui valore e' un testo, non acceso/spento: la schermata Impostazioni le mostra in un
     /// campo di testo. simboloCensura e' la sigla del logo dell'archivio Loghi/Bolli che copre le pagine nascoste.
@@ -188,6 +194,24 @@ const EsportazioneCorreggo = {
         const nome = valoreDi(this.SEZIONE, this.LIVELLO_BOLLINI);
         const testo = typeof nome === "string" ? nome.trim() : "";
         return testo === "" ? null : testo;
+    },
+
+    /// IST-611: vero se l'export e' CORREGGO e la voce soloPdf e' accesa: si pubblica il PDF con la lista dei box
+    /// vuota. Voce assente, spenta o non booleana, o un altro tipo di export: falso, e l'export e' quello di prima.
+    soloPdf(titoloExport, valoreDi) {
+        return this.eCorreggo(titoloExport) && typeof valoreDi === "function"
+            && valoreDi(this.SEZIONE, this.SOLO_PDF) === true;
+    },
+
+    /// IST-611: se la casella "Pubblica solo il PDF" della scheda Esporta va mostrata: export CORREGGO e voce soloPdf
+    /// dichiarata nelle Impostazioni, accesa o spenta. La casella e' la voce stessa: ne riporta il valore e cambiarla
+    /// la salva su Istanta. Voce assente (o non acceso/spento) o un altro tipo di export: niente casella.
+    casellaSoloPdf(titoloExport, valoreDi) {
+        if (!this.eCorreggo(titoloExport) || typeof valoreDi !== "function") {
+            return false;
+        }
+        const valore = valoreDi(this.SEZIONE, this.SOLO_PDF);
+        return valore === true || valore === false;
     },
 
     /// IST-462: il testo di un bollino, senza spazi ai lati e con a capo e spazi ripetuti ridotti a uno.
@@ -352,6 +376,71 @@ const EsportazioneCorreggo = {
             motivo = objResult == null ? null : objResult.error;
         }
         return { risposta: risposta, testo: "Code FIP-14 Errore: " + motivo, stile: "error", versione: null, link: null };
+    },
+
+    /// IST-611: quanti caratteri al massimo per riga dell'indirizzo nel popup di esportazione riuscita. In UXP un
+    /// testo senza spazi non va a capo da solo: l'indirizzo lo spezza linkDelPopup.
+    LARGHEZZA_RIGA_LINK: 40,
+
+    /// IST-611: come mostrare nel popup di esportazione riuscita il link di un Correggo esterno. Puo' essere il solo
+    /// indirizzo, oppure un messaggio con righe separate da <br> e l'indirizzo (http:// o https://, anche con spazi e
+    /// backslash di un percorso Windows) in fondo a una riga. Restituisce:
+    ///   - righeMessaggio: il messaggio per intero, una riga per ogni <br>, senza i <br> e con gli spazi ripetuti
+    ///     ridotti a uno; la riga con l'indirizzo ha il testo che lo precede su una riga e l'indirizzo spezzato come
+    ///     righeIndirizzo (in UXP un testo senza spazi non va a capo da solo e uscirebbe dal popup);
+    ///   - indirizzo: l'indirizzo per intero, o null se il messaggio non ne ha uno;
+    ///   - righeIndirizzo: l'indirizzo spezzato in righe di al massimo LARGHEZZA_RIGA_LINK caratteri, tagliate di
+    ///     preferenza dopo / o \; rimesse insieme danno l'indirizzo esatto. Vuoto senza indirizzo. Il popup le
+    ///     mostra sotto "Link utili:";
+    ///   - daCopiare: cosa copia "Copia link": l'indirizzo, o senza indirizzo il messaggio intero (righe a capo).
+    /// Pura.
+    linkDelPopup(testo, larghezza = this.LARGHEZZA_RIGA_LINK) {
+        const pezzi = String(testo == null ? "" : testo).split(/<br\s*\/?>/i).map(r => r.trim()).filter(r => r !== "");
+        const righeMessaggio = [];
+        const righeTesto = [];
+        let indirizzo = null;
+        let righeIndirizzo = [];
+        for (const pezzo of pezzi) {
+            const inizio = indirizzo == null ? pezzo.search(/https?:\/\//i) : -1;
+            if (inizio < 0) {
+                const riga = pezzo.replace(/\s+/g, " ");
+                righeMessaggio.push(riga);
+                righeTesto.push(riga);
+                continue;
+            }
+            const prima = pezzo.substring(0, inizio).replace(/\s+/g, " ").trim();
+            if (prima !== "") {
+                righeMessaggio.push(prima);
+            }
+            indirizzo = pezzo.substring(inizio).trim();
+            righeIndirizzo = this.spezzaIndirizzo(indirizzo, larghezza);
+            righeIndirizzo.forEach(r => righeMessaggio.push(r));
+        }
+        return {
+            righeMessaggio: righeMessaggio,
+            indirizzo: indirizzo,
+            righeIndirizzo: righeIndirizzo,
+            daCopiare: indirizzo != null ? indirizzo : righeTesto.join("\n")
+        };
+    },
+
+    /// IST-611: l'indirizzo in righe di al massimo larghezza caratteri. Ogni riga finisce di preferenza dopo l'ultima
+    /// / o \ che cade nella seconda meta' della riga; se non ce n'e', a larghezza caratteri. Pura.
+    spezzaIndirizzo(indirizzo, larghezza = this.LARGHEZZA_RIGA_LINK) {
+        const max = Number.isInteger(larghezza) && larghezza > 1 ? larghezza : this.LARGHEZZA_RIGA_LINK;
+        const righe = [];
+        let resto = String(indirizzo == null ? "" : indirizzo);
+        while (resto.length > max) {
+            const pezzo = resto.substring(0, max);
+            const separatore = Math.max(pezzo.lastIndexOf("/"), pezzo.lastIndexOf("\\"));
+            const taglio = separatore >= Math.floor(max / 2) ? separatore + 1 : max;
+            righe.push(resto.substring(0, taglio));
+            resto = resto.substring(taglio);
+        }
+        if (resto !== "") {
+            righe.push(resto);
+        }
+        return righe;
     },
 
     /// TASK-d0adc1d8: la risposta del servizio Correggo da leggere in console, al posto del JSON grezzo: i campi uno

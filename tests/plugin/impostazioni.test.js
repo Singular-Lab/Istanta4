@@ -136,6 +136,7 @@ test("Coop e Famila dichiarano le Sincronizzazioni: tutte le voci, spente e atti
 //Dal 18/12 (233bb4ba) anche pagine nascoste, simbolo di censura, intervallo di pagine e alias promo,
 //tutte accese e fisse.
 //Dal 18/12 (2b1d9ecb) il livello dei bollini di Edro21 si chiama «bollini x Correggo», come nei documenti.
+//IST-611: in piu' «Pubblica solo il PDF», spenta e modificabile dall'operatore.
 test("Edro21 dichiara solo l'Esportazione Correggo con il livello dei bollini", () => {
     const json = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json"), "utf8"));
     const sezioni = json.settings.sezioni;
@@ -145,7 +146,8 @@ test("Edro21 dichiara solo l'Esportazione Correggo con il livello dei bollini", 
          ["pagineNascoste", "opzioneExportCorreggo", true, false],
          ["simboloCensura", "opzioneExportCorreggo", "censura_export", false],
          ["intervalloPagine", "opzioneExportCorreggo", true, false],
-         ["promoAlias", "opzioneExportCorreggo", true, false]]);
+         ["promoAlias", "opzioneExportCorreggo", true, false],
+         ["soloPdf", "opzioneExportCorreggo", false, true]]);
 });
 
 test("ogni voce dichiarata dai clienti e' una voce che il Plugin sa sincronizzare", () => {

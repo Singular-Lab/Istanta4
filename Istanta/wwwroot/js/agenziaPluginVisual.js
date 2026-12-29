@@ -1402,7 +1402,8 @@ AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN = ["filtri", "allineamenti", "c
 /// plugin/esportazioneCorreggo.js), voci di tipo opzioneExportCorreggo della sezione esportazioneCorreggo.
 /// TASK-fa294d39: la propagazione dei kit maschera non e' piu' una voce (era propagazioneKitProxy): la decide la
 /// casella "Esporta solo pilota" della scheda Esporta del Plugin.
-AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"];
+/// IST-611: soloPdf, acceso/spento: l'export manda il PDF con la lista dei box vuota.
+AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini", "soloPdf"];
 
 /// I20-1316: le opzioni dell'export Correggo il cui valore e' un testo (EsportazioneCorreggo.VOCI_TESTO): la sigla
 /// del logo che copre le pagine nascoste. Si scrive in un campo al posto della casella Acceso.
