@@ -1042,6 +1042,16 @@ var STILE_REPORT = `
                                border-radius: 2px; padding: 0 2px; margin-top: 1px; white-space: nowrap; }
 #tim_report .rp_ante .cs.blo { border-style: dashed; border-color: #55646c; background: #eef1f3;
                                color: #55646c; font-size: 18px; }
+/* IST-669: i secondari di un gruppo in blu, nella casella DOPO e nell'elenco sotto la preview */
+#tim_report .rp_ante .cs .cod .sec, #tim_report .rp_prodotti .cod.sec { color: #1f5fd0; }
+/* IST-669: sotto la preview, codice e descrizione dei prodotti della pagina, su due colonne,
+   nel bianco che restava sotto PRIMA/DOPO */
+#tim_report .rp_prodotti { margin-top: 12px; }
+#tim_report .rp_prodotti .tit { font-size: 12px; font-weight: 800; letter-spacing: .4px; color: #1d5b55;
+                                margin-bottom: 4px; }
+#tim_report .rp_prodotti .righe { columns: 2; column-gap: 22px; font-size: 10px; line-height: 1.3; }
+#tim_report .rp_prod { break-inside: avoid; page-break-inside: avoid; padding: 1px 0; }
+#tim_report .rp_prodotti .cod { font-weight: 800; margin-right: 6px; }
 #tim_report .rp_ante_velo { position: fixed; inset: 0; z-index: 5; background: rgba(15,25,30,.55);
                             display: flex; align-items: flex-start; justify-content: center; overflow: auto;
                             padding: 30px 16px; }
@@ -1085,7 +1095,7 @@ var STILE_REPORT = `
     #tim_report .rp_solo_stampa { display: block; }
     #tim_report .rp_ante_blocco { break-before: page; page-break-before: always;
                                   break-inside: avoid; page-break-inside: avoid; }
-    #tim_report .rp_ante .cs, #tim_report .rp_ante .tit, #tim_report .rp_corr,
+    #tim_report .rp_ante .cs, #tim_report .rp_ante .tit, #tim_report .rp_corr, #tim_report .rp_prodotti,
     #tim_report .rp_corr .rp_esito {
         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     #tim_report .rp_corr .rp_voce { break-inside: avoid; page-break-inside: avoid; }
@@ -6872,6 +6882,8 @@ function rpCostruisci(piano, opzioni) {
         // IST-623: con i bordi spostati, come nel menabo'
         var bordiPagina = conGriglia ? spostamentiBordi(pagina, dentro) : {};
         var nuova = [];
+        // IST-669: i prodotti della pagina, una voce per casella: primario e poi i secondari del gruppo
+        var prodotti = [];
         if (pw && ph) {
             if (conGriglia && r) {
                 for (var k = 1; k <= pagina.righe * pagina.colonne; k++) {
@@ -6892,9 +6904,14 @@ function rpCostruisci(piano, opzioni) {
                 var colore = '';
                 tipi.forEach(function (t) { if (!colore && RP_COLORE[t]) colore = RP_COLORE[t]; });
                 var info = rpInfoRef(v.codice, v) || {};
+                // IST-669: il primario e' chi tiene la casella, gli altri del gruppo sono i secondari
+                var secondari = gruppo.filter(function (x) { return x !== v; });
+                prodotti.push({ posizione: Number(v.posizione) || 0, voci: [v].concat(secondari) });
                 nuova.push('<div class="cs" style="' + pc(q) + (colore ? 'border-color:' + colore + ';' : '') + '">' +
                     (info.foto ? '<img src="' + rpEsc(info.foto) + '" alt="">' : '') +
-                    '<span class="cod">' + rpEsc(gruppo.map(function (x) { return x.codice; }).join(', ')) + '</span>' +
+                    '<span class="cod">' + rpEsc(v.codice) + secondari.map(function (x) {
+                        return ', <span class="sec">' + rpEsc(x.codice) + '</span>';
+                    }).join('') + '</span>' +
                     (v.prezzo ? '<span class="pz">' + rpEsc(v.prezzo) + '</span>' : '') +
                     // IST-624: gli sconti del box sotto il prezzo, uno o due (NON SOCI e SOCI)
                     rpSconti(v).map(function (t) { return '<span class="sc">' + rpEsc(t) + '</span>'; }).join('') +
@@ -6910,7 +6927,30 @@ function rpCostruisci(piano, opzioni) {
             '<div class="lato"><div class="tit">PRIMA <small>arrivata su Correggo</small></div>' + vecchia + '</div>' +
             '<div class="lato"><div class="tit">DOPO <small>' +
             (conGriglia ? 'griglia ' + rpEsc(pagina.griglia) : 'senza griglia: referenze al loro posto') +
-            '</small></div><div class="pg" style="' + forma + '">' + nuova.join('') + '</div></div></div>';
+            '</small></div><div class="pg" style="' + forma + '">' + nuova.join('') + '</div></div></div>' +
+            rpProdottiPagina(prodotti, conGriglia);
+    }
+
+    /* IST-669: SOTTO LA PREVIEW, I PRODOTTI DELLA PAGINA (a schermo e nel PDF): una riga per referenza
+       con codice e descrizione, nell'ordine delle caselle (senza griglia nell'ordine del piano). In un
+       gruppo prima il primario, che tiene la casella, col codice normale; poi i secondari col codice
+       in blu, come nella casella DOPO. La descrizione e' quella del report: la scheda di Istanta per
+       codice, altrimenti l'etichetta del timone, ma solo per il primario: l'etichetta e' quella del box
+       e in un gruppo darebbe ai secondari il nome del primario. Pagina senza referenze: niente elenco. */
+    function rpProdottiPagina(prodotti, perPosizione) {
+        if (!prodotti.length) return '';
+        var ordinati = perPosizione
+            ? prodotti.slice().sort(function (a, b) { return a.posizione - b.posizione; }) : prodotti;
+        var righe = [];
+        ordinati.forEach(function (c) {
+            c.voci.forEach(function (x, i) {
+                var descrizione = (rpInfoRef(x.codice, x) || {}).descrizione || (i === 0 ? rpPulisci(x.etichetta) : '');
+                righe.push('<div class="rp_prod"><span class="cod' + (i > 0 ? ' sec' : '') + '">' +
+                           rpEsc(x.codice) + '</span>' + rpEsc(descrizione || '') + '</div>');
+            });
+        });
+        return '<div class="rp_prodotti"><div class="tit">PRODOTTI DELLA PAGINA</div>' +
+               '<div class="righe">' + righe.join('') + '</div></div>';
     }
 
     /* I20-1189: LE CORREZIONI DELL'EDITOR per il report, divise per pagina. Si chiede lo stesso report
