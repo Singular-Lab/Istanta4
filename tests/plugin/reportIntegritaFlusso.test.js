@@ -1317,12 +1317,16 @@ test('la scheda manda al report solo i box che ci sono, e non dalla scheda apert
     assert.deepStrictEqual(chiamate, [[1, 'reimpaginaPagina'], [1, 'scheda']]);
 });
 
-//IST-640: la linguetta Risolti e' l'ultima, e il suo pannello scrive gli stili senza leggerli.
-test('la linguetta Risolti viene dopo tutte le altre e il pannello non legge stili', () => {
+//IST-640: il pannello dei Risolti scrive gli stili senza leggerli. IST-666: le linguette seguono
+//l'ordine di reportConteggi.ordineLinguette (Risolti dopo i Nuovi, Confronti per ultimi).
+test('le linguette seguono ordineLinguette e il pannello dei Risolti non legge stili', () => {
     const compila = corpoFunzione(confronti, 'compilaReportConfronto(report, options = {}) {');
-    const correggo = compila.indexOf('panels.push({ button: correggoTab');
-    const risolti = compila.indexOf('panels.push({ button: risoltiTab');
-    assert.ok(correggo > 0 && risolti > correggo);
+    assert.match(compila, /const panels = reportConteggi\.ordineLinguette\(correggoPanel != null\)\.map\(nome => linguette\[nome\]\);/);
+    ['Cambiati', 'Eliminati', 'Nuovi', 'Risolti', 'Confronti'].forEach(nome => {
+        assert.match(compila, new RegExp('\\b' + nome + ': \\{ button: '), nome);
+    });
+    assert.match(compila, /linguette\.Correggo = \{ button: correggoTab, panel: correggoPanel \};/);
+    assert.doesNotMatch(compila, /panels\.push\(/);
     assert.match(compila, /reportConteggi\.etichettaLinguetta\("Risolti", conteggi\.risolti\)/);
     ['_buildPanelRisolti(records) {', '_crRigaRisolta(item, pagina) {'].forEach(intestazione => {
         const corpo = corpoFunzione(confronti, intestazione);

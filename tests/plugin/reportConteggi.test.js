@@ -43,3 +43,26 @@ test('senza numero resta il nome soltanto', () => {
     assert.strictEqual(conteggi.etichettaLinguetta('Nuovi', 'molti'), 'Nuovi');
     assert.strictEqual(conteggi.etichettaLinguetta(null, 3), ' (3)');
 });
+
+//IST-666: i Risolti subito dopo i Nuovi, i Confronti per ultimi.
+test('le linguette sono Cambiati, Eliminati, Nuovi, Risolti e per ultimi i Confronti', () => {
+    assert.deepStrictEqual(conteggi.ordineLinguette(false), ['Cambiati', 'Eliminati', 'Nuovi', 'Risolti', 'Confronti']);
+});
+
+test('la linguetta Correggo, quando c\'e\', sta prima dei Confronti', () => {
+    assert.deepStrictEqual(conteggi.ordineLinguette(true), ['Cambiati', 'Eliminati', 'Nuovi', 'Risolti', 'Correggo', 'Confronti']);
+});
+
+test('Cambiati ed Eliminati restano ai primi due posti, che il report ricorda per posizione', () => {
+    [false, true].forEach(conCorreggo => {
+        const ordine = conteggi.ordineLinguette(conCorreggo);
+        assert.strictEqual(ordine[0], 'Cambiati');
+        assert.strictEqual(ordine[1], 'Eliminati');
+    });
+});
+
+test('ogni chiamata da\' un elenco nuovo', () => {
+    const primo = conteggi.ordineLinguette(false);
+    primo.push('altro');
+    assert.deepStrictEqual(conteggi.ordineLinguette(false), ['Cambiati', 'Eliminati', 'Nuovi', 'Risolti', 'Confronti']);
+});

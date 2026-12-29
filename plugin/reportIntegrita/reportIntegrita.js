@@ -2263,20 +2263,23 @@ const ReportIntegrita = {
             this._confrontoListeUi.tab = confrontiTab;
         }
 
-        const panels = [
-            { button: changedTab, panel: changedPanel },
-            { button: removedTab, panel: removedPanel },
-            { button: newTab, panel: newPanel },
-            { button: confrontiTab, panel: confrontiPanel }
-        ];
+        const risoltiTab = this._crTabButton(reportConteggi.etichettaLinguetta("Risolti", conteggi.risolti), false, "Risolti");
+
+        const linguette = {
+            Cambiati: { button: changedTab, panel: changedPanel },
+            Eliminati: { button: removedTab, panel: removedPanel },
+            Nuovi: { button: newTab, panel: newPanel },
+            Risolti: { button: risoltiTab, panel: risoltiPanel },
+            Confronti: { button: confrontiTab, panel: confrontiPanel }
+        };
         if (correggoPanel != null) {
             const correggoTab = this._crTabButton(this._etichettaLinguettaCorreggo(), false, "Correggo");
             this._correggoUi.tab = correggoTab;
-            panels.push({ button: correggoTab, panel: correggoPanel });
+            linguette.Correggo = { button: correggoTab, panel: correggoPanel };
         }
-        //IST-640: i Risolti per ultimi, cosi' la linguetta che il report ricorda resta la stessa.
-        const risoltiTab = this._crTabButton(reportConteggi.etichettaLinguetta("Risolti", conteggi.risolti), false, "Risolti");
-        panels.push({ button: risoltiTab, panel: risoltiPanel });
+        //IST-666: i Risolti subito dopo i Nuovi e i Confronti per ultimi. La linguetta aperta si
+        //ricorda per posizione solo in memoria: Cambiati (0) ed Eliminati (1) non si spostano.
+        const panels = reportConteggi.ordineLinguette(correggoPanel != null).map(nome => linguette[nome]);
 
         const activateTab = (activeIndex) => {
             if (this._confrontoReportState) {
