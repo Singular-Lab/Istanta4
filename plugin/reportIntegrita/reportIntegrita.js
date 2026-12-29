@@ -4217,8 +4217,12 @@ const ReportIntegrita = {
     /// dall'impaginazione puo' essere un box che il confronto ha gia' rimosso; poi lo si rianalizza
     /// come alla chiusura della scheda, e la riga resta finche' ha qualcosa da dire: a volte il
     /// problema sopravvive alla reimpaginazione, ed e' un sintomo di agenzia o di meccanica che
-    /// si deve vedere. La versione precedente che il confronto ha tenuto entra subito fra i box da
-    /// eliminare, col contrassegno Clone, e il csv si riscrive.
+    /// si deve vedere. La versione precedente entra subito fra i box da eliminare, col contrassegno
+    /// Clone, e il csv si riscrive.
+    /// IST-670: il box si rifa' come Reimpagina box della scheda ref (schedaRef.rifaiBox): impaginato da
+    /// capo con le regole del CssFramework, evita traccia compresa, e il box di prima da parte su
+    /// cloneVecchioImpaginato. Prima passava da impaginazioneSingoloIndd col confronto, che con la stessa
+    /// etichetta copiava solo i testi nel duplicato del box vecchio e ne teneva le posizioni.
     async _fixElemento(payloadId, payload) {
         const ok = await this._confirmReportAction("fixSingle", "Procedere con il fix di questa segnalazione?");
         if (!ok) return;
@@ -4246,13 +4250,17 @@ const ReportIntegrita = {
         }
 
         try {
-            var box = await impaginazioneSingoloIndd(
-                schedaRecords,
-                numeroPagina,
-                true,
-                elementoPaginaMappa,
-                true
-            );
+            //IST-670: il box di prima, quello della riga; se la riga non lo ha, quello della mappa della pagina.
+            const elementoDelBox = record?.elementoMappa != null ? record.elementoMappa
+                : elementoPaginaMappa.find(el => el.codiceGruppo == record?.codiceGruppo);
+            const boxPrecedente = ReportIntegrita.boxDellElementoMappa(elementoDelBox);
+            if (boxPrecedente == null || !boxPrecedente.isValid) {
+                messaggioUtente("Code CNF-99 Reimpagina box: il box di " + (record?.codiceGruppo || "questa riga") +
+                    " non e' stato trovato nel documento.", "error", false, 6);
+                return;
+            }
+
+            var box = await schedaRef.rifaiBox(schedaRecords, boxPrecedente);
 
             rimuoviSimboli();
 
@@ -4307,14 +4315,16 @@ const ReportIntegrita = {
             //Il box nuovo resta selezionato, come dopo ogni reimpaginazione.
             Utility.selezionaBox(boxNuovo);
 
-            //Segnalazioni L2: il box si rifa' come operazione massiva, che non rilegge le segnalazioni: le
-            //rileggono qui la schermata, se aperta, e l'icona, per la pagina di prima e quella del box nuovo.
+            //Segnalazioni L2: rifaiBox aggiorna solo l'icona della pagina del box (IST-670): la schermata, se
+            //aperta, e l'icona si rileggono qui per la pagina di prima e quella del box nuovo.
             this._aggiornaSchermataDopoIlReport([numeroPagina].concat(this._paginaDelBox(boxNuovo)));
 
             console.log("Fix completato", payload);
 
         } catch (err) {
             console.error("Errore durante il fix:", err);
+            //IST-670: rifaiBox spiega da se' perche' non ha rifatto il box (pagina, lista non allineata).
+            messaggioUtente("Code CNF-99 Reimpagina box non riuscito: " + (err && err.message ? err.message : err), "error", false, 6);
         }
     },
 

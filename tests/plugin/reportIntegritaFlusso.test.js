@@ -1119,6 +1119,27 @@ test('i box con un idRec estraneo alla lista si abbinano per codice gruppo', () 
     assert.match(applica, /if \(schedaRef\.perCodiceGruppo === true\) \{\s*recordReport\.idRecDallaLista = idRecScheda;/);
 });
 
+//IST-670: il Reimpagina del report rifa' il box come quello della scheda ref, con l'evita traccia.
+test('il Reimpagina box del report rifà il box con schedaRef.rifaiBox, senza il confronto che teneva le posizioni', () => {
+    const fix = corpoFunzione(confronti, 'async _fixElemento(payloadId, payload) {');
+
+    //il box di prima: quello della riga, altrimenti quello della mappa della pagina
+    assert.match(fix, /const elementoDelBox = record\?\.elementoMappa != null \? record\.elementoMappa\s*: elementoPaginaMappa\.find\(el => el\.codiceGruppo == record\?\.codiceGruppo\);/);
+    assert.match(fix, /const boxPrecedente = ReportIntegrita\.boxDellElementoMappa\(elementoDelBox\);/);
+    //senza box non si rifa' niente, e l'operatore lo sa
+    const senzaBox = fix.indexOf('if (boxPrecedente == null || !boxPrecedente.isValid) {');
+    const rifai = fix.indexOf('var box = await schedaRef.rifaiBox(schedaRecords, boxPrecedente);');
+    assert.ok(senzaBox > 0 && rifai > senzaBox, 'il box di prima si controlla prima di rifarlo');
+    assert.match(fix.substring(senzaBox, rifai), /messaggioUtente\("Code CNF-99 Reimpagina box: [\s\S]*?return;/);
+    //niente piu' impaginazione col confronto sul box vecchio
+    assert.doesNotMatch(fix, /impaginazioneSingoloIndd\(/);
+    //se rifaiBox si ferma, il motivo arriva all'operatore
+    assert.match(fix, /catch \(err\) \{[\s\S]*?messaggioUtente\("Code CNF-99 Reimpagina box non riuscito: "/);
+    //e il resto del Fix resta: box nuovo su InPagina, versione precedente fra i box da eliminare
+    assert.ok(fix.indexOf('VersionePrecedente.boxInPaginaPer(') > rifai);
+    assert.ok(fix.indexOf('this._aggiungiVersionePrecedenteTenuta(') > rifai);
+});
+
 test('il Fix di un box copiato da un\'altra area lo ritrova con l\'idRec della lista', () => {
     const fix = corpoFunzione(confronti, '_fixElemento(payloadId, payload) {');
 
