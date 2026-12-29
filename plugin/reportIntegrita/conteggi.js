@@ -39,8 +39,22 @@ function etichettaLinguetta(nome, numero) {
     return testo + " (" + Number(numero) + ")";
 }
 
+/// IST-666: l'ordine delle linguette, da sinistra. I Risolti subito dopo i Nuovi, perche' sono il
+/// seguito del lavoro sui Cambiati; i Confronti per ultimi, perche' confrontano la lista con quella
+/// di un'altra lavorazione e non riguardano le segnalazioni dei box. La linguetta Correggo c'e' solo
+/// per il cliente che la dichiara (I20-1221), e sta prima dei Confronti.
+function ordineLinguette(conCorreggo) {
+    const ordine = ["Cambiati", "Eliminati", "Nuovi", "Risolti"];
+    if (conCorreggo) {
+        ordine.push("Correggo");
+    }
+    ordine.push("Confronti");
+    return ordine;
+}
+
 module.exports = {
     conteggio,
     conteggiVisibili,
-    etichettaLinguetta
+    etichettaLinguetta,
+    ordineLinguette
 };
