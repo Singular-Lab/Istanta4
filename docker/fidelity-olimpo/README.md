@@ -444,6 +444,43 @@ in `/opt/company-ai/runner` per il Runner, e i log dei singoli servizi in questa
 directory. Il Runner, se `up --wait` fallisce, ripristina automaticamente le
 immagini precedenti.
 
+### Guardare dentro i container
+
+Le cartelle montate si leggono dall'host. Per i file applicativi che girano
+davvero nel container si entra con `docker exec`. I nomi dei container sono
+`istanta4-fidelity-1` e `istanta4-olimpo-1` (`docker ps` li elenca tutti).
+
+```bash
+# shell interattiva nel container (immagini node slim: c'è bash, altrimenti sh)
+sudo docker exec -it istanta4-fidelity-1 bash
+#   dentro: l'applicazione è in /app (WORKDIR dell'immagine)
+#   ls -la /app ; exit per uscire
+
+# un solo comando, senza entrare
+sudo docker exec istanta4-fidelity-1 ls -la /app
+sudo docker exec istanta4-olimpo-1 ls -la /app
+
+# stessa cosa per nome di servizio, dalla directory del deployment
+cd /opt/company-ai/projects/istanta4
+sudo docker compose --env-file release.env -f compose.production.yaml exec fidelity bash
+
+# copiare un file o una cartella dal container all'host (e viceversa)
+sudo docker cp istanta4-fidelity-1:/app/package.json /tmp/
+sudo docker cp istanta4-olimpo-1:/app /tmp/olimpo-app
+
+# i file cambiati rispetto all'immagine (A aggiunto, C cambiato, D cancellato)
+sudo docker diff istanta4-fidelity-1
+
+# le variabili d'ambiente con cui gira (contiene segreti: non incollarle in giro)
+sudo docker exec istanta4-fidelity-1 printenv
+```
+
+Nel container si è l'utente `node`, che legge tutto `/app` ma non lo modifica.
+Per un intervento eccezionale si entra come root con `docker exec -u root -it …`,
+ma ogni modifica fatta dentro il container si perde alla ricreazione (deploy o
+`up --force-recreate`): le correzioni vere passano da una release. In `/app` c'è
+il codice già compilato, non i sorgenti del repository.
+
 
 # DUMP DEL DATO
 
