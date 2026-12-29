@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ vi.mock("@/components/Base/TomSelect", () => ({
 }));
 
 import StoricoVolantini from ".";
+import { aggiornatoreDi } from "@/realtime/aggiornamentoDati";
 import { areeECanaliDaCombinazioni } from "./filtriAreeCanali";
 
 // Un volantino pubblicato dalle API di consultazione: niente stato del kit
@@ -37,7 +39,7 @@ function Indirizzo() {
   return <output aria-label="Indirizzo">{`${pathname}${search}`}</output>;
 }
 
-const apri = (indirizzo = "/storico-volantini") => {
+const apri = (indirizzo = "/storico-volantini", client = new QueryClient()) => {
   const router = createMemoryRouter(
     [
       { path: "/storico-volantini", element: <><StoricoVolantini /><Indirizzo /></> },
@@ -46,7 +48,11 @@ const apri = (indirizzo = "/storico-volantini") => {
     ],
     { initialEntries: [indirizzo] }
   );
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
   return router;
 };
 
@@ -172,6 +178,23 @@ describe("Storico volantini", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Azzera filtri/ }));
     await vi.waitFor(() => expect(indirizzo()).toBe("/storico-volantini?dimensione=50"));
   });
+
+  it("un'area rinominata da un altro utente cambia nome nel filtro senza ricaricare la pagina", async () => {
+    conStorico();
+    const client = new QueryClient();
+    apri("/storico-volantini", client);
+    const area = await screen.findByRole("combobox", { name: "Area" });
+    await vi.waitFor(() => expect(within(area).getByRole("option", { name: "Nord" })).toBeInTheDocument());
+
+    finti.get.mockImplementation((url: string) =>
+      Promise.resolve(url.startsWith(URL_STORICO) ? pagina([kit]) : COMBINAZIONI.map((c) => (c.id_area === "a-nord" ? { ...c, area_nome: "Nord Italia" } : c)))
+    );
+    // La rilettura aspetta la finestra degli avvisi piu' un tempo casuale
+    aggiornatoreDi(client).onAvviso({ risorsa: "acpv", azione: "modificato", id: "a-nord", origine: "altra-scheda" });
+
+    await vi.waitFor(() => expect(within(area).getByRole("option", { name: "Nord Italia" })).toBeInTheDocument(), { timeout: 8000 });
+    expect(within(area).queryByRole("option", { name: "Nord" })).not.toBeInTheDocument();
+  }, 12_000);
 
   it("tornando indietro da un volantino ritrova la stessa pagina con gli stessi filtri", async () => {
     conStorico(120);

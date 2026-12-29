@@ -93,6 +93,25 @@ describe('nome leggibile nel dettaglio del kit', () => {
     expect(formato).toHaveBeenCalledWith('f-vol');
     expect(kit).toMatchObject({ nome: 'Volantino, Superstore Emilia', titolo: TITOLO });
   });
+
+  it('i codici di un kit avviato sono quelli attuali; la copia del kit vale solo se la voce non c\'e\' piu\'', async () => {
+    vi.spyOn(RuntimeKit, 'findOne').mockResolvedValue({
+      id: 'rt-vol', id_design: 'd-vol', id_promo: 'p1', id_canale: 'ss', id_area: 'em', id_formato: 'f-vol',
+      codice_area: 'EM', codice_canale: 'SS',
+      stato_lavorazione: 'IN_LAVORAZIONE', tipi_di_export_in_kit: [], titolo: TITOLO,
+    } as never);
+    vi.spyOn(DesignKit, 'findOne').mockResolvedValue({ id: 'd-vol', titolo: TITOLO, id_canale: 'ss', id_area: 'em', id_formato: 'f-vol' } as never);
+    vi.spyOn(Canale, 'findByPk').mockResolvedValue(null);
+    vi.spyOn(Area, 'findByPk').mockResolvedValue({ nome_aree: 'Emilia-Romagna', codice_aree: 'ER' } as never);
+    vi.spyOn(Formati, 'findByPk').mockResolvedValue(null);
+    vi.spyOn(TipiDiExport, 'findAll').mockResolvedValue([]);
+    vi.spyOn(Referenze, 'count').mockResolvedValue(0 as never);
+    vi.spyOn(Promo, 'findOne').mockResolvedValue(null);
+
+    const kit = await service().getKitPerGestioneLavorazione('p1', 'rt-vol', {} as Request);
+
+    expect(kit).toMatchObject({ nomeArea: 'Emilia-Romagna', codiceArea: 'ER', codiceCanale: 'SS' });
+  });
 });
 
 describe('nome leggibile dei kit negli ordini di stampa', () => {

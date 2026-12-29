@@ -1,8 +1,11 @@
 import express from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TIPO_UTENTI } from '../../../../lib/enums';
 import config from '../../config';
 import { sequelize } from '../../db';
+import { UtentiGDO } from '../../models';
+import { rinnovaVersioneAnagrafica } from '../../services/cacheConsultazione';
 import { CanaleService } from '../../services/CanaleService';
 import { ServerUtils } from '../../utils/ServerUtils';
 import { CanaleController } from '../CanaleController';
@@ -20,12 +23,18 @@ vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+vi.mock('../../services/cacheConsultazione', () => ({ rinnovaVersioneAnagrafica: vi.fn(async () => undefined) }));
+
+// Superadmin: lavora per piu' GDO e la indica nella richiesta
+const SUPERADMIN = { id_utente: 'u1', tipo_utente: TIPO_UTENTI.SUPERADMIN };
+const UTENTE_GDO = { id_utente: 'u2', tipo_utente: TIPO_UTENTI.GDO };
+
 // In development, Istanta non raggiungibile non blocca canali e combinazioni: si salva in FP con un avviso
 
 const NESSUNA_RISPOSTA = { data: null, status: 0, statusText: 'fetch failed' };
 const ambienteOriginale = config.NODE_ENV;
 
-function createApp(ambiente: 'development' | 'production') {
+function createApp(ambiente: 'development' | 'production', sessione: Record<string, unknown> = SUPERADMIN) {
   config.NODE_ENV = ambiente;
   vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue(NESSUNA_RISPOSTA as any);
   // Dopo l'eliminazione del canale si aggiorna la view: nessun database nei test
@@ -41,11 +50,13 @@ function createApp(ambiente: 'development' | 'production') {
   const combinazioneService = {
     createCombinazione: vi.fn(async (data: any) => ({ id: data.guidID })),
     deleteCombinazione: vi.fn(async () => true),
+    // Nessuna combinazione gia' salvata
+    getGdoDellaCombinazione: vi.fn(async (_id: string): Promise<string | null> => null),
   };
 
   const app = express();
   app.use(express.json());
-  app.use((req: any, _res, next) => { req.session = {}; next(); });
+  app.use((req: any, _res, next) => { req.session = { ...sessione }; next(); });
   new CanaleController(canaleService).registerRoutes(app);
   new CombinazioneAreeCanaliController(combinazioneService as any).registerRoutes(app);
   return { app, canaleRepository, createCanale, combinazioneService };
@@ -54,6 +65,7 @@ function createApp(ambiente: 'development' | 'production') {
 afterEach(() => {
   vi.restoreAllMocks();
   config.NODE_ENV = ambienteOriginale;
+  vi.mocked(rinnovaVersioneAnagrafica).mockClear();
 });
 
 describe('development con Istanta non raggiungibile', () => {
@@ -208,5 +220,59 @@ describe('canali e combinazioni proxy', () => {
 
     expect(combinazioneService.createCombinazione).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
     expect((vi.mocked(ServerUtils.sendToFICOApi).mock.calls[0][3] as Record<string, unknown>).enabled).toBe(false);
+  });
+});
+
+// Una voce esistente resta nella sua GDO; senza GDO non si crea niente, nemmeno in Istanta
+describe('GDO di canali e combinazioni', () => {
+  const istantaRisponde = () => vi.mocked(ServerUtils.sendToFICOApi).mockResolvedValue({ data: { esito: true, error: '' }, status: 200 } as never);
+  const associato = (idGdo: string | null) =>
+    vi.spyOn(UtentiGDO, 'findOne').mockResolvedValue((idGdo ? { id_gdo_utentegdo: idGdo } : null) as never);
+  const conad = { id_canali: 'cn', codice_canali: 'CN', nome_canali: 'Conad', id_gdo_canali: 'g1', membri_canali: [] };
+  const combinazione = { guidID: 'k1', guidIDCanale: 'cn', guidIDArea: 'a1', enabled: true };
+
+  it('in modifica senza GDO nella richiesta canale e combinazione conservano la loro, e la versione si rinnova', async () => {
+    const { app, canaleRepository, createCanale, combinazioneService } = createApp('production');
+    istantaRisponde();
+    canaleRepository.findById.mockResolvedValue(conad);
+    combinazioneService.getGdoDellaCombinazione.mockResolvedValue('g1');
+
+    const canale = await request(app).put('/api/ACPV/salvaCanale').send({ id: 'cn', nome: 'Conad nuovo', sigla: 'CN' });
+    const stato = await request(app).put('/api/ACPV/setCombinazione').send(combinazione);
+
+    expect(canale.status).toBe(200);
+    expect(createCanale).toHaveBeenCalledWith(expect.objectContaining({ nome: 'Conad nuovo', idGDO: 'g1' }));
+    expect(stato.status).toBe(200);
+    expect(combinazioneService.createCombinazione).toHaveBeenCalledWith(expect.objectContaining({ idGDO: 'g1' }));
+    expect(rinnovaVersioneAnagrafica).toHaveBeenCalledTimes(2);
+  });
+
+  it('un utente di un\'altra GDO non modifica canali e combinazioni: 403 e nessuna scrittura', async () => {
+    associato('g2');
+    const { app, canaleRepository, createCanale, combinazioneService } = createApp('production', UTENTE_GDO);
+    canaleRepository.findById.mockResolvedValue(conad);
+    combinazioneService.getGdoDellaCombinazione.mockResolvedValue('g1');
+
+    const canale = await request(app).put('/api/ACPV/salvaCanale').send({ id: 'cn', nome: 'Conad', sigla: 'CN' });
+    const stato = await request(app).put('/api/ACPV/setCombinazione').send(combinazione);
+
+    expect([canale.status, stato.status]).toEqual([403, 403]);
+    expect(ServerUtils.sendToFICOApi).not.toHaveBeenCalled();
+    expect(createCanale).not.toHaveBeenCalled();
+    expect(combinazioneService.createCombinazione).not.toHaveBeenCalled();
+    expect(rinnovaVersioneAnagrafica).not.toHaveBeenCalled();
+  });
+
+  it('un utente senza GDO non crea canali e combinazioni: 400 prima di scrivere in Istanta', async () => {
+    associato(null);
+    const { app, createCanale, combinazioneService } = createApp('production', UTENTE_GDO);
+
+    const canale = await request(app).put('/api/ACPV/salvaCanale').send({ nome: 'Conad', sigla: 'CN' });
+    const nuova = await request(app).put('/api/ACPV/setCombinazione').send({ guidIDCanale: 'cn', guidIDArea: 'a1', enabled: true });
+
+    expect([canale.status, nuova.status]).toEqual([400, 400]);
+    expect(ServerUtils.sendToFICOApi).not.toHaveBeenCalled();
+    expect(createCanale).not.toHaveBeenCalled();
+    expect(combinazioneService.createCombinazione).not.toHaveBeenCalled();
   });
 });

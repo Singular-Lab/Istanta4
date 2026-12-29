@@ -1,12 +1,13 @@
 import { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { HttpStatusCode } from '../../../lib/enums';
+import { gdoAnagraficaPerRichiesta, gdoPerSalvataggio } from '../accessi/gdoAnagrafica';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
 import { ICombinazioneAreeCanaliService } from '../interfaces/ICombinazioneAreeCanaliService';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
-import { UtentiGDO } from '../models/utenti_gdo';
+import { rinnovaVersioneAnagrafica } from '../services/cacheConsultazione';
 import { ServerUtils } from '../utils/ServerUtils';
 import { scriviSuIstanta } from '../utils/istanta';
 export class CombinazioneAreeCanaliController extends BaseController {
@@ -29,13 +30,12 @@ export class CombinazioneAreeCanaliController extends BaseController {
 
   private async getAllCombinazioniForGDO(req: Request, res: Response): Promise<void> {
     try {
-      const gdo_utente = await UtentiGDO.findOne({ where: { id_utente_utentegdo: req.session.id_utente } });
-      if (!gdo_utente) {
+      const idGDO = await gdoAnagraficaPerRichiesta(req, res);
+      if (!idGDO) {
         res.status(HttpStatusCode.BAD_REQUEST).json({ message: "GDO non specificata" });
         return;
       }
 
-      const idGDO = gdo_utente.id_gdo_utentegdo;
       const combinazioni = await this.combinazioneService.getAllCombinazioniForGDOReworked(idGDO);
       res.status(HttpStatusCode.OK).json(combinazioni);
     } catch (error) {
@@ -57,12 +57,8 @@ export class CombinazioneAreeCanaliController extends BaseController {
         data.guidID = uuidv4();
       }
 
-      if (!data.idGDO) {
-        const gdo_utente = await UtentiGDO.findOne({ where: { id_utente_utentegdo: req.session.id_utente } });
-        if (gdo_utente) {
-          data.idGDO = gdo_utente.id_gdo_utentegdo;
-        }
-      }
+      const gdoEsistente = nuova ? null : await this.combinazioneService.getGdoDellaCombinazione(data.guidID);
+      data.idGDO = await gdoPerSalvataggio(req, res, { richiesta: data.idGDO, esistente: gdoEsistente });
       const dataPerIstanta: {
         guidID: string;
         guidIDCanale: string;
@@ -78,6 +74,7 @@ export class CombinazioneAreeCanaliController extends BaseController {
       }
       if (req.headers['authorization']) {
         const resultCombinazione = await this.combinazioneService.createCombinazione(data);
+        await rinnovaVersioneAnagrafica();
 
         // Determina se è una creazione o un aggiornamento
         const isUpdate = data.guidID && data.guidID !== '';
@@ -98,6 +95,7 @@ export class CombinazioneAreeCanaliController extends BaseController {
       await scriviSuIstanta(req, '/ACPV/setCombinazione', 'PUT', dataPerIstanta);
 
       const resultCombinazione = await this.combinazioneService.createCombinazione(data);
+      await rinnovaVersioneAnagrafica();
 
       const isUpdate = !nuova;
       const statusCode = isUpdate ? HttpStatusCode.OK : HttpStatusCode.CREATED;
@@ -125,6 +123,7 @@ export class CombinazioneAreeCanaliController extends BaseController {
 
       const success = await this.combinazioneService.deleteCombinazione(guidID);
       if (success) {
+        await rinnovaVersioneAnagrafica();
         res.status(HttpStatusCode.OK).json({ esito: true, error: "" });
       } else {
         res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json({

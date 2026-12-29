@@ -85,6 +85,7 @@ import {
   type InsightKitInCache,
   improntaInsightKit,
   ricorda,
+  versioneAnagrafica,
 } from './cacheConsultazione';
 import { misura } from '../utils/tempiRichiesta';
 import { promozioniCalendarioDalDb, type FontePromozioniCalendario } from './promozioniCalendario';
@@ -577,7 +578,9 @@ export class ConsultazioneService implements IConsultazioneService {
       // Il riepilogo e' sempre del periodo intero, vetrina compresa: le promo sono anche il totale senza filtri
       dalCache('riepilogo', [], () => this.materiali.riepilogoPromoVolantini(criteri)),
       // Sul periodo intero, vetrina compresa: con un filtro la vetrina non c'e' comunque
-      dalCache('opzioni', [filtriPromo], () => this.opzioniIncrociate(criteri, filtriPromo)),
+      // Portano i nomi di aree e canali: la versione dell'anagrafica le fa rileggere appena cambiano
+      versioneAnagrafica(this.cacheInsight).then(versione =>
+        dalCache('opzioni', [filtriPromo, versione], () => this.opzioniIncrociate(criteri, filtriPromo))),
       // Nello Storico le promo sono centinaia: si cercano per nome e anno, non da una tendina
       periodo === 'storico'
         ? Promise.resolve([] as RigaPromo[])

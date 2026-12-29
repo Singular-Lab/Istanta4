@@ -68,7 +68,8 @@ export class AreaService implements IAreaService {
           const updated = await this.areaRepository.update(data.id, {
             nome_aree: data.nome,
             codice_aree: data.codice,
-            id_gdo_aree: data.id_gdo ?? "",
+            // Senza GDO nella richiesta l'area resta nella sua
+            ...(data.id_gdo ? { id_gdo_aree: data.id_gdo } : {}),
             ...membri,
             updatedat: new Date()
           });

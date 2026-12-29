@@ -3,6 +3,8 @@ import { CombinazioneCanaleAreaResponseDTO } from '../dto';
 
 export interface ICombinazioneAreeCanaliService {
   getAllCombinazioniForGDO(idGDO: string): Promise<CombinazioneCanaleAreaResponseDTO[]>;
+  /** La GDO di una combinazione esistente, null se la combinazione non c'e'. */
+  getGdoDellaCombinazione(guidID: string): Promise<string | null>;
   createCombinazione(data: {
     guidID: string,
     guidIDCanale: string,

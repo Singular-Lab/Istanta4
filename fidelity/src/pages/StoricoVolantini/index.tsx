@@ -56,6 +56,7 @@ const StoricoVolantiniPage = () => {
     const [isFiltering, setIsFiltering] = useState(false);
     // Solo l'ultima richiesta aggiorna la pagina: una risposta lenta non sovrascrive quelle dopo
     const ultimaRichiesta = useRef(0);
+    const ultimaRichiestaFiltri = useRef(0);
 
     const fetchData = useCallback(async (currentFilter: CardFilter, pagina: number, dimensione: number) => {
         const richiesta = ++ultimaRichiesta.current;
@@ -83,20 +84,25 @@ const StoricoVolantiniPage = () => {
 
     // Carica aree e canali dalle combinazioni area/canale: la rotta richiede solo il login,
     // come la pagina, e ogni combinazione porta nome e codice di area e canale
-    useEffect(() => {
-        const loadInitialData = async () => {
-            try {
-                const combinazioni = await ServerCall.get<CombinazioneConNomi[]>("/get_all_combinazioni_canale_area");
-                const opzioni = areeECanaliDaCombinazioni(Array.isArray(combinazioni) ? combinazioni : []);
-                setAree(opzioni.aree);
-                setCanali(opzioni.canali);
-            } catch (error) {
-                console.error("Errore caricamento aree/canali:", error);
-            }
-        };
-
-        loadInitialData();
+    const caricaFiltri = useCallback(async () => {
+        const richiesta = ++ultimaRichiestaFiltri.current;
+        try {
+            const combinazioni = await ServerCall.get<CombinazioneConNomi[]>("/get_all_combinazioni_canale_area");
+            if (richiesta !== ultimaRichiestaFiltri.current) return;
+            const opzioni = areeECanaliDaCombinazioni(Array.isArray(combinazioni) ? combinazioni : []);
+            setAree(opzioni.aree);
+            setCanali(opzioni.canali);
+        } catch (error) {
+            console.error("Errore caricamento aree/canali:", error);
+        }
     }, []);
+
+    useEffect(() => {
+        caricaFiltri();
+    }, [caricaFiltri]);
+
+    // Un'area, un canale o una combinazione cambiati altrove aggiornano anche le voci dei filtri
+    useCambioDati(caricaFiltri, ["acpv"]);
 
     // Ogni cambio di filtri o pagina nell'indirizzo chiede la pagina al server
     useEffect(() => {

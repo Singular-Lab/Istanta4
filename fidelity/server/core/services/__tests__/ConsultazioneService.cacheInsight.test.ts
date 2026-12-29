@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { STATO_PROMO } from '../../../../lib/enums';
 import type { KitInsight } from '../../repositories/InsightVolantinoRepository';
 import type { RigaReferenza } from '../../utils/referenzaStampata';
-import type { CacheConsultazione } from '../cacheConsultazione';
+import { type CacheConsultazione, rinnovaVersioneAnagrafica } from '../cacheConsultazione';
 import { ConsultazioneService } from '../ConsultazioneService';
 import type { LettureKitInsight } from '../InsightConfrontiService';
 
@@ -179,5 +179,41 @@ describe('ConsultazioneService: insight dei kit del dettaglio della promozione',
 
     expect(dettaglio.kit).toHaveLength(KIT.length);
     expect(righe).toHaveBeenCalledTimes(KIT.length);
+  });
+});
+
+describe('ConsultazioneService: filtri dell\'elenco Volantini', () => {
+  it('un\'area rinominata compare subito nei filtri; senza cambi le opzioni restano in cache', async () => {
+    let nomeArea = 'Emilia';
+    const elencaAreeCanaliVolantini = vi.fn(async () => [{ id_area: 'em', nome_area: nomeArea, id_canale: 'ss', nome_canale: 'Superstore' }]);
+    const materiali = {
+      trovaPromoInVetrina: vi.fn(async () => null),
+      elencaPromoVolantini: vi.fn(async () => []),
+      contaPromoVolantini: vi.fn(async () => ({ promozioni: 0, kit: 0 })),
+      riepilogoPromoVolantini: vi.fn(async () => ({ promozioni: 0, kit: 0, puntiVendita: 0 })),
+      elencaVariantiVolantini: vi.fn(async () => []),
+      contaPuntiVenditaPromoVolantini: vi.fn(async () => []),
+      elencaAreeCanaliVolantini,
+      elencaAnniPromoVolantini: vi.fn(async () => []),
+    };
+    const cache = cacheInMemoria();
+    const servizio = new ConsultazioneService(
+      materiali as never, {} as never, { scriviZipDaOlimpo: vi.fn() }, vi.fn(), async () => [],
+      undefined, undefined, undefined, async () => [], undefined, cache
+    );
+    const nomiAree = async () => {
+      const pagina = await servizio.getPromozioniVolantini({ periodo: 'attivi' }, AMBITO);
+      await new Promise(risolvi => setImmediate(risolvi));
+      return pagina.opzioni.aree.map(area => area.nome);
+    };
+
+    expect(await nomiAree()).toEqual(['Emilia']);
+    expect(await nomiAree()).toEqual(['Emilia']);
+    expect(elencaAreeCanaliVolantini).toHaveBeenCalledTimes(1);
+
+    nomeArea = 'Emilia-Romagna';
+    await rinnovaVersioneAnagrafica(cache);
+
+    expect(await nomiAree()).toEqual(['Emilia-Romagna']);
   });
 });

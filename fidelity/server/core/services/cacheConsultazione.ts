@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { BoxInsight, SintesiVolantino } from '../../../lib/insightVolantino/tipi';
 
 /**
@@ -57,6 +57,25 @@ export const CACHE_CONSULTAZIONE_REDIS: CacheConsultazione = {
     await set(chiave, valore, secondi);
   },
 };
+
+/**
+ * Versione dell'anagrafica di aree, canali e combinazioni. Entra nella chiave dei risultati che ne portano
+ * i nomi: ogni salvataggio la rinnova e i risultati di prima non si usano piu', senza aspettare la scadenza.
+ */
+const CHIAVE_VERSIONE_ANAGRAFICA = 'consultazione:versione-anagrafica';
+
+/** Molto piu' lunga dei risultati che la usano: quando scade, quelli della versione di prima non ci sono piu'. */
+const DURATA_VERSIONE_ANAGRAFICA_SECONDI = 86_400;
+
+export async function versioneAnagrafica(cache: CacheConsultazione | null): Promise<string> {
+  if (!cache) return '';
+  return (await cache.leggi<string>(CHIAVE_VERSIONE_ANAGRAFICA).catch(() => null)) ?? '';
+}
+
+/** Da chiamare dopo ogni scrittura riuscita dell'anagrafica. Non fallisce mai: il salvataggio e' gia' fatto. */
+export async function rinnovaVersioneAnagrafica(cache: CacheConsultazione = CACHE_CONSULTAZIONE_REDIS): Promise<void> {
+  await cache.scrivi(CHIAVE_VERSIONE_ANAGRAFICA, randomUUID(), DURATA_VERSIONE_ANAGRAFICA_SECONDI).catch(() => undefined);
+}
 
 /** Il valore in cache, o quello calcolato (e messo in cache senza aspettare). Senza cache, sempre calcolato. */
 export async function ricorda<T>(

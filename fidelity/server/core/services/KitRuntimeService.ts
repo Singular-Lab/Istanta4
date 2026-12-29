@@ -572,6 +572,9 @@ export class KitRuntimeService implements IKitRuntimeService {
           lavorazioneStarted: true,
           nomeCanale: canale?.nome_canali || "",
           nomeArea: area?.nome_aree || "",
+          // Il kit avviato ha una copia dei codici: valgono quelli attuali, la copia solo se la voce non c'e' piu'
+          codiceArea: area?.codice_aree || kitRuntime.codiceArea,
+          codiceCanale: canale?.codice_canali || kitRuntime.codiceCanale,
           isDesignKit: false,
           tipiExport: tipiDiExportInKit,
           tipiDiExportInKit: kitRuntime.tipiDiExportInKit.map((tipoExport) => ({
