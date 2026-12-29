@@ -2362,6 +2362,8 @@ export interface TracciatoWidgetGroupedTableRow {
   prezzo: string;
   tema: string;
   txt_sconto: string;
+  /** Il format della referenza, quando la tabella ha la sua colonna (`labelFormat`). */
+  format?: string;
   subCodici?: {
     codice: string,
     descrizione: string
@@ -2375,6 +2377,8 @@ export interface TracciatoWidgetGroupedTableGroup {
 
 export interface TracciatoWidgetGroupedTable extends _TracciatoWidgetBase {
   type: 'grouped_table';
+  /** Intestazione della colonna del format, per esempio "Format 1"; assente = tabella senza la colonna. */
+  labelFormat?: string;
   groups: TracciatoWidgetGroupedTableGroup[];
   totalCount: number;
 }

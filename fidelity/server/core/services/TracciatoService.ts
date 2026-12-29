@@ -1513,16 +1513,19 @@ export class TracciatoService implements ITracciatoService {
       ordinamentoMerceologico: await this.ordinamentoMerceologicoService.getOrdinamento(req),
     } as RisultatoConfrontoMomento;
 
-    const report = await this.agenziaLib.elaboraDatoPerAgenzia(risultatoConfronto);
+    // Il codice dell'area serve alla libreria dell'agenzia, il nome alle viste del report
+    const guidAree = [...new Set(
+      [...risultatoConfronto.primario.tracciati, ...risultatoConfronto.secondario.tracciati].map(t => t.guidArea).filter(Boolean),
+    )];
+    const aree = await Area.findAll({ where: { id_aree: { [Op.in]: guidAree } }, attributes: ['id_aree', 'codice_aree', 'nome_aree'] });
+    const codiciAree = new Map(aree.map(a => [a.id_aree as string, a.codice_aree as string]));
+
+    const report = await this.agenziaLib.elaboraDatoPerAgenzia(risultatoConfronto, codiciAree);
 
     // ── Arricchimento views con nomi canale/area da DB ────────────────────────
     if (report.viewsPerCanaleArea?.length) {
       const guidCanali = [...new Set(report.viewsPerCanaleArea.map(v => v.guidCanale))];
-      const guidAree = [...new Set(report.viewsPerCanaleArea.map(v => v.guidArea))];
-      const [canali, aree] = await Promise.all([
-        Canale.findAll({ where: { id_canali: { [Op.in]: guidCanali } }, attributes: ['id_canali', 'nome_canali'] }),
-        Area.findAll({ where: { id_aree: { [Op.in]: guidAree } }, attributes: ['id_aree', 'nome_aree'] }),
-      ]);
+      const canali = await Canale.findAll({ where: { id_canali: { [Op.in]: guidCanali } }, attributes: ['id_canali', 'nome_canali'] });
       const canaleMap = new Map(canali.map(c => [c.id_canali as string, c.nome_canali as string]));
       const areaMap = new Map(aree.map(a => [a.id_aree as string, a.nome_aree as string]));
       for (const view of report.viewsPerCanaleArea) {

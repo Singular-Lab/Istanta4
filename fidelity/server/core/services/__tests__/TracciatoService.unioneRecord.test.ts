@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import type { RisultatoConfrontoMomento } from '../../../../lib/types';
 import type { IAgenziaLib } from '../../agenzia_lib/types';
+import { Area } from '../../models';
 import type { ITracciatiMomentoRepository } from '../../repositories/TracciatiMomentoRepository';
 import type { ITracciatiRepository } from '../../repositories/TracciatiRepository';
 import { ServerUtils } from '../../utils/ServerUtils';
@@ -29,6 +30,7 @@ function calcolaConfronto(recordMomento: RecordProva[], recordIstanta: RecordPro
   const ordinamento = { getOrdinamento: vi.fn(async () => []) };
 
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  vi.spyOn(Area, 'findAll').mockResolvedValue([]);
   vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue({
     data: { esito: true, primario: { tracciati: [tracciato(recordIstanta)] }, secondario: { tracciati: [] } },
     status: 200,
