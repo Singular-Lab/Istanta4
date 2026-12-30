@@ -537,6 +537,62 @@ namespace AgenziaLib
         }
 
         /// <summary>
+        /// IST-678: la riga del reparto nella descrizione del volantino delle aree A e A-, per reparto della
+        /// lista. Il reparto si confronta senza maiuscole e senza spazi ai bordi.
+        /// </summary>
+        public static readonly Dictionary<string, string> RigheDelRepartoInDescrizione = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "ORTOFRUTTA", "Reparto Ortofrutta" },
+            { "CARNI BIANCHE", "Reparto Macelleria" },
+            { "CARNI ROSSE", "Reparto Macelleria" },
+            { "ELABORATI", "Reparto Macelleria" },
+            { "PANE", "Reparto Forneria" },
+            { "PASTICCERIA", "Reparto Forneria" },
+            { "SALUMI E FORMAGGI", "Reparto Gastronomia" },
+            { "GASTRONOMIA E PROD. GASTRONOM.", "Reparto Gastronomia" },
+            { "PESCE", "Reparto Pescheria" },
+        };
+
+        /// <summary>
+        /// IST-678: il campo che le azioni sul box scrivono sul record: "x" forza la riga del reparto, "no" la
+        /// toglie, vuoto (o assente) lascia la regola automatica.
+        /// </summary>
+        public const string keyForzaRepartoInDescrizione = "force_reparto";
+
+        /// <summary>
+        /// IST-678: la riga del reparto da accodare alla descrizione del volantino, o "" se non va. Solo nelle
+        /// aree A e A-, mai in B e B1. Di regola per il settore FRESCHISSIMI e per il settore FRESCHI nei reparti
+        /// SALUMI E FORMAGGI e GASTRONOMIA E PROD. GASTRONOM., tranne i temi che contengono FRES/FRESCHIS o
+        /// SUPERPREZZI OF. La forzatura "x" la scrive comunque, "no" la toglie comunque; un reparto senza
+        /// traduzione non la scrive mai. Pura.
+        /// </summary>
+        public static string RigaDelRepartoInDescrizione(string siglaArea, string settore, string reparto, string tema, string forzatura)
+        {
+            string area = (siglaArea ?? "").Trim();
+            if (area != "A" && area != "A-")
+                return "";
+            string forza = (forzatura ?? "").Trim().ToLowerInvariant();
+            if (forza == "no")
+                return "";
+            string r = (reparto ?? "").Trim();
+            if (!RigheDelRepartoInDescrizione.TryGetValue(r, out string riga))
+                return "";
+            if (forza == "x")
+                return riga;
+
+            string s = (settore ?? "").Trim().ToUpperInvariant();
+            string rep = r.ToUpperInvariant();
+            bool prodottoDelReparto = s == "FRESCHISSIMI"
+                || (s == "FRESCHI" && (rep == "SALUMI E FORMAGGI" || rep == "GASTRONOMIA E PROD. GASTRONOM."));
+            if (!prodottoDelReparto)
+                return "";
+            string t = (tema ?? "").ToUpperInvariant();
+            if (t.Contains("FRES/FRESCHIS") || t.Contains("SUPERPREZZI OF"))
+                return "";
+            return riga;
+        }
+
+        /// <summary>
         /// I20-1193: il prezzo al kg/l che l'esportazione calcola (la meta' del BOX_1+1, il kg soci del doppio
         /// sconto) negli A3 per le referenze fuori volantino si arrotonda al centesimo, con il mezzo per
         /// eccesso. In volantino, e negli A7, resta com'e'.
@@ -4401,6 +4457,12 @@ namespace AgenziaLib
 
                         //Console.WriteLine($"Stili Descrizioni {String.Join(",",new string[] { stileDescr1,stileDescr2,stileDescr3,stileDescr4})}");
 
+                        //IST-678: la riga del reparto, a capo dopo la descrizione tipo e prima del max pezzi.
+                        string rigaReparto = RigaDelRepartoInDescrizione(siglaAreaKit, settore, reparto, recItem["tema"]?.ToString(),
+                            recItem.ContainsKey(keyForzaRepartoInDescrizione) ? recItem[keyForzaRepartoInDescrizione]?.ToString() : "");
+                        if (rigaReparto != "")
+                            descrizione += $"<DESCRIZIONE_REPARTO>\n{rigaReparto}</DESCRIZIONE_REPARTO>";
+
                         if (specialDescr_max_pezzi_accodato_a_descrizione != "")
                         {
                             if (codiceBox == "BOX_ESCLUSIVA_SOCI")
@@ -6525,7 +6587,8 @@ namespace AgenziaLib
                 List<IstruzioneCambio> istruzioni,
                 List<BloccoRegole> condizione = null,
                 string labelElementCorreggo = null,
-                List<CampoInddCoinvolto> campiInddCoinvolti = null)
+                List<CampoInddCoinvolto> campiInddCoinvolti = null,
+                List<string> aree = null)
             {
                 result.Add(new CambioStrutturale
                 {
@@ -6534,7 +6597,8 @@ namespace AgenziaLib
                     Istruzioni = istruzioni,
                     Condizione = condizione ?? new List<BloccoRegole>(),
                     LabelElementCorreggo = labelElementCorreggo,
-                    CampiInddCoinvolti = campiInddCoinvolti ?? new List<CampoInddCoinvolto>()
+                    CampiInddCoinvolti = campiInddCoinvolti ?? new List<CampoInddCoinvolto>(),
+                    Aree = aree ?? new List<string>()
                 });
             }
 
@@ -6851,6 +6915,47 @@ namespace AgenziaLib
                     //campo si scrive "$" (Referenza$InVolantino): il server lo rimette.
                     new IstruzioneCambio { Field = GLOBAL_VARIABLES_FICO.keyInVolantino.Replace(".", "$"), Operazione = TipoOperazione.Set, Valore = "false" }
                 });
+
+            //IST-678: la riga del reparto nella descrizione, forzata, tolta o lasciata alla regola. Solo in A e A-.
+            //In coda, cosi' gli Id delle azioni di prima non cambiano.
+            Add(
+                titolo: "Forza reparto in descrizione",
+                istruzioni: new List<IstruzioneCambio>
+                {
+                new IstruzioneCambio { Field = keyForzaRepartoInDescrizione, Operazione = TipoOperazione.Set, Valore = "x" }
+                },
+                condizione: new List<BloccoRegole>
+                {
+                Block(Box("descrizione", OperatoreCondizione.NotContains, "Reparto "))
+                },
+                aree: new List<string> { "A", "A-" });
+
+            Add(
+                titolo: "Togli reparto dalla descrizione",
+                istruzioni: new List<IstruzioneCambio>
+                {
+                new IstruzioneCambio { Field = keyForzaRepartoInDescrizione, Operazione = TipoOperazione.Set, Valore = "no" }
+                },
+                condizione: new List<BloccoRegole>
+                {
+                Block(Box("descrizione", OperatoreCondizione.Contains, "Reparto "))
+                },
+                aree: new List<string> { "A", "A-" });
+
+            Add(
+                titolo: "Rimuovi forzatura reparto",
+                istruzioni: new List<IstruzioneCambio>
+                {
+                new IstruzioneCambio { Field = keyForzaRepartoInDescrizione, Operazione = TipoOperazione.Set, Valore = "" }
+                },
+                condizione: new List<BloccoRegole>
+                {
+                Block(
+                    Rec(keyForzaRepartoInDescrizione, OperatoreCondizione.Exist),
+                    Rec(keyForzaRepartoInDescrizione, OperatoreCondizione.NotEquals, "")
+                )
+                },
+                aree: new List<string> { "A", "A-" });
 
             return result;
         }

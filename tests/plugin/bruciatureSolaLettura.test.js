@@ -59,8 +59,14 @@ test("Coop: le descrizioni restano modificabili", () => {
     }
 });
 
+test("IST-678: Coop mette in sola lettura la riga del reparto", () => {
+    assert.strictEqual(isSchemaEditable("Coopfi")("DESCRIZIONE_REPARTO"), false);
+    assert.strictEqual(isSchemaEditable("Coopfi")("MAX_PEZZI"), false);
+});
+
 test("solo Coop: Edro21 e Famila non mettono in sola lettura le bruciature", () => {
-    assert.deepStrictEqual(sourceCustomPlugin("Coopfi").schemasNotEditable, ["MAX_PEZZI"]);
+    //IST-678: con le bruciature c'e' la riga del reparto, che si cambia anche lei dalle Azioni sul box.
+    assert.deepStrictEqual(sourceCustomPlugin("Coopfi").schemasNotEditable, ["MAX_PEZZI", "DESCRIZIONE_REPARTO"]);
     assert.strictEqual(isSchemaEditable("Edro21")("MAX_PEZZI"), true);
     assert.strictEqual(isSchemaEditable("Famila")("MAX_PEZZI"), true);
     assert.deepStrictEqual(sourceCustomPlugin("Famila").schemasNotEditable, []);
