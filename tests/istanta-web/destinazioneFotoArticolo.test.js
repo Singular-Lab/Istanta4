@@ -180,7 +180,8 @@ test('aree e canali arrivano dalla stessa sorgente della pagina Aree/Canali', ()
     const controller = sorgente('Istanta/Controllers/SchedaArticoloController.cs');
     const vista = sorgente('Istanta/Views/Aree/Index.cshtml');
 
-    assert.ok(vista.includes("mostra(\"ACPV\")"), 'la pagina di Settings disegna la sorgente ACPV');
+    // TASK-65cf0dd0: mostra riceve anche la funzione che monta il traduttore aree/canali.
+    assert.ok(vista.includes("mostra(\"ACPV\""), 'la pagina di Settings disegna la sorgente ACPV');
     assert.ok(controller.includes('SingletonConfiguration.DBACPV'), 'la scheda legge la stessa');
     assert.ok(!controller.includes('getAree().source'), 'SourceAree e\' un\'altra tabella');
     assert.ok(controller.includes('acpv.combinazioni.Where(c => c.enabled)'),

@@ -1067,6 +1067,31 @@ namespace Istanta.Controllers
             return Ok(bRes);
         }
 
+        /// TASK-65cf0dd0: il traduttore aree/canali (SourceTraduttoreAC.json) della sezione sotto le
+        /// combinazioni. Crea scrive un elenco vuoto solo se il file manca; Salva accetta solo un elenco
+        /// di oggetti e altrimenti non tocca il file. Edro21 lo rilegge a ogni importazione.
+        [HttpPut]
+        [Route("ACPV/creaTraduttoreAC")]
+        public async Task<IActionResult> creaTraduttoreAC()
+        {
+            if (await getAccesslevel() == FICOAccessLevel.noSession)
+            {
+                return Unauthorized(new BoolResult { Esito = false, error = "no_login" });
+            }
+            return Ok(TraduttoreAreeCanali.Crea(this.extarnalSourcePath));
+        }
+
+        [HttpPut]
+        [Route("ACPV/salvaTraduttoreAC")]
+        public async Task<IActionResult> salvaTraduttoreAC([FromBody] SourceJsonRequest request)
+        {
+            if (await getAccesslevel() == FICOAccessLevel.noSession)
+            {
+                return Unauthorized(new BoolResult { Esito = false, error = "no_login" });
+            }
+            return Ok(TraduttoreAreeCanali.Salva(this.extarnalSourcePath, request?.jsoncode));
+        }
+
         #endregion
     }
 }
