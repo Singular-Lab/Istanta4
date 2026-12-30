@@ -481,6 +481,80 @@ ma ogni modifica fatta dentro il container si perde alla ricreazione (deploy o
 `up --force-recreate`): le correzioni vere passano da una release. In `/app` c'è
 il codice già compilato, non i sorgenti del repository.
 
+### Dove finiscono sull'host i file che l'app scrive
+
+L'applicazione scrive su un percorso **del container** (per esempio
+`/app/uploads`). Per trovare la cartella vera sull'host servono due passaggi:
+capire quale mount copre quel percorso, e poi dove sta quel mount sull'host.
+
+**1. Tutti i mount di un container, percorso host → percorso container**
+
+```bash
+sudo docker inspect istanta4-fidelity-1 \
+  -f '{{range .Mounts}}{{printf "%-7s %-45s -> %s\n" .Type .Source .Destination}}{{end}}'
+```
+
+Il risultato ha questa forma:
+
+```
+bind    /opt/company-ai/projects/istanta4/fidelity-config -> /app/config
+volume  /var/lib/docker/volumes/istanta4_fidelity_uploads/_data -> /app/uploads
+volume  /var/lib/docker/volumes/istanta4_fidelity_logs/_data    -> /app/logs
+```
+
+- `bind` è una cartella dell'host montata così com'è: il percorso a sinistra è
+  quello che apri sull'host.
+- `volume` è un volume nominato gestito da Docker: i file stanno in
+  `/var/lib/docker/volumes/<progetto>_<volume>/_data`, leggibili solo da root.
+
+I mount dichiarati nel compose:
+
+| Servizio | Percorso nel container | Tipo | Sull'host |
+| --- | --- | --- | --- |
+| fidelity | `/app/config` | bind | `FIDELITY_CONFIG_DIR` di `release.env` |
+| fidelity | `/app/uploads` | volume | `istanta4_fidelity_uploads` |
+| fidelity | `/app/logs` | volume | `istanta4_fidelity_logs` |
+| olimpo | `/app/uploads` | volume | `istanta4_olimpo_uploads` (anche `EXTRACTION_PATH`, che punta lì dentro) |
+| postgres | `/var/lib/postgresql/data` | volume | `istanta4_postgres_data` |
+| redis | `/data` | volume | `istanta4_redis_data` |
+
+Il prefisso `istanta4_` è il nome del progetto compose (`COMPOSE_PROJECT_NAME`,
+di default `istanta4`). Se è diverso, il comando seguente dà i nomi veri.
+
+**2. I volumi e la loro cartella sull'host**
+
+```bash
+sudo docker volume ls --filter name=istanta4_
+sudo docker volume inspect istanta4_fidelity_uploads -f '{{.Mountpoint}}'
+sudo ls -la "$(sudo docker volume inspect istanta4_fidelity_uploads -f '{{.Mountpoint}}')"
+
+# quanto occupa ciascun volume
+sudo docker system df -v | sed -n '/VOLUME NAME/,/^$/p'
+```
+
+**3. Da un percorso configurato nell'app alla cartella sull'host**
+
+Prendi il percorso che l'app usa, dalla variabile d'ambiente o dal codice. Se è
+relativo, risolvilo rispetto a `/app` (la WORKDIR). Poi cerca nella tabella del
+punto 1 il mount con la `Destination` più lunga che ne sia un prefisso:
+
+```bash
+# esempio: EXTRACTION_PATH=../../uploads/estrazioni, risolto da /app/dist/src
+sudo docker exec istanta4-olimpo-1 sh -c 'cd /app/dist/src && realpath ../../uploads/estrazioni'
+#   -> /app/uploads/estrazioni   => volume istanta4_olimpo_uploads, sottocartella estrazioni
+```
+
+Se nessun mount copre il percorso, l'app sta scrivendo nel filesystem del
+container: i file si vedono con `docker exec` o `docker diff`, e **si perdono**
+alla prossima ricreazione del container.
+
+Per sfogliare un volume senza passare da root sull'host, si monta in un
+container usa e getta, in sola lettura:
+
+```bash
+sudo docker run --rm -it -v istanta4_fidelity_uploads:/v:ro alpine sh   # dentro: ls -la /v
+```
+
 
 # DUMP DEL DATO
 

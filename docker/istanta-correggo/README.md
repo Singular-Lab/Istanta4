@@ -509,6 +509,94 @@ ma ogni modifica fatta dentro il container si perde alla ricreazione (deploy o
 `up --force-recreate`): le correzioni vere passano da una release. In `/app` ci
 sono i file compilati (`Istanta.dll`, `wwwroot/`, …), non i sorgenti.
 
+### Dove finiscono sull'host i file che l'app scrive
+
+L'applicazione scrive su un percorso **del container** (per esempio
+`/data/exported_files`). Per trovare la cartella vera sull'host servono due
+passaggi: capire quale mount copre quel percorso, e poi dove sta quel mount
+sull'host.
+
+**1. Tutti i mount di un container, percorso host → percorso container**
+
+```bash
+sudo docker inspect istanta-correggo-istanta-1 \
+  -f '{{range .Mounts}}{{printf "%-7s %-60s -> %s\n" .Type .Source .Destination}}{{end}}'
+```
+
+Il risultato ha questa forma:
+
+```
+bind    /opt/company-ai/projects/istanta4/istanta-data          -> /data
+volume  /var/lib/docker/volumes/istanta-correggo_istanta_external_source/_data -> /app/wwwroot/external_source
+volume  /var/lib/docker/volumes/istanta-correggo_istanta_logs/_data            -> /app/logs
+```
+
+- `bind` è una cartella dell'host montata così com'è: il percorso a sinistra è
+  quello che apri sull'host.
+- `volume` è un volume nominato gestito da Docker: i file stanno in
+  `/var/lib/docker/volumes/<progetto>_<volume>/_data`, leggibili solo da root.
+
+I mount dichiarati nel compose:
+
+| Servizio | Percorso nel container | Tipo | Sull'host |
+| --- | --- | --- | --- |
+| istanta | `/data` (`jpg`, `exported_files`, `imported_files`, `estrazioni`, …) | bind | `ISTANTA_DATA_DIR` |
+| istanta | `/home/app/.aspnet/DataProtection-Keys` | bind | `ISTANTA_DATA_DIR/dataprotection-keys` |
+| istanta | `/app/ai_models` | bind | `ISTANTA_DATA_DIR/ai_models` |
+| istanta | `/app/external_lib` (sola lettura) | bind | `ISTANTA_EXTERNAL_LIB_DIR` |
+| istanta | `/app/appsettings.<cliente>.json` (sola lettura) | bind | `ISTANTA_CLIENT_CONFIG` |
+| istanta | `/app/wwwroot/external_source` | volume | `istanta-correggo_istanta_external_source` |
+| istanta | `/app/logs` | volume | `istanta-correggo_istanta_logs` |
+| correggo4 | `/data/volantini` | bind | `CORREGGO_DATA_DIR/volantini` |
+| postgres | `/var/lib/postgresql/data` | volume | `istanta-correggo_postgres_data` |
+| redis | `/data` | volume | `istanta-correggo_redis_data` |
+
+I valori `*_DIR` si leggono in `release.env`. Il prefisso `istanta-correggo_` è
+il nome del progetto compose (`COMPOSE_PROJECT_NAME`); se è diverso, il comando
+seguente dà i nomi veri.
+
+**2. I volumi e la loro cartella sull'host**
+
+```bash
+sudo docker volume ls --filter name=istanta-correggo_
+sudo docker volume inspect istanta-correggo_istanta_external_source -f '{{.Mountpoint}}'
+sudo ls -la "$(sudo docker volume inspect istanta-correggo_istanta_external_source -f '{{.Mountpoint}}')"
+
+# quanto occupa ciascun volume
+sudo docker system df -v | sed -n '/VOLUME NAME/,/^$/p'
+```
+
+**3. Da un percorso configurato nell'app alla cartella sull'host**
+
+Prendi il percorso dalla configurazione (`istanta.env`, `printenv` nel container,
+o l'appsettings del cliente). Se è relativo, come
+`wwwroot/external_source/<Cliente>/`, risolvilo rispetto a `/app` (la WORKDIR).
+Poi cerca nella tabella del punto 1 il mount con la `Destination` più lunga che
+ne sia un prefisso:
+
+```bash
+# quali percorsi usa Istanta
+sudo docker exec istanta-correggo-istanta-1 printenv | grep -iE 'path|dir|folder'
+
+# esempio: external_paths__pathSource=wwwroot/external_source/Conad/
+#   -> /app/wwwroot/external_source/Conad
+#   => volume istanta-correggo_istanta_external_source, sottocartella Conad
+# esempio: un percorso /data/exported_files
+#   => $ISTANTA_DATA_DIR/exported_files sull'host
+```
+
+Se nessun mount copre il percorso, l'app sta scrivendo nel filesystem del
+container: i file si vedono con `docker exec` o `docker diff`, e **si perdono**
+alla prossima ricreazione del container. Succede con un percorso relativo
+lasciato fuori da `/data` (vedi la sezione su `istanta.env`).
+
+Per sfogliare un volume senza passare da root sull'host, si monta in un
+container usa e getta, in sola lettura:
+
+```bash
+sudo docker run --rm -it -v istanta-correggo_istanta_external_source:/v:ro alpine sh   # dentro: ls -la /v
+```
+
 ### Due modi di raggiungerle
 
 | | Istanta | Correggo4 | cosa attraversa |
