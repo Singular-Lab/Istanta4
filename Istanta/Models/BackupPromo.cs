@@ -233,7 +233,6 @@ namespace Istanta.Models
         public const string ORIGINE_PRE_RIPRISTINO = "Pre-ripristino";
 
         public const string MOTIVO_IMPAGINATO = "impaginato in una lavorazione";
-        public const string MOTIVO_NEL_MENABO = "presente nel menabo'";
         public const string MOTIVO_TRACCIATO_ASSENTE = "il tracciato a cui apparteneva non esiste piu'";
         public const string MOTIVO_LAVORAZIONE_ASSENTE = "la lavorazione a cui apparteneva non esiste piu'";
         public const string MOTIVO_RECORD_ASSENTE = "il record del tracciato a cui era legata non esiste piu'";
@@ -319,7 +318,7 @@ namespace Istanta.Models
                 .ToList();
         }
 
-        /// <param name="bloccati">Id dei record correnti che non si possono rimuovere, con il motivo (impaginati, nel menabo').</param>
+        /// <param name="bloccati">Id dei record correnti che non si possono rimuovere, con il motivo (impaginati).</param>
         /// <param name="tracciatiEsistenti">Id dei tracciati della promo: una riga di un tracciato sparito non si puo' reinserire.</param>
         public static PianoRipristino<RigaTracciatoBackup> PianificaRipristinoTracciati(
             List<RigaTracciatoBackup> backup,

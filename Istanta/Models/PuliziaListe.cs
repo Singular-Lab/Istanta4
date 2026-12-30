@@ -24,7 +24,7 @@ namespace Istanta.Models
         public byte modalitaInserimento { get; set; }
         /// <summary>Importato a mano (modalita_inserimento 2): nel report viene prima degli altri.</summary>
         public bool manuale { get; set; }
-        /// <summary>Impaginato, nel menabo' o in un gruppo impaginato: si vede, non si elimina.</summary>
+        /// <summary>Impaginato o in un gruppo impaginato: si vede, non si elimina.</summary>
         public bool impaginato { get; set; }
         public string motivoImpaginato { get; set; } = string.Empty;
         /// <summary>Le lavorazioni in cui e' impaginato, descritte con tipo (PoP o Volantino), formato e titolo.</summary>
@@ -172,7 +172,6 @@ namespace Istanta.Models
         /// <summary>I primi due sono prefissi: seguono le lavorazioni, descritte da DescriviLavorazione.</summary>
         public const string MOTIVO_IMPAGINATO = "impaginato in";
         public const string MOTIVO_SECONDARIA_IMPAGINATA = "in un gruppo impaginato in";
-        public const string MOTIVO_NEL_MENABO = "presente nel menabo'";
         public const string MOTIVO_NON_TROVATO = "non e' fra i record della promo";
 
         public const string PREFISSO_RECORD = "recordInTracciato.";
@@ -582,8 +581,9 @@ namespace Istanta.Models
         /// Quali record non si possono eliminare, con il motivo e le lavorazioni: quelli a cui una
         /// riga di lavorazione della promo e' legata, quelli il cui codice sta nel codice gruppo di
         /// una riga di lavorazione con la stessa label del suo primario (le secondarie non hanno una
-        /// riga propria), e quelli riferiti dal menabo'. Il database rifiuterebbe comunque i primi e
-        /// gli ultimi; le secondarie le rifiuta la lavorazione, che resterebbe con un gruppo a meta'.
+        /// riga propria). Il database rifiuterebbe comunque i primi; le secondarie le rifiuta la
+        /// lavorazione, che resterebbe con un gruppo a meta'. TASK-0d7deb14: il menabo' web (menabo_ref)
+        /// non blocca piu': nessuno lo scrive dalla PR #474, e la sua chiave esterna e' ON DELETE SET NULL.
         /// Le lavorazioni arrivano gia' descritte (DescriviLavorazione), per id; una che manca si
         /// presenta come "lavorazione N". Chi e' primario in una lavorazione ed e' anche secondario
         /// in un'altra conta come primario.
@@ -592,7 +592,6 @@ namespace Istanta.Models
             IEnumerable<PromoTracciatiRecord> records,
             IEnumerable<PromoLavorazioniRecord> righeLavorazioni,
             IDictionary<long, string?> labelDeiPrimari,
-            IEnumerable<long> idNelMenabo,
             IDictionary<int, string> lavorazioni)
         {
             var elenco = records.ToList();
@@ -647,14 +646,6 @@ namespace Istanta.Models
                 else if (comeSecondaria.TryGetValue(r.Id, out var secondaria))
                 {
                     motivi[r.Id] = new Impaginazione { motivo = MOTIVO_SECONDARIA_IMPAGINATA + " " + string.Join("; ", secondaria), lavorazioni = secondaria };
-                }
-            }
-
-            foreach (long id in idNelMenabo)
-            {
-                if (perId.ContainsKey(id))
-                {
-                    motivi.TryAdd(id, new Impaginazione { motivo = MOTIVO_NEL_MENABO });
                 }
             }
 

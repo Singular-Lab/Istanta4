@@ -190,24 +190,23 @@ public class BackupPromoTests
     }
 
     [Fact]
-    public void Un_record_impaginato_o_nel_menabo_resta_e_viene_segnalato()
+    public void Un_record_impaginato_resta_e_viene_segnalato()
     {
         var backup = BackupPromo.LeggiTracciati(BackupPromo.CreaTracciati(44, "x", new[] { Record(1, "A") }, Adesso));
         var correnti = new[] { Record(1, "A"), Record(2, "B"), Record(3, "C"), Record(4, "D") };
         var bloccati = new Dictionary<long, string>
         {
-            [2] = BackupPromo.MOTIVO_IMPAGINATO,
-            [3] = BackupPromo.MOTIVO_NEL_MENABO
+            [2] = BackupPromo.MOTIVO_IMPAGINATO
         };
 
         var piano = BackupPromo.PianificaRipristinoTracciati(backup, correnti, bloccati, Tracciati);
 
-        Assert.Equal(new long[] { 4 }, piano.daRimuovere.ToArray());
-        Assert.Equal(2, piano.nonRimovibili.Count);
+        // TASK-0d7deb14: il 3 non e' impaginato; il menabo' web non blocca piu' la rimozione.
+        Assert.Equal(new long[] { 3, 4 }, piano.daRimuovere.ToArray());
+        Assert.Single(piano.nonRimovibili);
         var impaginato = piano.nonRimovibili.Single(s => s.id == 2);
         Assert.Equal("B", impaginato.codice);
         Assert.Equal(BackupPromo.MOTIVO_IMPAGINATO, impaginato.motivo);
-        Assert.Equal(BackupPromo.MOTIVO_NEL_MENABO, piano.nonRimovibili.Single(s => s.id == 3).motivo);
     }
 
     [Fact]

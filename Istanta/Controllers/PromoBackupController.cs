@@ -223,15 +223,7 @@ namespace Istanta.Controllers
             {
                 bloccati[id] = BackupPromo.MOTIVO_IMPAGINATO;
             }
-            var nelMenabo = await ctx2.MenaboRefs
-                .Where(m => m.IdRecord != null && idCorrenti.Contains(m.IdRecord.Value))
-                .Select(m => m.IdRecord!.Value)
-                .Distinct()
-                .ToListAsync();
-            foreach (var id in nelMenabo)
-            {
-                bloccati.TryAdd(id, BackupPromo.MOTIVO_NEL_MENABO);
-            }
+            //TASK-0d7deb14: il menabo' web (menabo_ref) non blocca piu' la rimozione: la sua chiave esterna e' ON DELETE SET NULL.
 
             var tracciati = (await ctx2.PromoTracciatis.Where(t => t.IdPromo == promo.Id).Select(t => t.Id).ToListAsync()).ToHashSet();
 

@@ -511,7 +511,9 @@ namespace Istanta.Models_2
                 entity.HasOne(d => d.IdRecordNavigation)
                     .WithMany(p => p.MenaboRefs)
                     .HasForeignKey(d => d.IdRecord)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
+                    //TASK-0d7deb14: menabo_ref non la scrive piu' nessuno (PR #474); le righe rimaste non devono
+                    //impedire di eliminare un record del tracciato: il record se ne va, la riga resta con id_record vuoto.
+                    .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("FK_menabo_promo_tracciati_records");
             });
 

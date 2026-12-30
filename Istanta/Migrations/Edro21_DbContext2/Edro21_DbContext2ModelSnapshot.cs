@@ -17,7 +17,7 @@ namespace Istanta.Migrations.Contesto2
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.21")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -934,6 +934,7 @@ namespace Istanta.Migrations.Contesto2
                     b.HasOne("Istanta.Models_2.PromoTracciatiRecord", "IdRecordNavigation")
                         .WithMany("MenaboRefs")
                         .HasForeignKey("IdRecord")
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("FK_menabo_promo_tracciati_records");
 
                     b.Navigation("IdPaginaNavigation");
