@@ -22,7 +22,8 @@ import AnteprimaReferenze, { cleanRecordText, hexToRgba, type RecordPreviewItem,
 import { referenzeCambiate, ricollegaElementiSalvati } from "./menaboChiavi";
 import { anteprimaNote, notaConTesto } from "./menaboNote";
 import { pagineDelGruppo, referenzeDellaPagina } from "./menaboSelezione";
-import { primaPaginaDelGruppo, spostaGruppo } from "./menaboSpostamento";
+import { elencoPagine, messaggioSpostato, messaggioTrascinamento, pagineOltreIlMassimo, prevediSpostamento, primaPaginaDelGruppo, spostaGruppo, type Riscontro, type TonoRiscontro } from "./menaboSpostamento";
+import RiscontroSpostamento from "./RiscontroSpostamento";
 import { alternaGruppoDaUnire, altrePagineDellUnione, filtraGruppiUnibili, gruppiDellUnione, normalizzaUnioni, numeroDelleUnioni, nuovoUnioneId, raggruppaPerUnione, rimandoAltrePagine, sciogliUnione, unisciGruppi } from "./menaboUnioni";
 // ── Document dimensions (A4 in points at 72 dpi) ──────────────────────────
 const DOC_W = 595;
@@ -40,6 +41,19 @@ const GROUP_HEADER_H = 14;
 const GROUP_HEADER_GAP = 7;
 const RECORD_GRID_GAP = 10;
 const DEFAULT_MAX_REFS_PER_PAGE = 12;
+
+// ── Spostamento di un gruppo ──────────────────────────────────────────────
+/** Per quanto restano il messaggio di uno spostamento fatto e il gruppo evidenziato. */
+const DURATA_ESITO_MS = 8000;
+/** Quanto di un gruppo (px) deve vedersi perché non serva scorrere fino a lui. */
+const PARTE_VISIBILE_PX = 80;
+const OMBRA_PAGINA = "0 18px 40px -28px rgba(15,23,42,0.45), 0 2px 8px rgba(15,23,42,0.08)";
+/** La pagina sotto il puntatore: un velo sopra il foglio, che l'ombra della pagina non può coprire. */
+const VELO_PAGINA_DI_ARRIVO: Record<TonoRiscontro, string> = {
+    info: "border-primary bg-primary/10",
+    attenzione: "border-amber-500 bg-amber-500/10",
+    errore: "border-danger bg-danger/10",
+};
 
 
 
@@ -85,6 +99,8 @@ interface PlacedItem {
     sourceKey: string;
     /** I20-1255: i gruppi con lo stesso unioneId seguono un solo ordine merceologico. */
     unioneId?: string;
+    /** Spostato su una pagina senza posto: ci resta anche oltre il massimo (solo se la libreria agenzia lo dichiara). */
+    oltreMassimo?: boolean;
 }
 
 /** Gruppo già in pagina trascinato su un'altra pagina: si sposta intero, non la sola porzione. */
@@ -195,6 +211,21 @@ function buildPageRows(pageCount: number) {
     return rows;
 }
 
+/** Porta l'elemento in vista, senza scorrimento animato per chi ha chiesto meno movimento. */
+function portaInVista(elemento: HTMLElement, dove: ScrollLogicalPosition) {
+    const menoMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    elemento.scrollIntoView?.({ behavior: menoMovimento ? "auto" : "smooth", block: dove, inline: "nearest" });
+}
+
+/** Dell'elemento si vede, dentro l'area che scorre, abbastanza da riconoscerlo? */
+function siVede(elemento: HTMLElement, area: HTMLElement) {
+    const e = elemento.getBoundingClientRect();
+    const a = area.getBoundingClientRect();
+    const altezza = Math.min(e.bottom, a.bottom) - Math.max(e.top, a.top);
+    const larghezza = Math.min(e.right, a.right) - Math.max(e.left, a.left);
+    return altezza >= Math.min(e.height, PARTE_VISIBILE_PX) && larghezza >= Math.min(e.width, PARTE_VISIBILE_PX);
+}
+
 function clamp(value: number, min: number, max: number) {
     return Math.min(max, Math.max(min, value));
 }
@@ -238,7 +269,10 @@ function paginatePlacedItems(
 
             ensurePage(curPage);
             const maxCells = Math.max(1, Math.floor(getMaxCellsForPage(curPage)));
-            const usedCells = getUsedCellsForPage(curPage);
+            // Un gruppo tenuto sulla pagina scelta non guarda quanto è già occupata: ci mette fino al
+            // massimo della pagina, che così lo supera. Il resto prosegue come sempre.
+            const restaQui = !!group.oltreMassimo && recordIdx === 0 && curPage === group.pageIndex;
+            const usedCells = restaQui ? 0 : getUsedCellsForPage(curPage);
 
             if (usedCells >= maxCells) {
                 curPage++;
@@ -335,6 +369,8 @@ interface MenaboCanvasProps {
     pagineAMano?: { conferma_da_pagine_tolte: number };
     /** I20-1255: dalla libreria agenzia; true = si possono unire gruppi in un solo ordine merceologico. */
     unioneGruppi?: boolean;
+    /** Dalla libreria agenzia; true = un gruppo spostato resta sulla pagina scelta anche se è piena. */
+    spostaOltreMassimo?: boolean;
     idPromo: string;
     nomePromo?: string;
 }
@@ -352,6 +388,7 @@ export default function MenaboCanvas({
     campiIdentita,
     pagineAMano,
     unioneGruppi = false,
+    spostaOltreMassimo = false,
     idPromo,
     nomePromo,
 }: MenaboCanvasProps & { canaleSelezionato: import("../../../lib/types").MenaboRisultatoCanale | undefined }) {
@@ -400,8 +437,12 @@ export default function MenaboCanvas({
     // Esc nel campo: si esce senza applicare (il blur arriva prima che lo stato si aggiorni)
     const annullaTestoPagineRef = useRef(false);
     const [isClearAllDialogOpen, setIsClearAllDialogOpen] = useState(false);
-    // Pagina evidenziata mentre vi si trascina sopra un gruppo già collocato
+    // Gruppo già collocato che si sta trascinando, e pagina sotto il puntatore
+    const [gruppoTrascinato, setGruppoTrascinato] = useState<string | null>(null);
     const [paginaDiArrivo, setPaginaDiArrivo] = useState<number | null>(null);
+    const gruppoTrascinatoRef = useRef<string | null>(null);
+    // Ultimo spostamento fatto: il messaggio con Annulla, e il gruppo evidenziato sulla pagina `pageIndex`
+    const [esitoSpostamento, setEsitoSpostamento] = useState<{ groupId: string; pageIndex: number; riscontro: Riscontro } | null>(null);
     // Gruppo di cui si sceglie la pagina nella finestra, e pagina scelta ("" = ancora nessuna)
     const [gruppoDaSpostare, setGruppoDaSpostare] = useState<{ groupId: string; label: string } | null>(null);
     const [paginaScelta, setPaginaScelta] = useState("");
@@ -456,6 +497,8 @@ export default function MenaboCanvas({
         futureRef.current = [];
         setCanUndo(true);
         setCanRedo(false);
+        // «Annulla» del messaggio vale per l'ultimo spostamento: con un'altra modifica il messaggio sparisce
+        setEsitoSpostamento(null);
     }, [captureSnapshot]);
 
     const applySnapshot = useCallback((snap: CanvasSnapshot) => {
@@ -467,6 +510,7 @@ export default function MenaboCanvas({
         setPageCount(snap.pageCount);
         setSelectedId(null);
         setIsDirty(true);
+        setEsitoSpostamento(null);
     }, []);
 
     const undo = useCallback(() => {
@@ -579,6 +623,8 @@ export default function MenaboCanvas({
         }
         hydratedDivisionRef.current = hydrationKey;
         divisioneCollegataRef.current = canaleSelezionato;
+        // La cronologia riparte da zero: non c'è più uno spostamento da annullare
+        setEsitoSpostamento(null);
 
         if (!savedDivision) {
             setItems([]);
@@ -611,6 +657,7 @@ export default function MenaboCanvas({
                 colorIdx: group.colorIdx,
                 sourceKey: group.sourceKey,
                 ...(group.unioneId ? { unioneId: group.unioneId } : {}),
+                ...(group.oltreMassimo ? { oltreMassimo: true } : {}),
             }))
         );
         const groupMergeMap = new Map<string, PlacedItem>();
@@ -776,6 +823,10 @@ export default function MenaboCanvas({
         [effectivePageCount, getMaxCellsForPage, items, mergedPageLabels],
     );
     const paginated = pagination.pages;
+    const pagineOltre = useMemo(
+        () => pagineOltreIlMassimo(paginated, getMaxCellsForPage),
+        [getMaxCellsForPage, paginated],
+    );
     const selectedItem = useMemo(
         () => items.find(item => item.id === selectedId) ?? null,
         [items, selectedId],
@@ -1068,29 +1119,117 @@ export default function MenaboCanvas({
     }, [markDirty, pushHistory]);
 
     // ── Spostamento di un gruppo già collocato ───────────────────────────
+    /** Come diventa la pagina se il gruppo ci si sposta: gli altri gruppi si contano senza di lui. */
+    const previsioneSuPagina = useCallback((groupId: string, pageIndex: number) => {
+        const altri = paginatePlacedItems(
+            items.filter(item => item.groupId !== groupId), effectivePageCount || 1, mergedPageLabels, getMaxCellsForPage);
+        return prevediSpostamento({
+            usate: (altri.pages[pageIndex] ?? []).reduce((somma, item) => somma + item.records.length, 0),
+            massimo: getMaxCellsForPage(pageIndex),
+            referenze: items.reduce((somma, item) => item.groupId === groupId ? somma + item.records.length : somma, 0),
+            restaSullaPagina: spostaOltreMassimo,
+        });
+    }, [effectivePageCount, getMaxCellsForPage, items, mergedPageLabels, spostaOltreMassimo]);
+
+    /**
+     * Il gruppo parte già da questa pagina e spostarcelo non ne porterebbe altre referenze. Se invece la
+     * pagina ne ha solo una parte per mancanza di posto, dove si può superare il massimo ci torna intero.
+     */
+    const giaSullaPagina = useCallback((groupId: string, pageIndex: number) => {
+        if (primaPaginaDelGruppo(paginated, groupId) !== pageIndex) return false;
+        const presenti = (paginated[pageIndex] ?? [])
+            .reduce((somma, porzione) => porzione.groupId === groupId ? somma + porzione.records.length : somma, 0);
+        return presenti >= previsioneSuPagina(groupId, pageIndex).sullaPagina;
+    }, [paginated, previsioneSuPagina]);
+
     const spostaGruppoSuPagina = useCallback((groupId: string, pageIndex: number) => {
         // Le pagine con etichetta sono bloccate, come per i gruppi trascinati dalla colonna
-        if (mergedPageLabelsRef.current[pageIndex]) return;
-        if (primaPaginaDelGruppo(paginated, groupId) === pageIndex) return;
-        const spostati = spostaGruppo(itemsRef.current, groupId, pageIndex);
+        if (mergedPageLabels[pageIndex]) return;
+        if (giaSullaPagina(groupId, pageIndex)) return;
+        const { diTroppo } = previsioneSuPagina(groupId, pageIndex);
+        const spostati = spostaGruppo(items, groupId, pageIndex, diTroppo > 0);
         if (!spostati) return;
+        const nuova = paginatePlacedItems(spostati, effectivePageCount || 1, mergedPageLabels, getMaxCellsForPage);
+        const arrivo = pagineDelGruppo(nuova.pages, groupId);
+        const primaPagina = arrivo.length > 0 ? arrivo[0] - 1 : pageIndex;
+
         pushHistory();
         setItems(spostati);
+        // Subito le pagine che servono: il gruppo si deve poter portare in vista appena disegnato
+        setPageCount(prev => Math.max(prev, nuova.requiredPageCount));
         // L'anteprima segue il gruppo selezionato sulla pagina nuova
-        if (spostati.some(item => item.groupId === groupId && item.id === selectedId)) setSelectedPageIndex(pageIndex);
+        if (spostati.some(item => item.groupId === groupId && item.id === selectedId)) setSelectedPageIndex(primaPagina);
+        setEsitoSpostamento({
+            groupId,
+            pageIndex: primaPagina,
+            riscontro: messaggioSpostato({
+                nome: spostati.find(item => item.groupId === groupId)?.label ?? "Gruppo",
+                da: pagineDelGruppo(paginated, groupId),
+                scelta: pageIndex + 1,
+                a: arrivo,
+                diTroppo,
+            }),
+        });
         markDirty();
-    }, [markDirty, paginated, pushHistory, selectedId]);
+    }, [effectivePageCount, getMaxCellsForPage, giaSullaPagina, items, markDirty, mergedPageLabels, paginated, previsioneSuPagina, pushHistory, selectedId]);
 
     const onPlacedDragStart = useCallback((e: React.DragEvent, payload: PlacedDragPayload) => {
         e.stopPropagation();
         e.dataTransfer.setData(DRAG_TYPE_PLACED, JSON.stringify(payload));
         e.dataTransfer.effectAllowed = "move";
+        // Lo stato cambia al primo passaggio su una pagina: ridisegnare la scheda qui la mostrerebbe
+        // già attenuata nell'immagine che segue il puntatore
+        gruppoTrascinatoRef.current = payload.groupId;
+    }, []);
+
+    const fineTrascinamento = useCallback(() => {
+        gruppoTrascinatoRef.current = null;
+        setGruppoTrascinato(null);
+        setPaginaDiArrivo(null);
+    }, []);
+
+    const riscontroTrascinamento = useMemo<Riscontro | null>(() => {
+        const gruppo = items.find(item => item.groupId === gruppoTrascinato);
+        if (!gruppo) return null;
+        const trascinato = { nome: gruppo.label, referenze: gruppo.records.length };
+        if (paginaDiArrivo === null) return messaggioTrascinamento(trascinato, null);
+        const pagina = paginaDiArrivo + 1;
+        const etichetta = mergedPageLabels[paginaDiArrivo]?.text;
+        if (etichetta) return messaggioTrascinamento(trascinato, { pagina, etichetta });
+        if (giaSullaPagina(gruppo.groupId, paginaDiArrivo)) return messaggioTrascinamento(trascinato, { pagina, giaQui: true });
+        return messaggioTrascinamento(trascinato, { pagina, previsione: previsioneSuPagina(gruppo.groupId, paginaDiArrivo) });
+    }, [giaSullaPagina, gruppoTrascinato, items, mergedPageLabels, paginaDiArrivo, previsioneSuPagina]);
+
+    useEffect(() => {
+        if (!esitoSpostamento) return;
+        const area = workspaceRef.current;
+        const scheda = Array.from(
+            area?.querySelectorAll<HTMLElement>(`[data-pagina="${esitoSpostamento.pageIndex + 1}"] [data-gruppo]`) ?? [],
+        ).find(elemento => elemento.dataset.gruppo === esitoSpostamento.groupId);
+        if (area && scheda && !siVede(scheda, area)) portaInVista(scheda, "center");
+        const timer = window.setTimeout(() => setEsitoSpostamento(null), DURATA_ESITO_MS);
+        return () => window.clearTimeout(timer);
+    }, [esitoSpostamento]);
+
+    const vaiAllaPagina = useCallback((pageIndex: number) => {
+        const foglio = workspaceRef.current?.querySelector<HTMLElement>(`[data-pagina="${pageIndex + 1}"]`);
+        if (foglio) portaInVista(foglio, "start");
     }, []);
 
     const chiudiSpostamento = useCallback(() => {
         setGruppoDaSpostare(null);
         setPaginaScelta("");
     }, []);
+
+    // Nella finestra, come diventa la pagina scelta: si legge prima di confermare
+    const riscontroPaginaScelta = useMemo<Riscontro | null>(() => {
+        const gruppo = items.find(item => item.groupId === gruppoDaSpostare?.groupId);
+        if (!gruppo || paginaScelta === "") return null;
+        return messaggioTrascinamento(
+            { nome: gruppo.label, referenze: gruppo.records.length },
+            { pagina: Number(paginaScelta) + 1, previsione: previsioneSuPagina(gruppo.groupId, Number(paginaScelta)) },
+        );
+    }, [gruppoDaSpostare, items, paginaScelta, previsioneSuPagina]);
 
     const confermaSpostamento = useCallback(() => {
         if (gruppoDaSpostare && paginaScelta !== "") spostaGruppoSuPagina(gruppoDaSpostare.groupId, Number(paginaScelta));
@@ -1101,7 +1240,8 @@ export default function MenaboCanvas({
     const onPageDrop = useCallback(
         (e: React.DragEvent<HTMLDivElement>, pageIndex: number) => {
             e.preventDefault();
-            setPaginaDiArrivo(null);
+            // Il gruppo spostato si ridisegna sull'altra pagina: il suo onDragEnd può non arrivare
+            fineTrascinamento();
 
             const placedRaw = e.dataTransfer.getData(DRAG_TYPE_PLACED);
             if (placedRaw) {
@@ -1211,7 +1351,7 @@ export default function MenaboCanvas({
                 return;
             }
         },
-        [effectivePageCount, getMaxCellsForPage, markDirty, onSidebarItemPlaced, pushHistory, spostaGruppoSuPagina],
+        [effectivePageCount, fineTrascinamento, getMaxCellsForPage, markDirty, onSidebarItemPlaced, pushHistory, spostaGruppoSuPagina],
     );
 
     const onWorkspaceWheel = useCallback((e: React.WheelEvent) => {
@@ -1455,6 +1595,7 @@ export default function MenaboCanvas({
                         records: item.records,
                         recordCount: item.records.length,
                         ...(item.unioneId ? { unioneId: item.unioneId } : {}),
+                        ...(item.oltreMassimo ? { oltreMassimo: true } : {}),
                     })),
                 };
             }),
@@ -1774,8 +1915,22 @@ export default function MenaboCanvas({
 
             </div>
 
+            {/* Pagine oltre il massimo: fuori dall'area che scorre, così si legge da qualunque pagina */}
+            {pagineOltre.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                    <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                        <Lucide icon="TriangleAlert" aria-hidden="true" className="h-3.5 w-3.5 flex-shrink-0" />
+                        {pagineOltre.length === 1 ? "1 pagina supera" : `${pagineOltre.length} pagine superano`} il massimo di referenze: {elencoPagine(pagineOltre.map(p => p.pageIndex + 1))}
+                    </span>
+                    <Button type="button" size="xs" variant="outline-danger" onClick={() => vaiAllaPagina(pagineOltre[0].pageIndex)}>
+                        Vai a pagina {pagineOltre[0].pageIndex + 1}
+                    </Button>
+                </div>
+            )}
+
             {/* ── Workspace ── */}
             <div className="relative flex min-h-0 flex-1">
+                <div className="relative flex min-w-0 flex-1">
                 <div
                     ref={workspaceRef}
                     className={clsx(
@@ -1799,7 +1954,8 @@ export default function MenaboCanvas({
                             return (
                                 <div
                                     key={rowIdx}
-                                    className="flex flex-row items-center"
+                                    // In basso: con l'avviso sopra una sola delle due pagine, i fogli restano allineati
+                                    className="flex flex-row items-end"
                                     style={{ gap: PAGE_GAP }}
                                 >
                                     {row.map(pageIdx => {
@@ -1822,6 +1978,7 @@ export default function MenaboCanvas({
                                         const usedRefs = pageItems.reduce((s, i) => s + i.records.length, 0);
                                         const maxRefs = getMaxCellsForPage(pageIdx);
                                         const isOverLimit = isFinite(maxRefs) && usedRefs > maxRefs;
+                                        const diTroppo = isOverLimit ? usedRefs - maxRefs : 0;
                                         const notes = pageNotes[pageIdx] ?? [];
                                         const hasNotes = notes.length > 0;
                                         const isNotesOpen = openNotesPage === pageIdx;
@@ -1898,6 +2055,23 @@ export default function MenaboCanvas({
                                                     )}
                                                 </div>
 
+                                                {diTroppo > 0 && (
+                                                    <p
+                                                        data-eccedenza={diTroppo}
+                                                        // Con le note, la loro linguetta sta sopra il bordo del foglio
+                                                        className={clsx(
+                                                            "flex items-center gap-2 rounded-control border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300",
+                                                            hasNotes && "mb-4",
+                                                        )}
+                                                        style={{ maxWidth: scaledW }}
+                                                    >
+                                                        <Lucide icon="TriangleAlert" aria-hidden="true" className="h-3.5 w-3.5 flex-shrink-0" />
+                                                        <span>
+                                                            {diTroppo} {diTroppo === 1 ? "referenza" : "referenze"} di troppo: togli o sposta un gruppo, oppure alza il massimo
+                                                        </span>
+                                                    </p>
+                                                )}
+
                                                 {/* Page sheet + insert buttons */}
                                                 <div className="relative flex items-center">
                                                     {/* Insert page left */}
@@ -1914,26 +2088,27 @@ export default function MenaboCanvas({
 
                                                 <div
                                                     data-pagina={pageIdx + 1}
-                                                    className={clsx(
-                                                        "relative flex-shrink-0 bg-white",
-                                                        paginaDiArrivo === pageIdx ? "ring-2 ring-primary" : "ring-1 ring-slate-200",
-                                                    )}
+                                                    className="relative flex-shrink-0 bg-white"
                                                     style={{
                                                         width: scaledW,
                                                         minHeight: scaledH,
-                                                        boxShadow: "0 18px 40px -28px rgba(15,23,42,0.45), 0 2px 8px rgba(15,23,42,0.08)",
+                                                        // Un «ring» di Tailwind qui non si vedrebbe: è un box-shadow, e vince questo
+                                                        boxShadow: diTroppo > 0 ? `0 0 0 2px #ef4444, ${OMBRA_PAGINA}` : OMBRA_PAGINA,
+                                                        // Portando in vista la pagina restano visibili testata e avviso
+                                                        scrollMarginTop: 88,
                                                     }}
                                                     onDragOver={e => {
                                                         const isLabelDrop = e.dataTransfer.types.includes(DRAG_TYPE_LABEL);
                                                         const isNoteDrop = e.dataTransfer.types.includes(DRAG_TYPE_NOTE);
+                                                        const isPlacedDrop = e.dataTransfer.types.includes(DRAG_TYPE_PLACED);
+                                                        if (isPlacedDrop) {
+                                                            // Anche su una pagina bloccata, per dire che il gruppo non ci può andare
+                                                            setGruppoTrascinato(gruppoTrascinatoRef.current);
+                                                            setPaginaDiArrivo(pageIdx);
+                                                        }
                                                         if (isLocked && !isLabelDrop && !isNoteDrop) return;
                                                         e.preventDefault();
-                                                        if (e.dataTransfer.types.includes(DRAG_TYPE_PLACED)) {
-                                                            e.dataTransfer.dropEffect = "move";
-                                                            setPaginaDiArrivo(pageIdx);
-                                                            return;
-                                                        }
-                                                        e.dataTransfer.dropEffect = "copy";
+                                                        e.dataTransfer.dropEffect = isPlacedDrop ? "move" : "copy";
                                                     }}
                                                     onDragLeave={e => {
                                                         if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
@@ -1942,6 +2117,14 @@ export default function MenaboCanvas({
                                                     onDrop={e => onPageDrop(e, pageIdx)}
                                                     onClick={e => { if (e.target === e.currentTarget) setSelectedId(null); }}
                                                 >
+                                                    {paginaDiArrivo === pageIdx && riscontroTrascinamento && (
+                                                        <div
+                                                            aria-hidden="true"
+                                                            data-pagina-di-arrivo={riscontroTrascinamento.tono}
+                                                            className={clsx("pointer-events-none absolute inset-0 z-30 border-4", VELO_PAGINA_DI_ARRIVO[riscontroTrascinamento.tono])}
+                                                        />
+                                                    )}
+
                                                     {/* SVG overlay: margin guides */}
                                                     <svg
                                                         className="absolute inset-0 pointer-events-none"
@@ -2001,7 +2184,8 @@ export default function MenaboCanvas({
                                                             }}
                                                         >
                                                             {(() => {
-                                                                const denominator = isFinite(maxRefs) ? maxRefs : (usedRefs > 0 ? usedRefs : 1);
+                                                                // Oltre il massimo le schede si stringono, così stanno tutte nel foglio
+                                                                const denominator = isFinite(maxRefs) ? Math.max(maxRefs, usedRefs) : (usedRefs > 0 ? usedRefs : 1);
                                                                 const contentAreaH = (DOC_H - 2 * MARGIN) * scale;
                                                                 // Le schede unite stanno in un unico riquadro con un'intestazione: tra le schede dentro il
                                                                 // riquadro c'è meno spazio, e riquadro e intestazione tolgono altezza alle schede.
@@ -2020,6 +2204,8 @@ export default function MenaboCanvas({
                                                                     const isSelectedGroup = selectedId === item.id;
                                                                     const isSelected = isSelectedGroup && (selectedPageIndex === null || selectedPageIndex === item.pageIndex);
                                                                     const referenceCount = item.records.length;
+                                                                    const isTrascinato = gruppoTrascinato === item.groupId;
+                                                                    const isAppenaSpostato = esitoSpostamento?.groupId === item.groupId;
                                                                     const itemH = Math.max(48 * scale, (referenceCount / denominator) * itemBodyH);
 
                                                                     return (
@@ -2027,9 +2213,10 @@ export default function MenaboCanvas({
                                                                             <ContextMenuTrigger>
                                                                                 <div
                                                                                     data-gruppo={item.groupId}
+                                                                                    data-appena-spostato={isAppenaSpostato || undefined}
                                                                                     draggable={!isLocked && toolMode === "select"}
                                                                                     onDragStart={e => onPlacedDragStart(e, { groupId: item.groupId, pageIndex: item.pageIndex })}
-                                                                                    onDragEnd={() => setPaginaDiArrivo(null)}
+                                                                                    onDragEnd={fineTrascinamento}
                                                                                     onClick={e => {
                                                                                         e.stopPropagation();
                                                                                         if (!isLocked && (e.ctrlKey || e.metaKey) && spuntaPerUnione(item.groupId)) return;
@@ -2053,7 +2240,9 @@ export default function MenaboCanvas({
                                                                                         boxShadow: isSelected
                                                                                             ? `0 ${9 * scale}px ${22 * scale}px ${hexToRgba(color, 0.18)}, inset 0 0 0 ${1 * scale}px rgba(255,255,255,0.72)`
                                                                                             : `0 ${6 * scale}px ${16 * scale}px rgba(15,23,42,0.09), inset 0 0 0 ${1 * scale}px rgba(255,255,255,0.72)`,
-                                                                                        opacity: referenceCount === 0 ? 0.46 : 1,
+                                                                                        outline: isAppenaSpostato ? "3px solid rgb(var(--color-primary-testo) / 1)" : undefined,
+                                                                                        outlineOffset: isAppenaSpostato ? 2 : undefined,
+                                                                                        opacity: isTrascinato ? 0.35 : referenceCount === 0 ? 0.46 : 1,
                                                                                         transform: isSelected ? `translateY(${-1 * scale}px)` : "translateY(0)",
                                                                                         transition: "transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, opacity 160ms ease",
                                                                                         cursor: isLocked ? "default" : toolMode === "select" ? "grab" : "pointer",
@@ -2461,6 +2650,13 @@ export default function MenaboCanvas({
                     </div>
                 </div>
 
+                    <RiscontroSpostamento
+                        riscontro={riscontroTrascinamento ?? esitoSpostamento?.riscontro ?? null}
+                        onAnnulla={!riscontroTrascinamento && esitoSpostamento ? undo : undefined}
+                        onChiudi={!riscontroTrascinamento && esitoSpostamento ? () => setEsitoSpostamento(null) : undefined}
+                    />
+                </div>
+
                 {selectedItem && (
                     isPreviewPanelOpen ? (
                         <AnteprimaReferenze
@@ -2553,8 +2749,10 @@ export default function MenaboCanvas({
                     <Dialog.Title>Sposta in un'altra pagina</Dialog.Title>
                     <Dialog.Description>
                         <p className="mb-4 text-sm leading-relaxed text-slate-600">
-                            {gruppoDaSpostare?.label}: il gruppo si sposta intero. Le referenze che non ci stanno
-                            proseguono sulle pagine successive.
+                            {gruppoDaSpostare?.label}: il gruppo si sposta intero.{" "}
+                            {spostaOltreMassimo
+                                ? "Resta sulla pagina scelta anche se non c'è posto: poi dovrai togliere o spostare qualcosa."
+                                : "Le referenze che non ci stanno proseguono sulle pagine successive."}
                         </p>
                         <FormLabel htmlFor="menabo-pagina-di-arrivo">Pagina</FormLabel>
                         <FormSelect
@@ -2565,7 +2763,7 @@ export default function MenaboCanvas({
                             <option value="" disabled>Scegli la pagina</option>
                             {gruppoDaSpostare && Array.from({ length: effectivePageCount }, (_, pageIdx) => {
                                 const etichetta = mergedPageLabels[pageIdx]?.text;
-                                const attuale = primaPaginaDelGruppo(paginated, gruppoDaSpostare.groupId) === pageIdx;
+                                const attuale = giaSullaPagina(gruppoDaSpostare.groupId, pageIdx);
                                 const referenze = (paginated[pageIdx] ?? []).reduce((somma, i) => somma + i.records.length, 0);
                                 return (
                                     <option key={pageIdx} value={pageIdx} disabled={!!etichetta || attuale}>
@@ -2578,6 +2776,17 @@ export default function MenaboCanvas({
                                 );
                             })}
                         </FormSelect>
+                        {riscontroPaginaScelta && (
+                            <p
+                                role="status"
+                                className={clsx(
+                                    "mt-3 text-sm",
+                                    riscontroPaginaScelta.tono === "info" ? "text-slate-600" : "font-medium text-amber-700 dark:text-amber-300",
+                                )}
+                            >
+                                {[riscontroPaginaScelta.titolo, riscontroPaginaScelta.dettaglio].filter(Boolean).join(". ")}.
+                            </p>
+                        )}
                     </Dialog.Description>
                     <Dialog.Footer>
                         <Button type="button" variant="outline-secondary" onClick={chiudiSpostamento}>

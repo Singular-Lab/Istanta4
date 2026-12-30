@@ -459,6 +459,12 @@ export interface IAgenziaLib {
    */
   MENABO_UNIONE_GRUPPI?: boolean;
   /**
+   * Un gruppo del menabò spostato su una pagina senza posto ci resta anche oltre il massimo, con un avviso
+   * (spec menabo-promo, "Gruppo spostato su una pagina senza spazio sufficiente"). Assente = le referenze
+   * che non ci stanno proseguono sulle pagine successive.
+   */
+  MENABO_SPOSTAMENTO_OLTRE_MASSIMO?: boolean;
+  /**
    * Il report del confronto fra due momenti. `codiciAree` dà il codice di ogni area (per esempio "B1") dal suo
    * guid, per le regole che dipendono dall'area: i guid cambiano da un'installazione all'altra.
    */

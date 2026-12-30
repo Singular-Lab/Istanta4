@@ -1007,6 +1007,7 @@ function MenaboPromoPage() {
                         campiIdentita={data?.campi_identita}
                         pagineAMano={data?.pagine_a_mano}
                         unioneGruppi={!!data?.unione_gruppi}
+                        spostaOltreMassimo={!!data?.spostamento_oltre_massimo}
                         idPromo={idPromo!}
                         nomePromo={data?.nomePromo}
                     />

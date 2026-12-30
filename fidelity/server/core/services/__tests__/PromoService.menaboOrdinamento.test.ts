@@ -30,6 +30,7 @@ function makeService(
   pagineAMano?: { confermaDaPagineTolte: number },
   colonnaRidimensionabile?: boolean,
   etichette?: readonly string[],
+  spostamentoOltreMassimo?: boolean,
 ) {
   vi.spyOn(TracciatiMomento, 'findAll').mockResolvedValue([
     { risultato: { tracciati: [{ guidCanale: '', guidArea: '', context: '[]', records: [record('B', 'macelleria', 'bovino'), record('A', 'ortofrutta', 'mele')] }] } },
@@ -39,6 +40,7 @@ function makeService(
     ...(pagineAMano ? { MENABO_PAGINE_A_MANO: pagineAMano } : {}),
     ...(colonnaRidimensionabile ? { MENABO_COLONNA_GRUPPI_RIDIMENSIONABILE: true } : {}),
     ...(etichette ? { MENABO_ETICHETTE: etichette } : {}),
+    ...(spostamentoOltreMassimo ? { MENABO_SPOSTAMENTO_OLTRE_MASSIMO: true } : {}),
     // Restituisce i codici nell'ordine in cui la libreria li riceve
     getDatoPerMenabo: vi.fn(async (risultati: any[]) => ({
       tipoDivisione: 'canale',
@@ -168,6 +170,26 @@ describe('PromoService.getDatoPerMenabo: etichette della tendina (I20-1259)', ()
 
       expect(dato.etichette_menabo).toBeUndefined();
     }
+  });
+});
+
+describe('PromoService.getDatoPerMenabo: gruppo spostato su una pagina piena', () => {
+  const richiesta = {} as Parameters<PromoService['getDatoPerMenabo']>[2];
+
+  it('dice al menabò che il gruppo resta sulla pagina quando la libreria agenzia lo dichiara', async () => {
+    const { service } = makeService(ordinamento, undefined, undefined, undefined, undefined, true);
+
+    const dato = await service.getDatoPerMenabo('p1', undefined, richiesta);
+
+    expect(dato.spostamento_oltre_massimo).toBe(true);
+  });
+
+  it('con una libreria che non lo dichiara non lo passa: le referenze proseguono sulle pagine successive', async () => {
+    const { service } = makeService(ordinamento);
+
+    const dato = await service.getDatoPerMenabo('p1', undefined, richiesta);
+
+    expect(dato.spostamento_oltre_massimo).toBeUndefined();
   });
 });
 
