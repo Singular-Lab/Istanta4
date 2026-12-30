@@ -2704,6 +2704,8 @@ export interface MenaboRisultato {
   etichette_menabo?: string[];
   /** I20-1255: true quando la libreria agenzia permette di unire gruppi del menabò in un solo ordine merceologico. */
   unione_gruppi?: boolean;
+  /** true quando la libreria agenzia tiene un gruppo spostato sulla pagina scelta anche oltre il suo massimo. */
+  spostamento_oltre_massimo?: boolean;
 }
 
 export interface MenaboLayoutLabelSalvata {
@@ -2723,6 +2725,8 @@ export interface MenaboLayoutGruppoSalvato {
   recordCount: number;
   /** I20-1255: i gruppi con lo stesso `unioneId` formano un'unione e seguono un solo ordine merceologico. */
   unioneId?: string;
+  /** Gruppo spostato su una pagina senza posto: resta su quella pagina anche oltre il suo massimo di referenze. */
+  oltreMassimo?: boolean;
 }
 
 export interface MenaboPageNote {

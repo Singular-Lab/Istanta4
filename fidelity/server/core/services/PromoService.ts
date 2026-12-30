@@ -1622,6 +1622,8 @@ export class PromoService implements IPromoService {
         // I20-1259: le etichette della tendina, solo se la libreria agenzia le dichiara
         // I20-1255: l'unione di gruppi, solo se la libreria agenzia la dichiara
         ...(this.agenziaLib.MENABO_UNIONE_GRUPPI ? { unione_gruppi: true } : {}),
+        // Il gruppo spostato resta sulla pagina piena, solo se la libreria agenzia lo dichiara
+        ...(this.agenziaLib.MENABO_SPOSTAMENTO_OLTRE_MASSIMO ? { spostamento_oltre_massimo: true } : {}),
         ...(this.agenziaLib.MENABO_ETICHETTE?.length ? { etichette_menabo: [...this.agenziaLib.MENABO_ETICHETTE] } : {}),
         nomePromo: promoValues.nome_promo as string,
       };

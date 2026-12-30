@@ -836,6 +836,16 @@ describe("coopfi menabo: unione di gruppi (I20-1255)", () => {
     pages: pagine.map((groups, i) => ({ pageIndex: i, pageNumber: i + 1, referenzePerPagina: 20, groups })),
   });
 
+  it("Coop tiene il gruppo spostato sulla pagina piena, e l'export prende tutte le referenze della pagina", () => {
+    expect(sut.MENABO_SPOSTAMENTO_OLTRE_MASSIMO).toBe(true);
+
+    const tenuto = { ...gruppo("TEMA B", 5), oltreMassimo: true };
+    const payload = sut.buildIndesignPluginJson(layout([[gruppo("TEMA A", 18), tenuto]]));
+
+    expect(payload.source[0].limite).toBe(20);
+    expect(payload.source[0].filtri.map(f => f.limite)).toEqual([18, 5]);
+  });
+
   it("Coop dichiara l'unione di gruppi", () => {
     expect(sut.MENABO_UNIONE_GRUPPI).toBe(true);
   });

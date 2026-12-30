@@ -205,6 +205,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
     private CHIAVE_SCONTO_MENABO = "txt_sconto";
     /** I20-1255: per Coop nel menabò si uniscono i gruppi in un solo ordine merceologico. */
     public MENABO_UNIONE_GRUPPI = true;
+    /** Per Coop un gruppo del menabò spostato su una pagina piena ci resta: l'operatore decide poi cosa togliere. */
+    public MENABO_SPOSTAMENTO_OLTRE_MASSIMO = true;
     public CHIAVE_DEDUP_MENABO = "Scatto.CodiceGruppo";
     /** Una referenza del menabò si riconosce dal codice del gruppo di scatto, altrimenti dal suo codice. */
     public CAMPI_IDENTITA_MENABO: readonly string[] = [this.CHIAVE_DEDUP_MENABO, "Referenza.Codice"];
