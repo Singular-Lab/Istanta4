@@ -1183,7 +1183,8 @@ test('nei Cambiati le caselle stanno solo nella vista Segnalazioni e mai sulle v
 
 test('la fascia della selezione sta fra la barra e l\'elenco, fuori dalla parte che scorre', () => {
     const cambiati = corpoFunzione(confronti, '_buildPanelCambiati(records) {');
-    assert.match(cambiati, /panel\.appendChild\(topbar\);\s*if \(fascia\) \{\s*panel\.appendChild\(fascia\);\s*\}\s*panel\.appendChild\(content\);/);
+    //IST-680: fra la fascia e l'elenco c'e' la barra delle pagine, anche lei ferma.
+    assert.match(cambiati, /panel\.appendChild\(topbar\);\s*if \(fascia\) \{\s*panel\.appendChild\(fascia\);\s*\}\s*this\._aggiungiBarraPagineInCima\(panel, sfoglio\);\s*panel\.appendChild\(content\);/);
     //Nessuna fascia dentro l'elenco che scorre.
     assert.doesNotMatch(cambiati, /content\.appendChild\(fascia\)/);
 });
