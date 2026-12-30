@@ -128,7 +128,7 @@ public class MigrazioniTests
         var nomi2 = ctx2.GetService<IMigrationsAssembly>().Migrations.Keys.Select(NomeSenzaData).ToList();
 
         Assert.Equal(new[] { "Baseline", "EanA300ContractA5000", "TimestampSenzaFuso", "DateModificaTracciato", "LavorazioniRecordAttivo", "LavorazioniRecordDerivato" }, nomi1);
-        Assert.Equal(new[] { "Baseline", "PromoBackup", "TimestampSenzaFuso", "DateModificaTracciato", "LavorazioniRecordAttivo", "LavorazioniRecordDerivato" }, nomi2);
+        Assert.Equal(new[] { "Baseline", "PromoBackup", "TimestampSenzaFuso", "DateModificaTracciato", "LavorazioniRecordAttivo", "LavorazioniRecordDerivato", "MenaboRefSenzaBlocco" }, nomi2);
     }
 
     // Lo schema c'e' gia' su ogni database: la Baseline lo registra e basta.
@@ -275,6 +275,42 @@ public class MigrazioniTests
 
         Assert.Empty(migration.UpOperations);
         Assert.Empty(migration.DownOperations);
+    }
+
+    // TASK-0d7deb14: menabo_ref non la scrive piu' nessuno (PR #474). La migration cambia soltanto la
+    // chiave esterna verso promo_tracciati_records, che diventa ON DELETE SET NULL: le righe rimaste non
+    // impediscono di eliminare un record del tracciato, e la tabella con i suoi dati resta.
+    [Fact]
+    public void La_migration_MenaboRefSenzaBlocco_porta_la_chiave_del_record_a_set_null()
+    {
+        using var ctx = Contesto2();
+
+        var migration = CreaMigration(ctx, "MenaboRefSenzaBlocco");
+
+        Assert.Equal(2, migration.UpOperations.Count);
+        var via = Assert.IsType<DropForeignKeyOperation>(migration.UpOperations[0]);
+        Assert.Equal("menabo_ref", via.Table);
+        Assert.Equal("FK_menabo_promo_tracciati_records", via.Name);
+        var nuova = Assert.IsType<AddForeignKeyOperation>(migration.UpOperations[1]);
+        Assert.Equal("menabo_ref", nuova.Table);
+        Assert.Equal("FK_menabo_promo_tracciati_records", nuova.Name);
+        Assert.Equal(new[] { "id_record" }, nuova.Columns);
+        Assert.Equal("promo_tracciati_records", nuova.PrincipalTable);
+        Assert.Equal(ReferentialAction.SetNull, nuova.OnDelete);
+
+        var giu = migration.DownOperations.OfType<AddForeignKeyOperation>().Single();
+        Assert.Equal(ReferentialAction.NoAction, giu.OnDelete);
+    }
+
+    [Fact]
+    public void Nel_modello_eliminare_un_record_svuota_il_collegamento_del_menabo()
+    {
+        using var ctx = Contesto2();
+
+        var fk = ctx.Model.FindEntityType(typeof(MenaboRef))!.GetForeignKeys()
+            .Single(f => f.PrincipalEntityType.ClrType == typeof(PromoTracciatiRecord));
+
+        Assert.Equal(DeleteBehavior.SetNull, fk.DeleteBehavior);
     }
 
     // Se qualcuno cambia il modello senza generare la migration, questo test lo dice prima che

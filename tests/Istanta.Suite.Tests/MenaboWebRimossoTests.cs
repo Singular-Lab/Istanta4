@@ -130,4 +130,32 @@ public class MenaboWebRimossoTests
         var unica = Assert.Single(versioni);
         Assert.Equal("ArticoloInRevisione", unica.GetParameters()[0].ParameterType.Name);
     }
+
+    // TASK-0d7deb14: menabo_ref e menabo_pagine restano nel database con la loro mappatura (Models_2 e le
+    // migration), ma nessuno le scrive piu'. Nessun altro file C# di Istanta deve tornare a usarle: ne' per
+    // bloccare la pulizia delle liste o il ripristino dei backup, ne' per contarle nella diagnostica.
+    // Si guardano le righe di codice, non i commenti.
+    [Fact]
+    public void Le_tabelle_del_menabo_web_non_le_legge_piu_nessuno()
+    {
+        var program = DllAgenziaLibTests.TrovaFile("Istanta/Program.cs");
+        var radice = Path.GetDirectoryName(program)!;
+        var separatore = Path.DirectorySeparatorChar;
+        var vietate = new[] { ".MenaboRefs", ".MenaboPagines", "Set<MenaboRef>", "Set<MenaboPagine>", "MOTIVO_NEL_MENABO" };
+
+        var file = Directory.EnumerateFiles(radice, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(separatore + "Models_2" + separatore)
+                && !f.Contains(separatore + "Migrations" + separatore)
+                && !f.Contains(separatore + "bin" + separatore)
+                && !f.Contains(separatore + "obj" + separatore))
+            .ToList();
+        Assert.Contains(file, f => f.EndsWith("ConfrontiController.cs"));
+
+        var usi = file
+            .SelectMany(f => File.ReadAllText(f).Replace("\r", "").Split('\n')
+                .Where(r => !r.TrimStart().StartsWith("//") && vietate.Any(v => r.Contains(v)))
+                .Select(r => Path.GetFileName(f) + ": " + r.Trim()))
+            .ToList();
+        Assert.Empty(usi);
+    }
 }

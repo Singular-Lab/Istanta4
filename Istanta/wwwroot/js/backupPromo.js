@@ -49,7 +49,7 @@ class BackupPromo {
         return "Ripristinare il backup del " + BackupPromo.formattaData(backup.dataBackup) +
             " (" + BackupPromo.descriviTipo(backup.tipo) + ", " + backup.conteggio + " record)?\n\n" +
             "I record di quel tipo della promo torneranno allo stato salvato: quelli modificati dopo " +
-            "saranno riscritti, quelli aggiunti dopo rimossi (tranne gli impaginati e quelli nel menabo'), " +
+            "saranno riscritti, quelli aggiunti dopo rimossi (tranne gli impaginati), " +
             "quelli eliminati dopo reinseriti.\n\nPrima viene fatto un backup di sicurezza dello stato attuale.";
     }
 

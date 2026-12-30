@@ -320,35 +320,34 @@ public class PuliziaListeTests
             Record(1, "101", "{\"tema\":\"fuori depliant\"}", codiceGruppo: "101,102"),  // primario impaginato
             Record(2, "102", "{\"tema\":\"fuori depliant\"}", codiceGruppo: "101,102"),  // secondaria dello stesso gruppo, stessa label
             Record(3, "102", "{\"tema\":\"fuori depliant\"}", label: "POP", codiceGruppo: "101,102"), // stesso codice, altra label: libera
-            Record(4, "200", "{\"tema\":\"fuori depliant\"}"),                            // nel menabo'
+            Record(4, "200", "{\"tema\":\"fuori depliant\"}"),                            // libero: il menabo' web non blocca piu' (TASK-0d7deb14)
             Record(5, "300", "{\"tema\":\"fuori depliant\"}")                             // libero
         };
         var lavorazioni = new[] { new PromoLavorazioniRecord { Id = 900, IdLavorazione = 5, IdRecordTracciato = 1, Codice = "101", CodiceGruppo = "101,102" } };
         var labelDeiPrimari = new Dictionary<long, string?> { [1] = "VOL" };
 
-        var impaginati = PuliziaListe.Impaginati(records, lavorazioni, labelDeiPrimari, new long[] { 4, 999 }, Lavorazioni);
+        var impaginati = PuliziaListe.Impaginati(records, lavorazioni, labelDeiPrimari, Lavorazioni);
 
         // L'avviso dice dove: la lavorazione con il suo tipo.
         Assert.Equal("impaginato in Volantino · P2611 TO", impaginati[1].motivo);
         Assert.Equal(new[] { "Volantino · P2611 TO" }, impaginati[1].lavorazioni.ToArray());
         Assert.Equal("in un gruppo impaginato in Volantino · P2611 TO", impaginati[2].motivo);
         Assert.False(impaginati.ContainsKey(3));
-        Assert.Equal(PuliziaListe.MOTIVO_NEL_MENABO, impaginati[4].motivo);
-        Assert.Empty(impaginati[4].lavorazioni);
+        Assert.False(impaginati.ContainsKey(4));
         Assert.False(impaginati.ContainsKey(5));
 
         var tipi = new List<TipoRecordPulizia> { Tipo("FUORI DEPLIANT", R("tema", "IN", "fuori depliant")) };
         var report = PuliziaListe.ComponiReport("l", "VOL", tipi, records.Select(r => DaValutare(r)), new CodiciLista(), impaginati);
         Assert.Equal(5, report.righe.Count);
-        Assert.Equal(3, report.contatori.impaginati);
-        Assert.Equal(PuliziaListe.MOTIVO_NEL_MENABO, report.righe.Single(r => r.id == 4).motivoImpaginato);
+        Assert.Equal(2, report.contatori.impaginati);
+        Assert.Equal(string.Empty, report.righe.Single(r => r.id == 4).motivoImpaginato);
         Assert.Equal("impaginato in Volantino · P2611 TO", report.righe.Single(r => r.id == 1).motivoImpaginato);
         Assert.Equal(new[] { "Volantino · P2611 TO" }, report.righe.Single(r => r.id == 1).lavorazioni.ToArray());
         Assert.Empty(report.righe.Single(r => r.id == 5).lavorazioni);
 
         var piano = PuliziaListe.PianificaEliminazione(new long[] { 1, 2, 3, 4, 5, 77, 5 }, records, impaginati);
-        Assert.Equal(new long[] { 3, 5 }, piano.daEliminare.ToArray());
-        Assert.Equal(4, piano.saltati.Count);
+        Assert.Equal(new long[] { 3, 4, 5 }, piano.daEliminare.ToArray());
+        Assert.Equal(3, piano.saltati.Count);
         Assert.Equal("impaginato in Volantino · P2611 TO", piano.saltati.Single(s => s.id == 1).motivo);
         Assert.Equal("102", piano.saltati.Single(s => s.id == 2).codice);
         Assert.Equal(PuliziaListe.MOTIVO_NON_TROVATO, piano.saltati.Single(s => s.id == 77).motivo);
@@ -361,7 +360,7 @@ public class PuliziaListeTests
         var lavorazioni = new[] { new PromoLavorazioniRecord { Id = 900, IdLavorazione = 5, IdRecordTracciato = 1, CodiceGruppo = "101,102" } };
 
         // Senza la descrizione della lavorazione 5, l'avviso dice almeno il suo numero.
-        var impaginati = PuliziaListe.Impaginati(records, lavorazioni, new Dictionary<long, string?>(), Array.Empty<long>(), new Dictionary<int, string>());
+        var impaginati = PuliziaListe.Impaginati(records, lavorazioni, new Dictionary<long, string?>(), new Dictionary<int, string>());
 
         Assert.Equal("in un gruppo impaginato in lavorazione 5", impaginati[2].motivo);
     }
@@ -393,7 +392,7 @@ public class PuliziaListeTests
             new PromoLavorazioniRecord { Id = 902, IdLavorazione = 6, IdRecordTracciato = 1, CodiceGruppo = "101,102" }   // due volte nella stessa: una sola voce
         };
 
-        var impaginati = PuliziaListe.Impaginati(records, righe, new Dictionary<long, string?> { [1] = "VOL" }, Array.Empty<long>(), Lavorazioni);
+        var impaginati = PuliziaListe.Impaginati(records, righe, new Dictionary<long, string?> { [1] = "VOL" }, Lavorazioni);
 
         Assert.Equal("impaginato in Volantino · P2611 TO; PoP A3_VERTICALI · P2611 A3", impaginati[1].motivo);
         Assert.Equal(new[] { "Volantino · P2611 TO", "PoP A3_VERTICALI · P2611 A3" }, impaginati[1].lavorazioni.ToArray());

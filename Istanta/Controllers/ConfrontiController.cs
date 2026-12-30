@@ -2071,12 +2071,8 @@ namespace Istanta.Controllers
                 : (await this.ctx2.PromoTracciatiRecords.Where(r => idPrimari.Contains(r.Id)).Select(r => new { r.Id, r.Label }).ToListAsync())
                     .ToDictionary(x => x.Id, x => x.Label);
 
-            var idRecords = records.Select(r => r.Id).ToList();
-            var nelMenabo = idRecords.Count == 0
-                ? new List<long>()
-                : await this.ctx2.MenaboRefs.Where(m => m.IdRecord != null && idRecords.Contains(m.IdRecord.Value)).Select(m => m.IdRecord!.Value).Distinct().ToListAsync();
-
-            return PuliziaListe.Impaginati(records, righe, labelDeiPrimari, nelMenabo, descrizioni);
+            //TASK-0d7deb14: il menabo' web (menabo_ref) non blocca piu' l'eliminazione.
+            return PuliziaListe.Impaginati(records, righe, labelDeiPrimari, descrizioni);
         }
 
         #endregion

@@ -65,7 +65,6 @@ namespace Istanta.Controllers
                 r.AppendLine("  promo_tracciati   " + c2.PromoTracciatis.Count());
                 r.AppendLine("  tracciati_records " + c2.PromoTracciatiRecords.Count());
                 r.AppendLine("  schema_custom     " + c2.SchemaCustoms.Count());
-                r.AppendLine("  menabo_pagine     " + c2.MenaboPagines.Count());
                 r.AppendLine("  lavorazioni       " + c2.PromoLavorazionis.Count());
             }
             using (var c1 = _factory.CreateDbContext())
