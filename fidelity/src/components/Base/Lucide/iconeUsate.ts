@@ -1,5 +1,5 @@
 // File generato da scripts/generaIconeLucide.mjs: non modificarlo a mano.
-// Icone Lucide nominate come stringa nel codice (368): <Lucide> le risolve senza caricare la
+// Icone Lucide nominate come stringa nel codice (372): <Lucide> le risolve senza caricare la
 // mappa completa di lucide-react. Rigenera con `node scripts/generaIconeLucide.mjs`.
 export {
   Activity,
@@ -241,6 +241,8 @@ export {
   PackageX,
   Paintbrush,
   Palette,
+  PanelBottomClose,
+  PanelBottomOpen,
   PanelLeft,
   PanelLeftClose,
   PanelLeftOpen,
@@ -309,6 +311,7 @@ export {
   SquareArrowRightExit,
   SquareCheck,
   SquareDashed,
+  SquareDashedMousePointer,
   SquareFunction,
   SquareMousePointer,
   SquarePlus,
@@ -332,6 +335,7 @@ export {
   TextAlignEnd,
   TextAlignJustify,
   TextAlignStart,
+  Ticket,
   Timeline,
   Timer,
   ToggleLeft,

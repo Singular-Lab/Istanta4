@@ -16,6 +16,8 @@ const PROTETTE_FUORI_DAL_LAYOUT = [
   "/promozioni/in-corso/dettagli/:idPromo/anteprima-tracciato/:idTracciato",
   "/promozioni/storico/dettagli/:idPromo/anteprima-tracciato/:idTracciato",
   "webliant/workspace/editor",
+  "/sito-web",
+  "/anteprima-sito/kit/:idKit",
 ];
 
 const unisci = (base: string, path?: string) =>
@@ -48,6 +50,13 @@ describe("catalogo delle pagine", () => {
     ]));
     expect(paginaPer("/punti-vendita/x")?.permesso).toBe("gdo.visualizza");
     expect(paginaPer("/gestione-interna/punti-vendita/x")?.permesso).toBe("gdo.gestisci_punti_vendita");
+  });
+
+  it("il sito web e l'anteprima di un kit stanno fuori dal layout, ciascuno col suo permesso", () => {
+    const dentro = pagineDelLayout(layout.children ?? [], "/");
+    expect(dentro.filter((p) => /^\/(anteprima-sito|sito-web)/.test(p))).toEqual([]);
+    expect(paginaPer("/sito-web")?.permesso).toBe("webpliant.cura_sito");
+    expect(paginaPer("/anteprima-sito/kit/x")?.permesso).toBe("kit_runtime.visualizza");
   });
 
   it("le rotte fuori dal layout esistono davvero nel router", () => {

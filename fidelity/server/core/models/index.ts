@@ -84,6 +84,15 @@ import { RichiestaSamlInAttesa } from './saml_richiesta_in_attesa';
 import { ApiGdoChiave } from './api_gdo';
 import { NotaLineaDelTempo } from './note_linea_del_tempo';
 import { KitMaschera, KitMascheraFigli } from './kit_maschera';
+import { SitoWebGdo } from './sito_web_gdo';
+import { IndirizzoWeb } from './indirizzi_web';
+import { VolantinoWeb } from './volantini_web';
+import { EdizioneWeb } from './edizioni_web';
+import { RitoccoWeb } from './ritocchi_web';
+import { VesteWeb } from './vesti_web';
+import { ImmagineDellaVeste } from './immagini_veste';
+import { GraficaWeb } from './grafiche_web';
+import { RegiaWeb } from './regie_web';
 
 // Elenco di tutti i modelli con metadata
 export const MODELLI_SEQUELIZE = {
@@ -213,6 +222,18 @@ export const MODELLI_SEQUELIZE = {
   // TASK-2a519749: kit maschera (design su un canale o un'area proxy) e i suoi runtime figli
   KitMaschera: { model: KitMaschera, nome: 'KitMaschera', tabella: 'kit_maschera' },
   KitMascheraFigli: { model: KitMascheraFigli, nome: 'KitMascheraFigli', tabella: 'kit_maschera_figli' },
+
+  // Sito web delle offerte: impostazioni della GDO, indirizzi stabili, scelte sui volantini, edizioni e ritocchi
+  SitoWebGdo: { model: SitoWebGdo, nome: 'SitoWebGdo', tabella: 'sito_web_gdo' },
+  IndirizzoWeb: { model: IndirizzoWeb, nome: 'IndirizzoWeb', tabella: 'indirizzi_web' },
+  VolantinoWeb: { model: VolantinoWeb, nome: 'VolantinoWeb', tabella: 'volantini_web' },
+  EdizioneWeb: { model: EdizioneWeb, nome: 'EdizioneWeb', tabella: 'edizioni_web' },
+  RitoccoWeb: { model: RitoccoWeb, nome: 'RitoccoWeb', tabella: 'ritocchi_web' },
+  // ...e cio' che cambia a ogni volantino: la veste letta dal PDF, le sue immagini, le grafiche conosciute e la regia
+  VesteWeb: { model: VesteWeb, nome: 'VesteWeb', tabella: 'vesti_web' },
+  ImmagineDellaVeste: { model: ImmagineDellaVeste, nome: 'ImmagineDellaVeste', tabella: 'immagini_veste' },
+  GraficaWeb: { model: GraficaWeb, nome: 'GraficaWeb', tabella: 'grafiche_web' },
+  RegiaWeb: { model: RegiaWeb, nome: 'RegiaWeb', tabella: 'regie_web' },
 };
 
 export interface ModelSyncResult {
@@ -381,6 +402,15 @@ export {
   NotaLineaDelTempo,
   KitMaschera,
   KitMascheraFigli,
+  SitoWebGdo,
+  IndirizzoWeb,
+  VolantinoWeb,
+  EdizioneWeb,
+  RitoccoWeb,
+  VesteWeb,
+  ImmagineDellaVeste,
+  GraficaWeb,
+  RegiaWeb,
   AuthProvider,
   HubService,
   HubNews

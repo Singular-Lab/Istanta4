@@ -9,6 +9,7 @@ import { CreateAreaDTO } from '../dto';
 import { IAreaService } from '../interfaces/IAreaService';
 import { IGdoService } from '../interfaces/IGdoService';
 import { gdoAnagraficaPerRichiesta, gdoPerSalvataggio } from '../accessi/gdoAnagrafica';
+import { soloDelCliente } from '../accessi/soloCliente';
 import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
@@ -60,7 +61,7 @@ export class AreaController extends BaseController {
 
   private async getAllAree(req: Request, res: Response): Promise<void> {
     try {
-      const aree = await this.areaService.getAllAreas();
+      const aree = await soloDelCliente(res, await this.areaService.getAllAreas(), area => area.id_gdo);
       res.status(HttpStatusCode.OK).json(aree);
     } catch (error) {
       log.error('Errore nel recupero di tutte le aree', error);

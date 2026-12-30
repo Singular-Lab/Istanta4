@@ -4,8 +4,10 @@ import type { PromoContextValue, PuntoVenditaDaImportareDTO } from "../dto/index
 import type { OidcUserClaims } from "../interfaces/IOidcService.js";
 import type { DatiReportVolantino, IntestazioneReport, PaletteReport, SezioneReport } from "../../../lib/insightVolantino/report.js";
 import type { ParteDescrizione, TestiDescrizioneBox } from "../../../lib/insightVolantino/tipi.js";
+import type { StileSito } from "../../../lib/sitoWeb/tipi.js";
 import type { LetturaReferenzaAgenzia } from "./lettura-referenza.js";
 import type { DatoApi } from "../utils/catalogoDatiApi.js";
+import type { RigaReferenza } from "../utils/referenzaStampata.js";
 import type { AmbitoGdo } from "../accessi/contestoAccesso.js";
 
 // ── Tipi di base ──────────────────────────────────────────────────────────────
@@ -397,6 +399,26 @@ export interface LineeDistributoreAgenzia {
   lineaDaTesti?(testi: TestiPerLinea): string | null;
 }
 
+// ── Sito web delle offerte ────────────────────────────────────────────────────
+
+/** Quello che il sito delle offerte (lib/sitoWeb/tipi.ts) deve sapere del cliente. Tutto facoltativo. */
+export interface SitoWebAgenzia {
+  /** Lo stile finche' la GDO non ne salva uno. Senza, STILE_PREDEFINITO. */
+  stile?: StileSito;
+  /**
+   * La meccanica di un box il cui prezzo, scritto da solo, ingannerebbe (N x M, secondo pezzo, 1+1, sola
+   * percentuale): il sito non scrive il prezzo, mostra il box stampato e l'etichetta ("2x1"), se c'e'.
+   * Null: il prezzo si puo' scrivere. Senza la funzione decide solo la lettura comune della referenza.
+   */
+  meccanicaIncerta?(riga: RigaReferenza): { etichetta: string | null } | null;
+  /**
+   * Gli stili della descrizione stampata che contengono una condizione dell'offerta (per Coop i MAX_PEZZI):
+   * il loro testo esce fra le condizioni e mai nel nome o nel formato. Valgono anche quando gli altri stili
+   * della descrizione non sono riconosciuti.
+   */
+  stiliCondizioni?: RegExp;
+}
+
 // ── Interfaccia AgenziaLib ────────────────────────────────────────────────────
 
 export interface IAgenziaLib {
@@ -560,4 +582,7 @@ export interface IAgenziaLib {
    * GDO"): /api/v1/q/<codice>. Opzionale: senza, il catalogo delle API e' vuoto.
    */
   datiApi?: readonly DatoApi[];
+
+  /** Il sito web delle offerte: stile di partenza, meccaniche incerte e condizioni stampate. Opzionale. */
+  sitoWeb?: SitoWebAgenzia;
 }

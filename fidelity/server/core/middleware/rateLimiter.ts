@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import rateLimit, { ipKeyGenerator, type AugmentedRequest } from 'express-rate-limit';
+import { HttpStatusCode } from '../../../lib/enums';
 import { RateLimitError } from '../../../lib/errors/application/RateLimitError';
 import { sendAppError } from '../../../lib/errors/errorUtils';
 import { getRedisClient } from '../../src/shared/cache/redis.client';
@@ -95,9 +96,16 @@ export function primaRichiestaOltreIlLimite(req: Request): boolean {
 /**
  * Limite al minuto per IP di una risorsa pubblica pesante. Oltre il limite risponde 429 con Retry-After e
  * lo stesso corpo del limite generale; dentro il limite la risposta resta quella di sempre, senza
- * intestazioni RateLimit. `salta`: le richieste che non contano nel limite.
+ * intestazioni RateLimit. `salta`: le richieste che non contano nel limite. `rispondi`: scrive il corpo al
+ * posto del JSON (le pagine del sito delle offerte), con lo stato 429 e Retry-After gia' impostati.
  */
-export function creaLimitePerIp(prefisso: string, limite: number, risorsa: string, salta?: (req: Request) => boolean) {
+export function creaLimitePerIp(
+  prefisso: string,
+  limite: number,
+  risorsa: string,
+  salta?: (req: Request) => boolean,
+  rispondi?: (req: Request, res: Response) => void
+) {
   return createBootstrapRateLimiter(prefisso, {
     windowMs: UN_MINUTO_MS,
     limit: limite,
@@ -112,6 +120,11 @@ export function creaLimitePerIp(prefisso: string, limite: number, risorsa: strin
         log.warn(`Limite di richieste per IP superato: ${risorsa}`, { ip: req.ip, path: req.path, method: req.method, limite });
       }
       res.setHeader('Retry-After', String(retryAfter));
+      if (rispondi) {
+        res.status(HttpStatusCode.TOO_MANY_REQUESTS);
+        rispondi(req, res);
+        return;
+      }
       sendAppError(res, new RateLimitError({
         message: 'Troppe richieste. Riprova più tardi.',
         limitType: 'api',
@@ -134,6 +147,16 @@ export const LIMITE_SSR_WEBPLIANT_MINUTO = 120;
 /** `eRendering`: le richieste che il server genera davvero, le sole che contano nel limite. */
 export const creaLimiteSsrWebpliant = (eRendering: (req: Request) => boolean) =>
   creaLimitePerIp('rl:ssr-webpliant-ip:', LIMITE_SSR_WEBPLIANT_MINUTO, 'volantino pubblico generato sul server', req => !eRendering(req));
+
+/** Sito delle offerte (/offerte), senza sessione: pagine generate sul server, robots.txt e sitemap.xml. */
+export const LIMITE_PAGINE_SITO_MINUTO = 600;
+/** `paginaTroppeRichieste`: la risposta 429 in HTML, la scrive il sito (server/core/sitoPubblico). */
+export const creaLimitePagineSito = (paginaTroppeRichieste: (req: Request, res: Response) => void) =>
+  creaLimitePerIp('rl:sito-pagine-ip:', LIMITE_PAGINE_SITO_MINUTO, 'pagine del sito delle offerte', undefined, paginaTroppeRichieste);
+
+/** Immagini del sito delle offerte (/offerte/immagini): una pagina aperta ne chiede molte, come il proxy di Olimpo. */
+export const LIMITE_IMMAGINI_SITO_MINUTO = 3000;
+export const limiteImmaginiSito = creaLimitePerIp('rl:sito-immagini-ip:', LIMITE_IMMAGINI_SITO_MINUTO, 'immagini del sito delle offerte');
 
 /**
  * Tracciati di una promo per DB1, senza sessione (la route sta in TracciatoController): ogni chiamata legge

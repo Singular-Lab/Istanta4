@@ -3,10 +3,14 @@ import { Request, Response } from 'express';
 import 'express-session';
 import fs from 'fs';
 import multer from 'multer';
+import { QueryTypes } from 'sequelize';
 import { v4 as uuidv4 } from "uuid";
 import { Colorize } from '../../../lib/Colorize';
 import { CATEGORIA_ATTIVITA, HttpStatusCode, TIPO_ATTIVITA } from '../../../lib/enums';
 import { BadRequestError } from '../../../lib/errors/application/BadRequestError';
+import { nomeGiaComposto } from '../../../lib/produzione/nomeKit';
+import { isUuid, PERCORSO_API_EDIZIONI } from '../../../lib/sitoWeb/percorsi';
+import { emitToClients } from '../../ws-server';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
 import {
@@ -18,12 +22,14 @@ import {
   uploadTracciatiArchivio,
   uploadZipMemory
 } from '../config/multerConfig';
+import type { IEdizioneWebService } from '../interfaces/IEdizioneWebService';
 import { IFileManagementService } from '../interfaces/IFileManagementService';
 import { log } from '../logger';
 import { authMiddleware, integrationAuthMiddleware } from '../middleware/authMiddleware';
+import { EVENTO_DATI_CAMBIATI, type AvvisoDati } from '../middleware/cambioDatiRealtime';
 import { routeDeprecata } from '../middleware/routeDeprecata';
 import { permissionGuard } from '../middleware/permissionGuard';
-import { Tracciati } from '../models';
+import { RuntimeKit, Tracciati } from '../models';
 
 const uploadForzatoImmaginiOlimpo = uploadOlimpoImages;
 const processZipInMemory = uploadZipMemory;
@@ -31,15 +37,48 @@ const processZipInMemory = uploadZipMemory;
 import { getService } from '../../core/di/container';
 import { TYPES } from '../../core/di/types';
 import { IPromoService } from '../interfaces/IPromoService'; // <-- Add this import if not present
+import { kitLeggibiliDelleAttivita } from '../utils/kitAttivita';
 import { ServerUtils } from '../utils/ServerUtils';
+import { roomGdo } from '../utils/socketRooms';
 import { verificaRisposta } from '../utils/rispostaServizi';
 import { AuditLogService } from '../services/AuditLogService';
 import { accodaPerIstanta, salvaListeArchivio } from '../services/AllineamentoIstanta';
+import { idGdoCliente } from '../services/configPerGdo';
+import { kitMascheraPerId, type KitMascheraConFigli } from '../services/kitMaschera';
+import { sitoConfigurato } from '../services/sitoWeb/interruttore';
 import { soloImportStorico } from '../middleware/soloImportStorico';
 import { sequelize } from '../db/SequelizeConnector';
 
 /** Istanta accetta solo file Excel come tracciati. */
 const ESTENSIONE_TRACCIATO = /\.xlsx?$/i;
+
+/** C'e' gia' una notifica dei dati nuovi del kit che nessuno ha letto, nata dopo l'ultimo aggiornamento del sito? */
+async function notificaDaLeggere(idKit: string, dal: Date): Promise<boolean> {
+  const righe = await sequelize.query(
+    `SELECT 1 FROM attivita a
+      WHERE a.tipo_attivita = :tipo AND a.meta_attivita->>'idKit' = :idKit AND a.createdat >= :dal
+        AND NOT EXISTS (SELECT 1 FROM attivita_utente u
+                         WHERE u.id_attivita_attivita_utente = a.id_attivita AND u.letto_attivita_utente)
+      LIMIT 1`,
+    { replacements: { tipo: TIPO_ATTIVITA.RICHIESTA_WEBPLIANT, idKit, dal }, type: QueryTypes.SELECT }
+  );
+  return righe.length > 0;
+}
+
+/** Promozione e nome leggibile del kit, come nelle altre notifiche; senza nomi il titolo tecnico. */
+async function nomeDelKit(idKit: string, maschera: KitMascheraConFigli | null): Promise<string | null> {
+  const runtime = maschera ? null : await RuntimeKit.findByPk(idKit, { raw: true });
+  const [kit] = await kitLeggibiliDelleAttivita([{
+    tipo: TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO,
+    meta: {
+      idPromo: maschera?.idPromo ?? runtime?.id_promo,
+      guidIdFormato: maschera?.idFormato ?? runtime?.id_formato,
+      guidIdCanale: maschera?.idCanale ?? runtime?.id_canale,
+      guidIdArea: maschera?.idArea ?? runtime?.id_area,
+    },
+  }]);
+  return nomeGiaComposto(kit, maschera?.titolo ?? runtime?.titolo);
+}
 
 export class FileManagementController extends BaseController {
   private promoService: IPromoService;
@@ -129,8 +168,39 @@ export class FileManagementController extends BaseController {
       // TASK-d0adc1d8: per l'export Correggo torna anche la risposta del servizio, cosi' com'e' arrivata
       const rispostaServizio = esito?.rispostaServizio;
       res.status(200).json(rispostaServizio === undefined ? { success: true } : { success: true, rispostaServizio });
+      // Istanta ha gia' la sua risposta: il sito web non la rallenta e non la cambia
+      void this.avvisaSitoWeb(guidKitRuntime);
     } catch (error) {
       this.handleError(res, error as Error);
+    }
+  }
+
+  /**
+   * Dopo una riesportazione il sito web resta con i dati di prima finche' qualcuno non lo aggiorna: le
+   * pagine aperte rileggono lo stato e una notifica lo ricorda. Una sola anche per un kit maschera.
+   */
+  private async avvisaSitoWeb(idKit: unknown): Promise<void> {
+    try {
+      const idGdo = await idGdoCliente();
+      if (!idGdo || !isUuid(idKit) || !(await sitoConfigurato(idGdo))) return;
+
+      const maschera = await kitMascheraPerId(idKit);
+      const kit = await getService<IEdizioneWebService>(TYPES.EdizioneWebService)
+        .edizioniDeiKit(maschera ? maschera.figli.map(figlio => figlio.guidIdRuntime) : [idKit]);
+      const superate = [...kit.values()].flatMap(({ idGdo: gdoDelKit, impronta, edizione }) =>
+        (gdoDelKit === idGdo && edizione && edizione.impronta !== impronta ? [new Date(edizione.creataIl).getTime()] : []));
+      if (superate.length === 0) return;
+
+      // segnalaGdoDelCambio vale solo prima della risposta: qui l'avviso alla GDO parte da solo
+      const avviso: AvvisoDati = { risorsa: PERCORSO_API_EDIZIONI.slice(1), azione: 'modificato', id: idKit, origine: null };
+      emitToClients(EVENTO_DATI_CAMBIATI, avviso, roomGdo(idGdo));
+
+      if (await notificaDaLeggere(idKit, new Date(Math.max(...superate)))) return;
+      await ServerUtils.CREA_ATTIVITA(null, TIPO_ATTIVITA.RICHIESTA_WEBPLIANT, CATEGORIA_ATTIVITA.PUBBLICAZIONE, {
+        idKit, nome: await nomeDelKit(idKit, maschera),
+      });
+    } catch (error) {
+      log.error('Sito web: avviso dei dati nuovi non inviato', error);
     }
   }
 

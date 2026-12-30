@@ -64,7 +64,7 @@ describe("usePaginaAltaPronta", () => {
     await passa();
     expect(result.current).toBe(URL_ALTA);
     expect(richiesta).toHaveBeenCalledTimes(1);
-    expect(richiesta).toHaveBeenCalledWith(URL_ALTA, expect.objectContaining({ method: "HEAD", cache: "no-store" }));
+    expect(richiesta).toHaveBeenCalledWith(URL_ALTA, expect.objectContaining({ method: "HEAD", cache: "no-store", credentials: "include" }));
   });
 
   it("finché Olimpo fornisce il ripiego a 150 dpi niente pagina; la richiede dopo l'attesa e la dà appena è a 300", async () => {

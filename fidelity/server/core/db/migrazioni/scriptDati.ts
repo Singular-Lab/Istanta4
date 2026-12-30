@@ -47,6 +47,8 @@ export const SCRIPT_DATI = {
   menuCalendario: { nome: 'menu-calendario-promo', ripetibile: false, comando: "l'avvio del server" },
   // Non si lancia a mano: la esegue l'avvio del server, una volta sola (migrazioneMenuCalendario.ts)
   menuPianificazione: { nome: 'menu-pianificazione-promo', ripetibile: false, comando: "l'avvio del server" },
+  // Non si lancia a mano: la esegue l'avvio del server, una volta sola (migrazioneMenuCalendario.ts)
+  menuSitoWeb: { nome: 'menu-sito-web', ripetibile: false, comando: "l'avvio del server" },
 } as const satisfies Record<string, ScriptDati>;
 
 export interface OpzioniScriptDati {

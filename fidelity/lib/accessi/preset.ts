@@ -7,7 +7,8 @@ import type { SezionePagina } from './sezioni';
  *
  * - Solo visualizzazione: chi consulta i dati dei volantini senza seguire la produzione
  *   (Category, Marketing).
- * - Agenzia: chi fa la produzione e gestisce l'anagrafica, senza Visualizzazione né Comunicazione.
+ * - Agenzia: chi fa la produzione e gestisce l'anagrafica, senza Visualizzazione né Comunicazione e
+ *   senza la cura del sito web.
  *
  * Nota: il client compila con lib ES6, quindi qui niente Object.values/includes.
  */
@@ -48,8 +49,9 @@ export const PRESET: readonly DefinizionePreset[] = [
   {
     id: 'agenzia',
     nome: 'Agenzia',
-    descrizione: 'Tutta la Produzione e la Gestione interna, senza Visualizzazione né Comunicazione.',
-    permessi: assegnabili(voce => SEZIONI_ESCLUSE_AGENZIA.indexOf(voce.area.sezione) < 0),
+    descrizione: 'Tutta la Produzione e la Gestione interna, senza Visualizzazione né Comunicazione. La cura del sito web si assegna a parte.',
+    // Cosa va sul sito delle offerte lo decide la GDO: il Superadmin assegna quel permesso a chi serve
+    permessi: assegnabili(voce => SEZIONI_ESCLUSE_AGENZIA.indexOf(voce.area.sezione) < 0 && voce.codice !== P.WEBPLIANT.CURA_SITO),
   },
 ];
 

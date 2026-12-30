@@ -1,7 +1,8 @@
 /**
  * Contratto della pagina Aree e canali: GET /api/get_all_aree_canali_combinazioni
  * ("gdo.gestisci_aree_canali") restituisce aree, canali e combinazioni della GDO di chi chiede
- * (o di quella indicata con ?idGdo= da chi opera per piu' GDO), letti dalle tabelle.
+ * (o di quella indicata con ?idGdo= da chi opera per piu' GDO), letti dalle tabelle. Con un cliente
+ * nell'installazione e' sempre la sua.
  */
 
 export interface VoceAnagraficaDTO {

@@ -54,6 +54,8 @@ describe('catalogo dei permessi', () => {
   it('un\'azione richiede l\'accesso alla sua area, l\'accesso non richiede nulla', () => {
     expect(accessoRichiestoDa(PERMESSI.KIT_RUNTIME.PUBBLICA)).toBe(PERMESSI.KIT_RUNTIME.VISUALIZZA);
     expect(accessoRichiestoDa(PERMESSI.KIT_RUNTIME.VISUALIZZA)).toBeNull();
+    // Curare il sito web e' un'azione di WebPliant: da sola non basta
+    expect(accessoRichiestoDa(PERMESSI.WEBPLIANT.CURA_SITO)).toBe(PERMESSI.WEBPLIANT.VISUALIZZA);
     // Aree di sole azioni: nessun accesso richiesto
     expect(accessoRichiestoDa(PERMESSI.FILE.DOWNLOAD)).toBeNull();
   });

@@ -1,3 +1,4 @@
+import Alert from "@/components/Base/Alert";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
@@ -13,7 +14,9 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import PermissionGate from "@/components/PermissionGate";
 import { useNotification } from "@/context/NotificationContext";
+import { useIndirizziSito } from "@/query/sitoWeb";
 import { formatData } from "@/utils/format";
+import { twMerge } from "@/utils/twMerge";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLoaderData, useRevalidator } from "react-router-dom";
@@ -21,6 +24,7 @@ import { v4 as uuidv4 } from "uuid";
 import { PERMESSI } from "../../../lib/accessi/catalogo";
 import { TIPO_PAGINA } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
+import { paginaSitoWeb } from "../../../lib/sitoWeb/percorsi";
 import type { AreaResponseDTO, CanaleResponseDTO, PuntoVenditaResponseDTO } from "../../../server/core/dto";
 import { percorsoSezioneImpostazioniGdo } from "../ImpostazioniGdo/sezioni";
 import AnteprimaHomepage from "./AnteprimaHomepage";
@@ -57,11 +61,12 @@ const ambitoDi = (workspace: Workspace) =>
 
 const pagineDi = ({ numeroPagine = 0 }: Workspace) => (numeroPagine === 1 ? "1 pagina" : `${numeroPagine} pagine`);
 
-/** Elenco dei workspace WebPliant: crea, clona, elimina e apri l'editor. */
+/** Elenco dei workspace WebPliant: crea, clona, elimina e apri l'editor. Con il nuovo sito in linea si legge soltanto. */
 function WorkspaceWebpliant() {
   const { aree, canali, workspaces, puntiVendita } = useLoaderData() as DatiWorkspace;
   const revalidator = useRevalidator();
   const { notifica } = useNotification();
+  const solaLettura = useIndirizziSito().data?.fase === "in-linea";
   const [ricerca, setRicerca] = useState("");
   const [idArea, setIdArea] = useState("");
   const [idCanale, setIdCanale] = useState("");
@@ -174,7 +179,7 @@ function WorkspaceWebpliant() {
 
       <Pagina
         titolo="Workspace WebPliant"
-        descrizione="Il sito web dei volantini, uno per area e canale. L'editor si apre in una nuova scheda."
+        descrizione={`Il sito web dei volantini, uno per area e canale.${solaLettura ? "" : " L'editor si apre in una nuova scheda."}`}
         azioni={
           <>
             {/* L'aspetto del sito (stili, CSS, icona) è nelle Impostazioni GDO, per chi può modificarle */}
@@ -184,13 +189,26 @@ function WorkspaceWebpliant() {
                 Aspetto del sito web
               </Button>
             </PermissionGate>
-            <Button variant="primary" onClick={() => apriModulo(null)}>
-              <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
-              Crea workspace
-            </Button>
+            {!solaLettura && (
+              <Button variant="primary" onClick={() => apriModulo(null)}>
+                <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
+                Crea workspace
+              </Button>
+            )}
           </>
         }
       >
+        {solaLettura && (
+          <Alert variant="soft-warning" icona="Info" titolo="I workspace sono in sola lettura" className="px-4 py-3 text-sm">
+            Le offerte ora si vedono sul nuovo sito.
+            <PermissionGate permission={PERMESSI.WEBPLIANT.CURA_SITO}>
+              {" "}
+              <Link to={paginaSitoWeb("volantini")} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                Apri la pagina Sito web
+              </Link>
+            </PermissionGate>
+          </Alert>
+        )}
         {workspaces === null ? (
           <PageError
             titolo="Impossibile caricare i workspace"
@@ -232,6 +250,7 @@ function WorkspaceWebpliant() {
                     key={workspace.idWorkspace}
                     workspace={workspace}
                     puntoVendita={puntiVendita?.find((pv) => pv.id === workspace.idPV)?.nome}
+                    solaLettura={solaLettura}
                     onClona={() => apriModulo(workspace)}
                     onElimina={() => apriEliminazione(workspace)}
                   />
@@ -247,6 +266,8 @@ function WorkspaceWebpliant() {
                 buttonIcon="X"
                 onButtonClick={azzeraFiltri}
               />
+            ) : solaLettura ? (
+              <EmptyState compatta icon="Workflow" title="Nessun workspace" description="Non ci sono workspace da consultare." />
             ) : (
               <EmptyState
                 compatta
@@ -268,15 +289,22 @@ function WorkspaceWebpliant() {
 interface CardWorkspaceProps {
   workspace: Workspace;
   puntoVendita?: string;
+  solaLettura: boolean;
   onClona: () => void;
   onElimina: () => void;
 }
 
-/** Card di un workspace: tutta la card apre l'editor, il menu sta sopra il link e non dentro. */
-function CardWorkspace({ workspace, puntoVendita, onClona, onElimina }: CardWorkspaceProps) {
+/** Card di un workspace: tutta la card apre l'editor, il menu sta sopra il link e non dentro. In sola lettura mancano entrambi. */
+function CardWorkspace({ workspace, puntoVendita, solaLettura, onClona, onElimina }: CardWorkspaceProps) {
   const ambito = ambitoDi(workspace);
+  const nome = <TestoTroncato testo={workspace.nomeWorkspace} />;
   return (
-    <li className="relative overflow-hidden rounded-card border border-slate-200 bg-white transition-colors focus-within:border-primary hover:border-slate-400">
+    <li
+      className={twMerge(
+        "relative overflow-hidden rounded-card border border-slate-200 bg-white",
+        !solaLettura && "transition-colors focus-within:border-primary hover:border-slate-400"
+      )}
+    >
       <div className="flex h-44 items-end justify-center border-b border-slate-200 bg-slate-100">
         {workspace.numeroPagine ? (
           <AnteprimaHomepage
@@ -290,39 +318,45 @@ function CardWorkspace({ workspace, puntoVendita, onClona, onElimina }: CardWork
         )}
       </div>
       <div className="p-4">
-        <h2 className="title-card pr-9">
-          <Link
-            to={percorsoEditorWorkspace(workspace.idWorkspace)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-          >
-            <TestoTroncato testo={workspace.nomeWorkspace} />
-          </Link>
+        <h2 className={twMerge("title-card", !solaLettura && "pr-9")}>
+          {solaLettura ? (
+            nome
+          ) : (
+            <Link
+              to={percorsoEditorWorkspace(workspace.idWorkspace)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+            >
+              {nome}
+            </Link>
+          )}
         </h2>
         <p className="mt-0.5 truncate text-sm text-slate-500">{[ambito, puntoVendita].filter(Boolean).join(", ")}</p>
         <p className="mt-3 flex justify-between gap-2 text-xs text-slate-500">
           <span>{pagineDi(workspace)}</span>
           {workspace.updatedAt && <span>Modificato il {formatData(workspace.updatedAt)}</span>}
         </p>
-        <Menu className="absolute right-2 top-[11.5rem] z-10">
-          <Menu.Button
-            as={IconButton}
-            icona="EllipsisVertical"
-            etichetta={`Azioni di ${workspace.nomeWorkspace}`}
-            suggerimento={false}
-          />
-          <Menu.Items className="w-52">
-            <Menu.Item onClick={onClona}>
-              <Lucide icon="Copy" aria-hidden="true" className="mr-2 h-4 w-4" />
-              Clona
-            </Menu.Item>
-            <Menu.Item onClick={onElimina} className="text-danger">
-              <Lucide icon="Trash2" aria-hidden="true" className="mr-2 h-4 w-4" />
-              Elimina workspace
-            </Menu.Item>
-          </Menu.Items>
-        </Menu>
+        {!solaLettura && (
+          <Menu className="absolute right-2 top-[11.5rem] z-10">
+            <Menu.Button
+              as={IconButton}
+              icona="EllipsisVertical"
+              etichetta={`Azioni di ${workspace.nomeWorkspace}`}
+              suggerimento={false}
+            />
+            <Menu.Items className="w-52">
+              <Menu.Item onClick={onClona}>
+                <Lucide icon="Copy" aria-hidden="true" className="mr-2 h-4 w-4" />
+                Clona
+              </Menu.Item>
+              <Menu.Item onClick={onElimina} className="text-danger">
+                <Lucide icon="Trash2" aria-hidden="true" className="mr-2 h-4 w-4" />
+                Elimina workspace
+              </Menu.Item>
+            </Menu.Items>
+          </Menu>
+        )}
       </div>
     </li>
   );

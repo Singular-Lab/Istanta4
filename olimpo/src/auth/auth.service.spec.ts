@@ -132,3 +132,19 @@ describe('AuthService: indirizzo del client della dashboard privata', () => {
         expect(auth().getClientIp(richiesta('::ffff:198.51.100.7'))).toBe('198.51.100.7');
     });
 });
+
+describe('AuthService: rotte pubbliche', () => {
+    const auth = () => new AuthService({} as any, {} as any);
+
+    it('le due letture della veste sono pubbliche, come le altre letture per GUID', () => {
+        expect(auth().isPublicRoute('/olimpo/veste/elementiPagina?id=1&page=1')).toBe(true);
+        expect(auth().isPublicRoute('/olimpo/veste/estrattoPagina?id=1&page=1&elementi=1&larghezza=600')).toBe(true);
+        expect(auth().isPublicRoute('/olimpo/materiali/getMaterialePDF?id=1')).toBe(true);
+    });
+
+    it('l\'elenco è chiuso: un percorso simile chiede le credenziali', () => {
+        for (const percorso of ['/olimpo/veste', '/olimpo/veste/', '/olimpo/veste/altro', '/olimpo/veste/elementiPagina/altro', '/olimpo/materiali/uploadMateriale']) {
+            expect(auth().isPublicRoute(percorso)).toBe(false);
+        }
+    });
+});

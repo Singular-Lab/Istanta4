@@ -12,7 +12,7 @@ import { sequelize } from '../db/SequelizeConnector';
 import { log } from '../logger';
 import { PermessiRepository } from '../repositories/PermessiRepository';
 import { migraMenuAvanzamento } from '../inizializzazione/migrazioneMenuAvanzamento';
-import { migraMenuCalendario, migraMenuPianificazione } from '../inizializzazione/migrazioneMenuCalendario';
+import { migraMenuCalendario, migraMenuPianificazione, migraMenuSitoWeb } from '../inizializzazione/migrazioneMenuCalendario';
 import { migraMenuMateriali } from '../inizializzazione/migrazioneMenuMateriali';
 import { migraPercorsiSpostati } from '../inizializzazione/migrazionePercorsi';
 import {
@@ -290,6 +290,10 @@ export const preparaAccessiAllAvvio = async (repository = new PermessiRepository
       log.info(`Accessi: permessi di consultazione e Agenzia (schema ${SCHEMA_CONSULTAZIONE})\n${descriviPianoConsultazione(piano, etichetta)}`);
     }
   });
+
+  // Dopo i permessi: il modello per aree concede a un ruolo cio' che apre le pagine del suo menu, e il
+  // permesso di Sito web lo assegna solo il Superadmin.
+  await migraMenuSitoWeb();
 };
 
 /** Nome leggibile di un livello di permessi per il log: tipo, sotto-ruolo e GDO. */

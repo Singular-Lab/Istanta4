@@ -110,6 +110,7 @@ export function applyCors(app: Express) {
       'RateLimit-Remaining',
       'RateLimit-Reset',
       'X-Istanta-Dissincronia',
+      'X-Olimpo-Dpi',
     ],
     allowedHeaders: [
       'Content-Type',

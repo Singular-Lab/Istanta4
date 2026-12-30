@@ -23,6 +23,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { etichettaScorciatoiaRicerca } from "./scorciatoia";
+import { siApreInNuovaScheda } from "../../../lib/accessi/pagine";
 import { ServerCall } from "../../../lib/server_call";
 import {
   GRUPPI_RICERCA_VELOCE,
@@ -355,7 +356,8 @@ function Main({ quickSearch, setQuickSearch }: MainProps) {
   // ------------------- helpers UI ----------------------------------------
   const handleItemClick = useCallback(
     (voce: VoceRicerca) => {
-      navigate(voce.percorso);
+      if (siApreInNuovaScheda(voce.percorso)) window.open(voce.percorso, "_blank", "noopener");
+      else navigate(voce.percorso);
       setQuickSearch(false);
       setSearch("");
       setSelectedIndex(-1);

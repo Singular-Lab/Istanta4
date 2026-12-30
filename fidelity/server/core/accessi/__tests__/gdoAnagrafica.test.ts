@@ -7,7 +7,7 @@ vi.mock('../../services/configPerGdo', () => ({ idGdoCliente: vi.fn(async () => 
 
 import { UtentiGDO } from '../../models';
 import { idGdoCliente } from '../../services/configPerGdo';
-import { gdoAnagraficaPerRichiesta, gdoPerSalvataggio } from '../gdoAnagrafica';
+import { gdoAnagraficaPerRichiesta, gdoDelSito, gdoDelSitoObbligatoria, gdoPerSalvataggio } from '../gdoAnagrafica';
 
 const richiestaDi = (tipo?: TIPO_UTENTI) =>
   ({ session: tipo ? { id_utente: 'u1', tipo_utente: tipo } : {} }) as unknown as Request;
@@ -31,6 +31,40 @@ describe('gdoAnagraficaPerRichiesta', () => {
     expect(await gdoAnagraficaPerRichiesta(richiestaDi(TIPO_UTENTI.GDO), risposta(), 'g1')).toBeNull();
     associato('g2');
     expect(await gdoAnagraficaPerRichiesta(richiestaDi(TIPO_UTENTI.GDO), risposta(), 'g1')).toBe('g2');
+  });
+});
+
+describe('gdoDelSito', () => {
+  const ruoli = [TIPO_UTENTI.SUPERADMIN, TIPO_UTENTI.AGENZIA, TIPO_UTENTI.GDO];
+
+  it('con un cliente e\' sempre la sua, per tutti i ruoli e qualunque sia la GDO dell\'utente', async () => {
+    associato('propria');
+    for (const ruolo of ruoli) {
+      expect(await gdoDelSito(richiestaDi(ruolo), risposta())).toBe('gdo-cliente');
+      expect(await gdoDelSito(richiestaDi(ruolo), risposta(), 'GDO-Cliente')).toBe('gdo-cliente');
+    }
+  });
+
+  it('con un cliente, chiedere un\'altra GDO e\' un 404 anche per il Superadmin', async () => {
+    associato('propria');
+    for (const ruolo of ruoli) {
+      await expect(gdoDelSito(richiestaDi(ruolo), risposta(), 'propria')).rejects.toMatchObject({ httpStatus: 404 });
+    }
+  });
+
+  it('senza cliente vale la regola delle anagrafiche', async () => {
+    vi.mocked(idGdoCliente).mockResolvedValue(null);
+    expect(await gdoDelSito(richiestaDi(TIPO_UTENTI.SUPERADMIN), risposta(), 'g1')).toBe('g1');
+    expect(await gdoDelSito(richiestaDi(TIPO_UTENTI.SUPERADMIN), risposta())).toBeNull();
+    expect(await gdoDelSito(richiestaDi(TIPO_UTENTI.GDO), risposta(), 'g1')).toBeNull();
+    associato('propria');
+    expect(await gdoDelSito(richiestaDi(TIPO_UTENTI.GDO), risposta(), 'g1')).toBe('propria');
+  });
+
+  it('gdoDelSitoObbligatoria: senza nessuna GDO la richiesta si rifiuta', async () => {
+    expect(await gdoDelSitoObbligatoria(richiestaDi(TIPO_UTENTI.GDO), risposta())).toBe('gdo-cliente');
+    vi.mocked(idGdoCliente).mockResolvedValue(null);
+    await expect(gdoDelSitoObbligatoria(richiestaDi(TIPO_UTENTI.GDO), risposta())).rejects.toMatchObject({ httpStatus: 400 });
   });
 });
 

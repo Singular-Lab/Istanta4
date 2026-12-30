@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const chron = vi.hoisted(() => ({ startAllJobs: vi.fn(), avviaAllineamentoIstanta: vi.fn() }));
+const chron = vi.hoisted(() => ({ startAllJobs: vi.fn(), avviaAllineamentoIstanta: vi.fn(), avviaLetturaVesti: vi.fn() }));
 
 vi.mock('../services/ChronService', () => ({
   ChronService: class {
@@ -10,6 +10,10 @@ vi.mock('../services/ChronService', () => ({
 
 vi.mock('../services/AllineamentoIstanta', () => ({
   avviaAllineamentoIstanta: chron.avviaAllineamentoIstanta,
+}));
+
+vi.mock('../services/sitoWeb/veste/lavoroVeste', () => ({
+  avviaLetturaVesti: chron.avviaLetturaVesti,
 }));
 
 vi.mock('../logger', () => ({
@@ -22,6 +26,7 @@ import { initializeBackgroundServices } from '../services/startup';
 afterEach(() => {
   chron.startAllJobs.mockClear();
   chron.avviaAllineamentoIstanta.mockClear();
+  chron.avviaLetturaVesti.mockClear();
   vi.unstubAllEnvs();
 });
 
@@ -34,6 +39,7 @@ describe('servizi di background nel cluster', () => {
 
     expect(chron.startAllJobs).not.toHaveBeenCalled();
     expect(chron.avviaAllineamentoIstanta).not.toHaveBeenCalled();
+    expect(chron.avviaLetturaVesti).not.toHaveBeenCalled();
   });
 
   it.each([['1'], [undefined]])('con WORKER_INDEX=%s (worker 1 o senza cluster) partono', (indice) => {
@@ -44,6 +50,7 @@ describe('servizi di background nel cluster', () => {
     expect(chron.startAllJobs).toHaveBeenCalledTimes(1);
     // Anche l'allineamento con Istanta dei tracciati in attesa, una volta sola
     expect(chron.avviaAllineamentoIstanta).toHaveBeenCalledTimes(1);
+    expect(chron.avviaLetturaVesti).toHaveBeenCalledTimes(1);
   });
 });
 

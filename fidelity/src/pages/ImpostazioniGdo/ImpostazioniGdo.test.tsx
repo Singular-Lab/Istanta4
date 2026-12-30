@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -591,6 +591,45 @@ describe("Impostazioni GDO", () => {
 
     await waitFor(() => expect(finti.servizio.delete).toHaveBeenCalledWith("/impostazioni-gdo/insight-volantino"));
     expect(await within(insight).findByText("Nessuna configurazione")).toBeInTheDocument();
+  });
+
+  describe("avviso sull'aspetto del vecchio WebPliant", () => {
+    const sitoInFase = (fase: string) =>
+      finti.servizio.get.mockImplementation(async (url: string) => {
+        if (url === "/impostazioni-gdo") return structuredClone(finti.stato);
+        return url === "/sito-web/indirizzi" ? { fase, indirizzi: [] } : [];
+      });
+
+    it.each(["programmato", "in-linea"])("con il nuovo sito %s dice che vale solo per il vecchio, e porta all'insegna", async (fase) => {
+      sitoInFase(fase);
+      apri();
+      const aspetto = await sezione("Aspetto del sito web");
+
+      expect(await within(aspetto).findByText("Vale solo per il vecchio WebPliant")).toBeInTheDocument();
+      const collegamento = within(aspetto).getByRole("link", { name: "Apri l'insegna del sito web" });
+      expect(collegamento).toHaveAttribute("href", "/sito-web?scheda=insegna");
+      expect(collegamento).toHaveAttribute("target", "_blank");
+    });
+
+    it("chi non può aprire la pagina Sito web vede l'avviso senza il collegamento", async () => {
+      finti.permessi = new Set(["impostazioni.modifica_generali"]);
+      sitoInFase("in-linea");
+      apri();
+      const aspetto = await sezione("Aspetto del sito web");
+
+      expect(await within(aspetto).findByText("Vale solo per il vecchio WebPliant")).toBeInTheDocument();
+      expect(within(aspetto).queryByRole("link", { name: "Apri l'insegna del sito web" })).not.toBeInTheDocument();
+    });
+
+    it("con il nuovo sito spento non c'è nessun avviso", async () => {
+      sitoInFase("spento");
+      apri();
+      const aspetto = await sezione("Aspetto del sito web");
+
+      await waitFor(() => expect(finti.servizio.get).toHaveBeenCalledWith("/sito-web/indirizzi"));
+      await act(async () => {});
+      expect(within(aspetto).queryByText("Vale solo per il vecchio WebPliant")).not.toBeInTheDocument();
+    });
   });
 
   it("l'aspetto del sito web salva gli stili dell'editor visuale, e solo i campi cambiati", async () => {

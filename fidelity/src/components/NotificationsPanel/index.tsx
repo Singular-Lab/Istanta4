@@ -309,7 +309,7 @@ function NotificationItem({
       [TIPO_ATTIVITA.IMPORT_TRACCIATO]: "Tracciato importato",
       [TIPO_ATTIVITA.CREAZIONE_LAVORAZIONE]: "Lavorazione creata",
       [TIPO_ATTIVITA.PUBBLICAZIONE_WEBPLIANT]: "WebPliant pubblicato",
-      [TIPO_ATTIVITA.RICHIESTA_WEBPLIANT]: "Richiesta WebPliant",
+      [TIPO_ATTIVITA.RICHIESTA_WEBPLIANT]: "Sito web da aggiornare",
       [TIPO_ATTIVITA.CREAZIONE_ORDINE_DI_STAMPA]: "Ordine di stampa creato",
       [TIPO_ATTIVITA.INVIO_FILES_FTP]: "File inviati via FTP",
       [TIPO_ATTIVITA.INVIO_FILE_CORREGGO]: "File inviati a Correggo",
@@ -560,7 +560,8 @@ function NotificationItem({
       case TIPO_ATTIVITA.RICHIESTA_WEBPLIANT:
         return (
           <div className="space-y-0.5">
-            <MetaRow label="Tipo" value={meta.tipo_richiesta || "Richiesta generica"} />
+            <MetaRow label="Kit" value={meta.nome} aCapo />
+            <p>Ha dati nuovi, non ancora sul sito.</p>
           </div>
         );
 

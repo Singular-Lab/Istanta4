@@ -11,6 +11,7 @@ import {
   type FonteMenuCalendario,
   migraMenuCalendario,
   migraMenuPianificazione,
+  migraMenuSitoWeb,
 } from '../migrazioneMenuCalendario';
 import type { MenuInTransazione, RigaMenu } from '../migrazioneMenuMateriali';
 
@@ -201,5 +202,32 @@ describe('voce Pianificazione promo nei menu salvati, all\'avvio', () => {
     tabella().delete('calendario-1');
     expect((await migraMenuPianificazione(fonte, nuovoId)).stato).toBe('gia-eseguita');
     expect(menuDi(tabella(), AGENZIA).map(([titolo]) => titolo)).not.toContain('Pianificazione promo');
+  });
+});
+
+describe('voce Sito web nei menu salvati, all\'avvio', () => {
+  it('la aggiunge una volta sola accanto ad Aree e Canali o a WebPliant, e lascia gli altri menu come sono', async () => {
+    const { fonte, registro, tabella } = creaFonte([
+      ...menuSalvati(),
+      riga('ag-aree', AGENZIA, 'Aree e Canali', '/gestione-interna/aree-e-canali', 1),
+      riga('ag-utenti', AGENZIA, 'Gestione Utenti', '/gestione-interna/gestione-utenti', 2),
+      riga('mkt-webpliant', MARKETING, 'Webpliant disponibili', '/webliant/webpliant-disponibili', 3),
+    ]);
+
+    const esito = await migraMenuSitoWeb(fonte, nuovoId);
+
+    expect(menuDi(tabella(), AGENZIA).slice(1)).toEqual([
+      ['Aree e Canali', '/gestione-interna/aree-e-canali', 1],
+      ['Sito web', '/sito-web', 2],
+      ['Gestione Utenti', '/gestione-interna/gestione-utenti', 3],
+    ]);
+    expect(menuDi(tabella(), MARKETING).at(-1)).toEqual(['Sito web', '/sito-web', 4]);
+    expect(menuDi(tabella(), CATEGORY).map(([titolo]) => titolo)).not.toContain('Sito web');
+    expect(esito).toEqual({ stato: 'eseguita', menu: 2, aggiornate: 1, inserite: 2 });
+    expect(registro.esiti).toEqual([esito]);
+
+    for (const id of ['calendario-1', 'calendario-2']) tabella().delete(id);
+    expect((await migraMenuSitoWeb(fonte, nuovoId)).stato).toBe('gia-eseguita');
+    expect(menuDi(tabella(), AGENZIA).map(([titolo]) => titolo)).not.toContain('Sito web');
   });
 });

@@ -180,6 +180,14 @@ import { ConfigWebpliantGdoRepository, type IConfigWebpliantGdoRepository } from
 import { NoteLineaDelTempoService } from "../services/NoteLineaDelTempoService";
 import type { INoteLineaDelTempoService } from "../interfaces/INoteLineaDelTempoService";
 import { type INoteLineaDelTempoRepository, NoteLineaDelTempoRepository } from "../repositories/NoteLineaDelTempoRepository";
+import { EdizioneWebService } from "../services/sitoWeb/EdizioneWebService";
+import type { IEdizioneWebService } from "../interfaces/IEdizioneWebService";
+import { SitoWebService } from "../services/sitoWeb/SitoWebService";
+import type { ISitoWebService } from "../interfaces/ISitoWebService";
+import { RegiaService } from "../services/sitoWeb/RegiaService";
+import type { IRegiaService } from "../interfaces/IRegiaService";
+import type { IVesteService } from "../interfaces/IVesteService";
+import { VesteService } from "../services/sitoWeb/veste/VesteService";
 import { CatalogoLoghiService } from "../services/CatalogoLoghiService";
 import type { ICatalogoLoghiService } from "../interfaces/ICatalogoLoghiService";
 import { WebPliantService } from "../services/WebPliantService";
@@ -508,10 +516,13 @@ function bindServices() {
     () => new ContrattoTipografiaService()
   );
 
+  // Le edizioni del sito sono il terzo parametro, facoltativo: EdizioneWebService non deve chiedere al
+  // contenitore KitRuntimeService, o i due si aspetterebbero a vicenda
   container.bind<IKitRuntimeService>(TYPES.KitRuntimeService).toDynamicValue(
     (context) => new KitRuntimeService(
       context.get<IIstantaService>(TYPES.IstantaService),
-      context.get<IWebhookService>(TYPES.WebhookService)
+      context.get<IWebhookService>(TYPES.WebhookService),
+      context.get<IEdizioneWebService>(TYPES.EdizioneWebService)
     )
   );
   container.bind<IDesignKitService>(TYPES.DesignKitService).toDynamicValue(
@@ -632,6 +643,30 @@ function bindServices() {
   // Note sulla linea del tempo: su un giorno o su una promozione, della GDO della sessione
   container.bind<INoteLineaDelTempoService>(TYPES.NoteLineaDelTempoService).toDynamicValue(
     (context) => new NoteLineaDelTempoService(context.get<INoteLineaDelTempoRepository>(TYPES.NoteLineaDelTempoRepository))
+  );
+  // Sito web delle offerte
+  container.bind<IEdizioneWebService>(TYPES.EdizioneWebService).toDynamicValue(
+    (context) => new EdizioneWebService(
+      context.get<IConfigService>(TYPES.ConfigService),
+      context.get<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository),
+      context.get<IAgenziaLib>(TYPES.AgenziaLib)
+    )
+  );
+  // Chiede solo le edizioni, che non chiedono altri servizi del sito: la regia puo' chiedere entrambi
+  container.bind<IVesteService>(TYPES.VesteService).toDynamicValue(
+    (context) => new VesteService(context.get<IEdizioneWebService>(TYPES.EdizioneWebService))
+  );
+  container.bind<ISitoWebService>(TYPES.SitoWebService).toDynamicValue(
+    (context) => new SitoWebService(
+      context.get<IEdizioneWebService>(TYPES.EdizioneWebService),
+      context.get<IAgenziaLib>(TYPES.AgenziaLib)
+    )
+  );
+  container.bind<IRegiaService>(TYPES.RegiaService).toDynamicValue(
+    (context) => new RegiaService(
+      context.get<IEdizioneWebService>(TYPES.EdizioneWebService),
+      context.get<IVesteService>(TYPES.VesteService)
+    )
   );
 
   // Permessi

@@ -1,3 +1,4 @@
+import { PAGINA_ANTEPRIMA_KIT, PAGINA_SITO_WEB } from '../sitoWeb/percorsi';
 import { CodicePermesso, PERMESSI } from './catalogo';
 import type { SezionePagina } from './sezioni';
 
@@ -13,6 +14,8 @@ import type { SezionePagina } from './sezioni';
  * - `sezione` è la sezione del menu della pagina, secondo la sua funzione principale
  *   (lib/accessi/sezioni.ts): decide dove compare la voce, qualunque gruppo abbia scelto
  *   l'amministratore.
+ * - `nuovaScheda: true` per un ambiente di lavoro a sé, fuori dal menu del gestionale: menu e
+ *   ricerca veloce lo aprono in un'altra scheda del browser.
  *
  * Una pagina non presente nel catalogo non è accessibile (salvo al Superadmin):
  * un test controlla che ogni rotta del router abbia la sua voce.
@@ -22,6 +25,7 @@ export type DefinizionePagina = {
   permesso: CodicePermesso | null;
   sottopagine?: boolean;
   sezione: SezionePagina;
+  nuovaScheda?: true;
 };
 
 const P = PERMESSI;
@@ -92,6 +96,10 @@ export const PAGINE: DefinizionePagina[] = [
   { percorso: '/webliant/workspace', permesso: P.WEBPLIANT.CONFIGURA, sezione: 'produzione' },
   // Editor del workspace, a schermo intero fuori dal layout: si apre dalla pagina Workspace WebPliant
   { percorso: '/webliant/workspace/editor', permesso: P.WEBPLIANT.CONFIGURA, sezione: 'produzione' },
+  // Sito web delle offerte, un ambiente a sé: regia, volantini online, ritocchi, insegna e indirizzi
+  { percorso: PAGINA_SITO_WEB, permesso: P.WEBPLIANT.CURA_SITO, sezione: 'gestione', nuovaScheda: true },
+  // Anteprima del sito, a schermo intero fuori dal layout: un kit, anche non pubblicato, per chi quel kit lo vede gia'
+  { percorso: PAGINA_ANTEPRIMA_KIT, permesso: P.KIT_RUNTIME.VISUALIZZA, sezione: 'gestione' },
 
   // GDO e punti vendita
   { percorso: '/gestione-interna/aree-e-canali', permesso: P.GDO.VISUALIZZA, sezione: 'gestione' },
@@ -184,6 +192,7 @@ export const VOCI_DI_MENU: readonly VoceDiMenu[] = [
   { percorso: '/whatsapp/gestione-whatsapp-superadmin', titolo: 'Piattaforma WhatsApp', icona: 'PhoneForwarded' },
   // Gestione interna
   { percorso: '/gestione-interna/aree-e-canali', titolo: 'Aree e Canali', icona: 'Globe' },
+  { percorso: PAGINA_SITO_WEB, titolo: 'Sito web', icona: 'MonitorSmartphone' },
   { percorso: '/gestione-interna/punti-vendita', titolo: 'Anagrafica punti vendita', icona: 'Store' },
   { percorso: '/gestione-interna/gestione-utenti', titolo: 'Gestione Utenti', icona: 'Users' },
   { percorso: '/gestione-api/statistiche', titolo: 'Statistiche API', icona: 'ChartNoAxesColumn' },
@@ -234,6 +243,9 @@ export const paginaPer = (percorso: string): DefinizionePagina | undefined => {
   }
   return undefined;
 };
+
+/** Vero se la pagina si apre in un'altra scheda del browser. */
+export const siApreInNuovaScheda = (percorso: string): boolean => paginaPer(percorso)?.nuovaScheda === true;
 
 /** Sezione del menu della pagina che governa il percorso, o undefined se la pagina non è censita. */
 export const sezioneDiPercorso = (percorso: string): SezionePagina | undefined => paginaPer(percorso)?.sezione;

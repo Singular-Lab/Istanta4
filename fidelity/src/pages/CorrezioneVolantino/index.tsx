@@ -1,3 +1,4 @@
+import AvvisoDatiNuovi from "@/components/AvvisoDatiNuovi";
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
@@ -105,6 +106,7 @@ function CorrezioneVolantino() {
           Questo volantino non è pubblicato: box, punti vendita e PDF si vedono, ma non si cambiano.
         </Alert>
       )}
+      <AvvisoDatiNuovi idKit={idKit} />
       <Segmenti<Scheda>
         etichetta="Cosa correggere"
         valore={scheda}

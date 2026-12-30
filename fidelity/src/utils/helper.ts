@@ -1,6 +1,5 @@
 import dayjs from "dayjs";
 import duration from "dayjs/plugin/duration";
-import { renderToStaticMarkup } from 'react-dom/server';
 dayjs.extend(duration);
 
 const cutText = (text: string, length: number) => {
@@ -153,14 +152,6 @@ const stringToHTML = (arg: string) => {
   return DOM.body.childNodes[0] as HTMLElement;
 };
 
-const JSXToHtml = (jsx: React.ReactElement) => {
-  const result = renderToStaticMarkup(jsx);
-  const parser = new DOMParser(),
-  DOM = parser.parseFromString(result, "text/html");
-  return DOM.body.childNodes[0] as HTMLElement;
-
-}
-
 const slideUp = (
   el: HTMLElement,
   duration = 300,
@@ -241,7 +232,6 @@ export {
   randomNumbers,
   toRGB,
   stringToHTML,
-  JSXToHtml,
   slideUp,
   slideDown,
   urlFoto,

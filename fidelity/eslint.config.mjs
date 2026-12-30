@@ -236,7 +236,8 @@ export default [
   },
 
   // Pagine dell'applicazione: niente comandi e campi grezzi. Restano fuori i componenti Base, che li
-  // costruiscono, il sito pubblico WebPliant con il suo tema e i documenti PDF.
+  // costruiscono, il sito pubblico WebPliant con il suo tema, il sito delle offerte (Base porterebbe con
+  // se' tutte le icone dell'app) e i documenti PDF.
   {
     files: ["src/**/*.tsx"],
     ignores: [
@@ -250,6 +251,7 @@ export default [
       "src/pages/BarCodeReader/**",
       "src/pages/DisplayPage/**",
       "src/components/CookieConsent/**",
+      "src/sito/**",
     ],
     rules: {
       "no-restricted-syntax": ["error", ...regoleStile, ...regoleElementiGrezzi, ...regoleDateNative, ...regoleCaratteri],

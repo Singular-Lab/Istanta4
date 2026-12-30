@@ -213,6 +213,8 @@ export class AuthService {
             '/olimpo/materiali/getPagineMaterialePDF',
             '/olimpo/materiali/getThumbnailMaterialePdfs',
             '/olimpo/materiali/getVideoOnDemand',
+            '/olimpo/veste/elementiPagina',
+            '/olimpo/veste/estrattoPagina',
         ].includes(normalizedUrl);
     }
 

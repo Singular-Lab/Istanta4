@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { HttpStatusCode } from '../../../lib/enums';
 import { DatabaseError } from '../../../lib/errors';
 import { gdoAnagraficaPerRichiesta, gdoPerSalvataggio } from '../accessi/gdoAnagrafica';
+import { soloDelCliente } from '../accessi/soloCliente';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
 import { ICanaleService } from '../interfaces/ICanaleService';
@@ -33,7 +34,7 @@ export class CanaleController extends BaseController {
 
   private async getAllCanali(req: Request, res: Response): Promise<void> {
     try {
-      const canali = await this.canaleService.getAllCanali();
+      const canali = await soloDelCliente(res, await this.canaleService.getAllCanali(), canale => canale.id_gdo);
       res.status(HttpStatusCode.OK).json(canali);
     } catch (error) {
       this.handleError(res, error);

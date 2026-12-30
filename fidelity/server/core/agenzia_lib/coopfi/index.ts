@@ -29,6 +29,7 @@ import { letturaReferenzaCoopFirenze } from "./lettura-referenza.js";
 import { buildCoopfiPolicyFromCodeV2 } from "./utility/coopfi-policy-v2";
 import { COOPFI_TRACKED_FIELD_MAP, createCoopfiNormalizer } from "./utility/coopfi-referenza";
 import { resolveRepartoNamesForSettoriFinali } from "./utility/coopfi-settore-finale-map";
+import { sitoWebCoopFirenze } from "./sito-web.js";
 
 const _require = createRequire(import.meta.url);
 const scoreRules: AgenziaLibScoreRules = _require('./utility/data/coopfi-score-rules.json');
@@ -222,6 +223,9 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
     /** Come Coop Firenze scrive prezzo, barrato e sconto nei box (lettura-referenza.ts). */
     public letturaReferenza = letturaReferenzaCoopFirenze;
+
+    /** Stile di partenza e box dal prezzo incerto del sito delle offerte (sito-web.ts). */
+    public sitoWeb = sitoWebCoopFirenze;
 
     /**
      * Campi della referenza mostrati nell'anteprima del menabò, nell'ordine indicato.

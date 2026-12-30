@@ -28,6 +28,8 @@ describe('CORS della webview UXP locale', () => {
     expect(res.status).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBe(config.CLIENT_URL);
     expect(res.headers['access-control-allow-credentials']).toBe('true');
+    // Lo sfogliabile sceglie la pagina a 300 dpi da questa intestazione
+    expect(res.headers['access-control-expose-headers']).toContain('X-Olimpo-Dpi');
   });
 
   it('rifiuta Origin null quando non viene richiesto il trasporto UXP protetto', async () => {

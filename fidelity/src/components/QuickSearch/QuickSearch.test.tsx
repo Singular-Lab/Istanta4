@@ -156,6 +156,20 @@ describe("QuickSearch: ricerca veloce della barra in alto", () => {
     expect(setQuickSearch).toHaveBeenCalledWith(false);
   });
 
+  it("il sito web, un ambiente a sé, si apre in un'altra scheda e la pagina di adesso resta dov'è", async () => {
+    const apriScheda = vi.spyOn(window, "open").mockReturnValue(null);
+    finti.get.mockResolvedValue([{ id: "3", title: "Sito web", path: "/sito-web", icon: "Globe", category: "Gestione" }]);
+    const campo = await apri();
+
+    scrivi(campo, "sito");
+    await userEvent.click(await screen.findByRole("button", { name: /Sito web/ }));
+
+    expect(apriScheda).toHaveBeenCalledWith("/sito-web", "_blank", "noopener");
+    expect(finti.naviga).not.toHaveBeenCalled();
+    expect(setQuickSearch).toHaveBeenCalledWith(false);
+    apriScheda.mockRestore();
+  });
+
   it("un errore del server si mostra come errore con il motivo, non come nessun risultato", async () => {
     finti.cerca.mockRejectedValue(new Error("Servizio non raggiungibile"));
     const campo = await apri();

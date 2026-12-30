@@ -12,6 +12,12 @@ vi.mock('../../middleware/permissionGuard', () => ({
     (req.session?.permessi ?? []).includes(codice) ? next() : next(Object.assign(new Error('Permesso negato'), { httpStatus: 403 })),
 }));
 
+// Installazione senza cliente, qualunque sia il CLIENT_ID dell'ambiente
+vi.mock('../../services/configPerGdo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/configPerGdo')>()),
+  idGdoCliente: async () => null,
+}));
+
 vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));

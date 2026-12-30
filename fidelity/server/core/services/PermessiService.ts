@@ -18,6 +18,7 @@ import { log } from '../logger';
 import { GDO } from '../models';
 import { RuoloUtenteGDO } from '../models/ruolo_gdo';
 import { PermessiRepository } from '../repositories/PermessiRepository';
+import { idGdoCliente } from './configPerGdo';
 
 /** Tipi i cui permessi si gestiscono: il Superadmin li ha sempre tutti. */
 export const TIPI_GESTIBILI: TIPO_UTENTI[] = (Object.keys(TIPO_UTENTI) as Array<keyof typeof TIPO_UTENTI>)
@@ -76,9 +77,11 @@ export class PermessiService implements IPermessiService {
   ) { }
 
   async getRuoliGestibili(): Promise<RuoliGestibili> {
+    // Un'installazione con un cliente mostra solo la sua GDO
+    const cliente = await idGdoCliente();
     const [ruoli, gdo] = await Promise.all([
       RuoloUtenteGDO.findAll({ order: [['ruolo_ruolo_utente_gdo', 'ASC']] }),
-      GDO.findAll({ attributes: ['id_gdo', 'nome_gdo'], order: [['nome_gdo', 'ASC']] }),
+      GDO.findAll({ ...(cliente && { where: { id_gdo: cliente } }), attributes: ['id_gdo', 'nome_gdo'], order: [['nome_gdo', 'ASC']] }),
     ]);
     return {
       tipi: TIPI_GESTIBILI,

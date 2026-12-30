@@ -123,6 +123,18 @@ describe("NotificationsPanel", () => {
     expect(screen.queryByText("Codice:")).not.toBeInTheDocument();
   });
 
+  it("un kit riesportato dopo essere andato sul sito dice quale e che cosa manca", async () => {
+    finti.attivita = {
+      ...finti.attivita,
+      data: [{ ...notificaKit({ idKit: "k1", nome: "Promo Prova, Volantino, Superstore Emilia" }), tipo: "RICHIESTA_WEBPLIANT", categoria: "PUBBLICAZIONE" }],
+    };
+    apri();
+
+    expect(await screen.findByText("Sito web da aggiornare")).toBeInTheDocument();
+    expect(screen.getByText("Promo Prova, Volantino, Superstore Emilia")).toBeInTheDocument();
+    expect(screen.getByText("Ha dati nuovi, non ancora sul sito.")).toBeInTheDocument();
+  });
+
   it("durante il caricamento mostra lo spinner comune", async () => {
     finti.attivita = { isLoading: true, isError: false, error: null, data: [], refetch: vi.fn() };
     apri();

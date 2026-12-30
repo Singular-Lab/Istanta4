@@ -49,9 +49,62 @@ const apri = (dati: object = DATI) => {
   );
 };
 
+/** La fase del nuovo sito delle offerte; le altre letture non rispondono. */
+const sitoInFase = (fase: "spento" | "programmato" | "in-linea") =>
+  vi.mocked(ServerCall.get).mockReset().mockImplementation(((percorso: string) =>
+    percorso === "/sito-web/indirizzi" ? Promise.resolve({ fase, indirizzi: [] }) : new Promise(() => {})) as typeof ServerCall.get);
+
 describe("Workspace WebPliant", () => {
   beforeEach(() => {
     finti.permessi = new Set(["webpliant.visualizza", "webpliant.configura"]);
+    sitoInFase("spento");
+  });
+
+  describe("con il nuovo sito in linea", () => {
+    it("i workspace si vedono ma non si creano, clonano, eliminano o aprono nell'editor", async () => {
+      sitoInFase("in-linea");
+      apri();
+
+      expect(await screen.findByText("I workspace sono in sola lettura")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: "Volantino Toscana" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Volantino Toscana/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Azioni di Volantino Toscana" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Crea workspace" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/L'editor si apre/)).not.toBeInTheDocument();
+    });
+
+    it("porta alla pagina Sito web solo chi la può aprire", async () => {
+      sitoInFase("in-linea");
+      const { unmount } = apri();
+      await screen.findByText("I workspace sono in sola lettura");
+      expect(screen.queryByRole("link", { name: "Apri la pagina Sito web" })).not.toBeInTheDocument();
+      unmount();
+
+      finti.permessi.add("webpliant.cura_sito");
+      apri();
+      const collegamento = await screen.findByRole("link", { name: "Apri la pagina Sito web" });
+      expect(collegamento).toHaveAttribute("href", "/sito-web?scheda=volantini");
+      expect(collegamento).toHaveAttribute("target", "_blank");
+    });
+
+    it("senza workspace non propone di crearne", async () => {
+      sitoInFase("in-linea");
+      apri({ ...DATI, workspaces: [] });
+
+      expect(await screen.findByText("Non ci sono workspace da consultare.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Crea workspace" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("prima della data di avvio del nuovo sito resta tutto come prima", async () => {
+    sitoInFase("programmato");
+    apri();
+
+    await waitFor(() => expect(ServerCall.get).toHaveBeenCalledWith("/sito-web/indirizzi"));
+    await act(async () => {});
+    expect(screen.getByRole("link", { name: /Volantino Toscana/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crea workspace" })).toBeInTheDocument();
+    expect(screen.queryByText("I workspace sono in sola lettura")).not.toBeInTheDocument();
   });
 
   it("elenca i workspace e apre l'editor al nuovo indirizzo, in una nuova scheda", async () => {

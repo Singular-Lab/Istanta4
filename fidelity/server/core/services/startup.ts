@@ -1,6 +1,7 @@
 import { log } from '../logger';
 import { avviaAllineamentoIstanta } from './AllineamentoIstanta';
 import { ChronService } from './ChronService';
+import { avviaLetturaVesti } from './sitoWeb/veste/lavoroVeste';
 
 /**
  * Modulo per l'inizializzazione automatica dei servizi al boot del server
@@ -40,6 +41,8 @@ export const initializeBackgroundServices = (): void => {
   initializeScheduledJobs();
   // Tracciati salvati in FP e non ancora in Istanta (archivio storico e upload rifiutati)
   avviaAllineamentoIstanta();
+  // I volantini da cui il sito web prende la veste; con il sito spento legge solo quelli aperti nella regia
+  avviaLetturaVesti();
   // I dati di default dell'hub (provider e servizi) li crea l'inizializzazione dell'installazione
   // (server/core/scripts/inizializza.ts), eseguita dal deploy prima del server.
 };

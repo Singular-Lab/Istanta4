@@ -1,6 +1,7 @@
 import { PERCORSO_CALENDARIO_PROMO } from '../consultazione/calendarioPromo';
 import { PERCORSO_PIANIFICAZIONE_PROMO } from '../pianificazione/pianificazione';
 import { PERCORSO_AVANZAMENTO_PRODUZIONE } from '../produzione/avanzamento';
+import { PAGINA_SITO_WEB } from '../sitoWeb/percorsi';
 import type { EsitoConversioneMenu, VoceMenuConvertibile } from './menuMateriali';
 import { normalizzaPercorso, paginaPer, voceDiMenuPer } from './pagine';
 
@@ -11,6 +12,8 @@ import { normalizzaPercorso, paginaPer, voceDiMenuPer } from './pagine';
  * produzione" (spec avanzamento-produzione). La voce nuova sta sotto lo stesso padre e nella stessa
  * area della vicina, con titolo, icona e permesso del catalogo e il suo stato attivo/disattivo; le
  * voci che seguono scendono di un posto. Un menu senza la vicina, o che ha già la voce, non cambia.
+ * Con la stessa regola entra Sito web: dopo "Aree e Canali", che è della sua area, o dopo una voce
+ * WebPliant. Sta anche nei menu dei ruoli senza il suo permesso: il server la mostra solo a chi ce l'ha.
  * La regola vale per il menu predefinito del Superadmin e per la migrazione dei menu salvati, che la
  * applica una volta sola.
  */
@@ -68,3 +71,6 @@ export const aggiungiVoceCalendario = <V extends VoceMenuConvertibile>(menu: rea
 
 export const aggiungiVocePianificazione = <V extends VoceMenuConvertibile>(menu: readonly V[], nuovoId: () => string): EsitoConversioneMenu<V> =>
   aggiungiVoceDopo(menu, nuovoId, PERCORSO_PIANIFICAZIONE_PROMO, 'Pianificazione promo', [PERCORSO_AVANZAMENTO_PRODUZIONE]);
+
+export const aggiungiVoceSitoWeb = <V extends VoceMenuConvertibile>(menu: readonly V[], nuovoId: () => string): EsitoConversioneMenu<V> =>
+  aggiungiVoceDopo(menu, nuovoId, PAGINA_SITO_WEB, 'Sito web', ['/gestione-interna/aree-e-canali', '/webliant/webpliant-disponibili', '/webliant/workspace']);

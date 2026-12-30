@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { HttpStatusCode } from '../../../lib/enums';
 import { BaseController } from '../base/BaseController';
 import { ambitoGdoDellaRichiesta, leggiContestoAccesso } from '../accessi/contestoAccesso';
+import { clienteDaMostrare, soloDelCliente } from '../accessi/soloCliente';
 import { uploadSvgIcon } from '../config/multerConfig';
 import { IGdoService } from '../interfaces/IGdoService';
 import { IServiceFacade } from '../interfaces/IServiceFacade';
@@ -149,7 +150,7 @@ export class GdoController extends BaseController {
   }
   private async getAllGDO(req: Request, res: Response): Promise<void> {
     try {
-      const result = await this.gdoService.getAllGDO();
+      const result = await soloDelCliente(res, await this.gdoService.getAllGDO(), gdo => gdo.id);
       this.sendResponse(res, HttpStatusCode.OK, result);
     } catch (error: any) {
       this.handleError(res, error);
@@ -195,8 +196,9 @@ export class GdoController extends BaseController {
 
   private async getAllAreeCanaliECombinazioni(req: Request, res: Response): Promise<void> {
     try {
-      // Solo la GDO di chi chiede (o quella indicata da chi opera per piu' GDO)
-      const ambito = await ambitoGdoDellaRichiesta(req, res, req.query.idGdo);
+      // La GDO del cliente; senza, quella di chi chiede (o quella indicata da chi opera per piu' GDO)
+      const cliente = await clienteDaMostrare(res);
+      const ambito = cliente ? { idGdo: cliente } : await ambitoGdoDellaRichiesta(req, res, req.query.idGdo);
       const result = await this.serviceFacade.getAllAreeCanaliECombinazioni(ambito);
       this.sendResponse(res, HttpStatusCode.OK, result);
     } catch (error: any) {

@@ -1,6 +1,7 @@
 import { Express, NextFunction, Request, Response } from 'express';
 import 'express-session';
 import helmet from 'helmet';
+import { RADICE_SITO } from '../../../lib/sitoWeb/percorsi';
 import config from '../config';
 import { log } from '../logger';
 import { AuditLogService } from '../services/AuditLogService';
@@ -118,6 +119,9 @@ function oscuraSensibili(valori: Record<string, unknown>): Record<string, unknow
     Object.entries(valori).map(([chiave, valore]) => [chiave, CHIAVE_SENSIBILE.test(chiave) ? '[omesso]' : valore])
   );
 }
+
+/** Le pagine e le immagini del sito delle offerte, fatte per essere lette da chiunque. */
+const PERCORSI_SITO = new RegExp(`^(?:${RADICE_SITO}(?:/.*)?|/robots\\.txt|/sitemap\\.xml)$`, 'i');
 
 /**
  * Middleware per logging delle richieste sospette
@@ -248,8 +252,8 @@ export function suspiciousActivityLogger(req: Request, res: Response, next: Next
   // Controlla pattern sospetti nei query parameters
   const suspiciousQuery = suspiciousPatterns.some(pattern => pattern.test(query));
 
-  // User agents sospetti
-  const suspiciousUserAgents = [
+  // User agents degli strumenti di attacco: sospetti ovunque
+  const scanner = [
     // SQLi / scanner
     /sqlmap/i,
     /nikto/i,
@@ -282,7 +286,10 @@ export function suspiciousActivityLogger(req: Request, res: Response, next: Next
     // Exploit frameworks
     /metasploit/i,
     /cobaltstrike/i,
+  ];
 
+  // User agents di robot e script: sul sito delle offerte sono i motori di ricerca e le anteprime dei link
+  const robot = [
     // Script generici sospetti
     /python-requests/i,
     /curl/i,
@@ -310,7 +317,9 @@ export function suspiciousActivityLogger(req: Request, res: Response, next: Next
   // Le chiamate da server (Istanta su getKitByPromo e simili) non mandano user agent ma si
   // autenticano con un bearer: li un user agent vuoto non e sospetto. Gli scanner restano sospetti.
   const chiamataDaServer = /^-?$/.test(userAgent) && /^Bearer\s+\S/i.test(req.get('Authorization') ?? '');
-  const suspiciousAgent = !chiamataDaServer && suspiciousUserAgents.some(pattern => pattern.test(userAgent));
+  const letturaDelSito = req.method === 'GET' && PERCORSI_SITO.test(req.path);
+  const suspiciousAgent = scanner.some(pattern => pattern.test(userAgent))
+    || (!chiamataDaServer && !letturaDelSito && robot.some(pattern => pattern.test(userAgent)));
 
   if (suspiciousUrl || suspiciousBody || suspiciousQuery || suspiciousAgent) {
     log.warn('Suspicious activity detected', {

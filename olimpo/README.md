@@ -41,7 +41,8 @@ Il progetto usa Yarn 4.18.1, versionato in `.yarn/releases`: basta un `yarn` qua
 - Le pagine private `/olimpo/private*` e gli endpoint `/olimpo/impostazioni/*` sono riservati alla dashboard privata.
 - Gli endpoint pubblici di consultazione media restano pubblici per scelta di progetto:
   `/olimpo/foto/*`, `/olimpo/materiali/getMaterialePDF`, `/olimpo/materiali/getThumbnailMaterialePdfs`,
-  `/olimpo/materiali/getPagineMaterialePDF`, `/olimpo/materiali/getVideoOnDemand`.
+  `/olimpo/materiali/getPagineMaterialePDF`, `/olimpo/materiali/getVideoOnDemand`,
+  `/olimpo/veste/elementiPagina`, `/olimpo/veste/estrattoPagina`.
 - Se un IP non e autorizzato per la dashboard privata, il browser viene reindirizzato alla pagina HTML
   `/olimpo/private-forbidden`.
 
@@ -166,7 +167,7 @@ Con `NODE_ENV=production` Olimpo distribuisce le richieste su più processi Node
 
 ## Immagini delle pagine dei PDF
 
-`getThumbnailMaterialePdfs?id=…&page=N` restituisce la pagina N in WebP. Il codice è in
+`getThumbnailMaterialePdfs?id=...&page=N` restituisce la pagina N in WebP. Il codice è in
 `src/materiali/pagine-pdf.ts`.
 
 - **Due rese:**
@@ -202,6 +203,31 @@ Con `NODE_ENV=production` Olimpo distribuisce le richieste su più processi Node
   - Si può riprendere: dopo un riavvio basta rilanciarla, salta le pagine pronte.
   - Una seconda chiamata mentre la prima è in corso risponde con un errore.
   - Le pagine chieste nel frattempo passano davanti.
+
+## Grafica delle pagine dei PDF (veste)
+
+Due letture per il sito delle promozioni di Istanta Web Platform, che prende dal volantino il titolo e i
+colori. Il codice è in `src/veste/`. Non scrivono in archivio e non conservano i risultati.
+
+- **`GET /olimpo/veste/elementiPagina?id=...&page=1&proporzione=...`:** gli oggetti disegnati nella pagina,
+  in JSON (`ElementiPagina` in `src/veste/tipi.ts`): riquadro, colore, sagoma. Dei testi dice solo dove
+  stanno e se contengono cifre: il testo non esce mai.
+- **`GET /olimpo/veste/estrattoPagina?id=...&page=1&proporzione=...&elementi=12-40,44&larghezza=600`:** un WebP
+  con trasparenza dei soli elementi chiesti, largo al massimo 600 o 1200 pixel e alto al massimo il
+  doppio. Le misure sono in `X-Larghezza` e `X-Altezza`.
+- **`proporzione`:** larghezza/altezza della pagina rifilata. I riquadri sono frazioni di quella pagina,
+  come per `ritaglio` in `getThumbnailMaterialePdfs`. Senza, la pagina è tutta l'immagine del PDF,
+  abbondanza compresa.
+- **Errori:**
+  - 400: parametri non validi;
+  - 404: materiale, file o pagina che non c'è;
+  - 422: pagina non leggibile, perché troppo pesante o con effetti di fusione che `pdftocairo` non separa;
+  - 503 con `Retry-After`: Olimpo sta già leggendo altre pagine.
+- **Processo a parte:** `pdftocairo`, lettura dell'SVG e resa girano in un processo figlio (`figlio.ts`)
+  con al massimo 40 secondi, 1 GB di memoria e 40 MB di SVG.
+- **Coda:** una lettura alla volta fra tutti i processi di Olimpo, con un file `.lock` nella cartella
+  temporanea, e al massimo 4 per processo fra quella in corso e quelle in attesa. È separata dalla coda
+  delle pagine a 300 dpi.
 
 ## Miniature delle foto
 

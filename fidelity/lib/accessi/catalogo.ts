@@ -85,6 +85,7 @@ export const PERMESSI = {
     CREA_WORKSPACE: 'webpliant.crea_workspace',
     ELIMINA_WORKSPACE: 'webpliant.elimina_workspace',
     CONFIGURA: 'webpliant.configura',
+    CURA_SITO: 'webpliant.cura_sito',
   },
   REFERENZE: {
     VISUALIZZA: 'referenze.visualizza',
@@ -317,6 +318,7 @@ export const AREE: DefinizioneArea[] = [
     accesso: { codice: P.WEBPLIANT.VISUALIZZA, nome: 'Consultare i WebPliant', descrizione: 'Vedere i WebPliant disponibili.' },
     azioni: [
       { codice: P.WEBPLIANT.CONFIGURA, nome: 'Configurare WebPliant', descrizione: 'Aprire e cambiare le impostazioni dei workspace.' },
+      { codice: P.WEBPLIANT.CURA_SITO, nome: 'Curare il sito web', descrizione: 'Comporre la pagina di ogni promozione sul sito delle offerte, togliere e rimettere i volantini e ritoccare le offerte.' },
       { codice: P.WEBPLIANT.CREA_WORKSPACE, nome: 'Creare workspace', descrizione: 'Aggiungere un workspace.' },
       { codice: P.WEBPLIANT.ELIMINA_WORKSPACE, nome: 'Eliminare workspace', descrizione: 'Cancellare un workspace.', pericolosa: true },
     ],

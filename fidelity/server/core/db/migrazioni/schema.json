@@ -2737,6 +2737,161 @@
       ],
       "vincoliUnici": []
     },
+    "edizioni_web": {
+      "colonne": {
+        "contenuto": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "creata_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_utenti",
+            "onDelete": "SET NULL",
+            "onUpdate": null,
+            "tabella": "utenti"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "creata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": "uuid_generate_v4()",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_area": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_canale": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_promo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "id_runtime_kit": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "impronta": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "origine": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "privato": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "versione": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "id_gdo",
+            "id_canale",
+            "id_area"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "edizioni_web_id_gdo_id_canale_id_area",
+          "unico": false
+        },
+        {
+          "colonne": [
+            "id_runtime_kit",
+            "versione"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "edizioni_web_id_runtime_kit_versione",
+          "unico": true
+        }
+      ],
+      "vincoliUnici": []
+    },
     "ephemeral_audit_log": {
       "colonne": {
         "challenge_id_ephemeral_audit_log": {
@@ -5286,6 +5441,114 @@
       "indici": [],
       "vincoliUnici": []
     },
+    "grafiche_web": {
+      "colonne": {
+        "confermata_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_utenti",
+            "onDelete": "SET NULL",
+            "onUpdate": null,
+            "tabella": "utenti"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "confermata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "creata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": "uuid_generate_v4()",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "impronta_immagine": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "ruolo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "segni": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "testo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "id_gdo",
+            "ruolo"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "grafiche_web_id_gdo_ruolo",
+          "unico": false
+        }
+      ],
+      "vincoliUnici": []
+    },
     "hub_news": {
       "colonne": {
         "attivo": {
@@ -5653,6 +5916,71 @@
       ],
       "vincoliUnici": []
     },
+    "immagini_veste": {
+      "colonne": {
+        "altezza": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        },
+        "contenuto": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "bytea",
+          "unico": false
+        },
+        "creata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "impronta": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "larghezza": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        }
+      },
+      "indici": [],
+      "vincoliUnici": []
+    },
     "impostazioni_gdo": {
       "colonne": {
         "aggiornato_il": {
@@ -5725,6 +6053,103 @@
         }
       },
       "indici": [],
+      "vincoliUnici": []
+    },
+    "indirizzi_web": {
+      "colonne": {
+        "id": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": "uuid_generate_v4()",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_area": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_aree",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "aree"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_canale": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_canali",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "canali"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "percorso": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "principale": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "false",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "boolean",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "id_gdo",
+            "percorso"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "indirizzi_web_id_gdo_percorso",
+          "unico": true
+        },
+        {
+          "colonne": [
+            "id_gdo",
+            "id_canale",
+            "id_area"
+          ],
+          "condizione": "WHERE \"principale\" = true",
+          "metodo": "btree",
+          "nome": "indirizzi_web_principale",
+          "unico": true
+        }
+      ],
       "vincoliUnici": []
     },
     "kit_maschera": {
@@ -8506,6 +8931,103 @@
       ],
       "vincoliUnici": []
     },
+    "regie_web": {
+      "colonne": {
+        "aggiornato_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_utenti",
+            "onDelete": "SET NULL",
+            "onUpdate": null,
+            "tabella": "utenti"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "aggiornato_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "bozza": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "id_canale": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_formato": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_promo": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "pubblicata": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "versione": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "1",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        }
+      },
+      "indici": [],
+      "vincoliUnici": []
+    },
     "ricette": {
       "colonne": {
         "abbinamento_vino": {
@@ -8664,6 +9186,76 @@
           "unico": false
         }
       ],
+      "vincoliUnici": []
+    },
+    "ritocchi_web": {
+      "colonne": {
+        "chiave_prodotto": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "creato_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_utenti",
+            "onDelete": "SET NULL",
+            "onUpdate": null,
+            "tabella": "utenti"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "creato_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id_runtime_kit": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "runtime_kit"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "tipo": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "valore": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [],
       "vincoliUnici": []
     },
     "runtime_kit": {
@@ -9174,6 +9766,121 @@
           "nullable": false,
           "riferimento": null,
           "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [],
+      "vincoliUnici": []
+    },
+    "sito_web_gdo": {
+      "colonne": {
+        "aggiornato_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_utenti",
+            "onDelete": "SET NULL",
+            "onUpdate": null,
+            "tabella": "utenti"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "aggiornato_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "composizione": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "composizione_bozza": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "data_avvio": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "date",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "legale": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "referente": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "stile": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "url_pubblico": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "versione": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "1",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
           "unico": false
         }
       },
@@ -10527,6 +11234,209 @@
           "unico": false
         },
         "updatedat": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        }
+      },
+      "indici": [],
+      "vincoliUnici": []
+    },
+    "vesti_web": {
+      "colonne": {
+        "copertina": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_runtime_kit": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "runtime_kit"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "immagini": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'[]'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "impronta_pdf": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "letta_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "lettura": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "motivo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "presa_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "riprova_dal": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "stato": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'da-leggere'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "tentativi": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "0",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        },
+        "versione_lettore": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "0",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        }
+      },
+      "indici": [],
+      "vincoliUnici": []
+    },
+    "volantini_web": {
+      "colonne": {
+        "id_runtime_kit": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "runtime_kit"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "in_evidenza": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "false",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "boolean",
+          "unico": false
+        },
+        "motivo_ritiro": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "nome_sito": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "ritirato_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_utenti",
+            "onDelete": "SET NULL",
+            "onUpdate": null,
+            "tabella": "utenti"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "ritirato_il": {
           "autoIncremento": false,
           "chiavePrimaria": false,
           "default": null,
