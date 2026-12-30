@@ -1500,12 +1500,16 @@ function ScoreboardWidget({ widget }: { widget: TracciatoWidgetScoreboard }) {
 
 const GROUPED_TABLE_GRID_CLASS =
   "grid grid-cols-[auto_minmax(12rem,1fr)_minmax(20rem,2.3fr)_5.5rem_8rem_8rem_minmax(9rem,1fr)] gap-3";
+// Con la colonna del format: i 5 rem si tolgono al minimo del tema, la larghezza minima della tabella non cambia
+const GROUPED_TABLE_GRID_CLASS_CON_FORMAT =
+  "grid grid-cols-[auto_minmax(12rem,1fr)_minmax(14.25rem,2.3fr)_5rem_5.5rem_8rem_8rem_minmax(9rem,1fr)] gap-3";
 
 const getGruppoKey = (reparto: string, rowIndex: number, codice: string) =>
   `${reparto}__${rowIndex}__${codice}`;
 
 type GroupedTableRowProps = {
   row: TracciatoWidgetGroupedTableRow;
+  conFormat: boolean;
   gruppoKey: string;
   isGruppoOpen: boolean;
   onToggle: (key: string) => void;
@@ -1513,6 +1517,7 @@ type GroupedTableRowProps = {
 
 const GroupedTableRow = memo(function GroupedTableRow({
   row,
+  conFormat,
   gruppoKey,
   isGruppoOpen,
   onToggle,
@@ -1528,7 +1533,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
     <Fragment>
       <div
         className={clsx(
-          `px-5 py-2.5 ${GROUPED_TABLE_GRID_CLASS} items-start text-xs`,
+          `px-5 py-2.5 ${conFormat ? GROUPED_TABLE_GRID_CLASS_CON_FORMAT : GROUPED_TABLE_GRID_CLASS} items-start text-xs`,
           hasSubCodici && "cursor-pointer hover:bg-slate-50 transition-colors"
         )}
         onClick={hasSubCodici ? handleToggle : undefined}
@@ -1579,6 +1584,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
             <PulsanteCopia testo={row.tema} etichetta="Copia tema" className={COPIA_AL_PASSAGGIO} />
           )}
         </span>
+        {conFormat && <span className="mt-0.5 font-semibold text-slate-700">{row.format || "-"}</span>}
         <span className="text-right font-semibold text-slate-700 mt-0.5">{row.txt_sconto || "-"}</span>
         <span className="text-right font-semibold text-slate-700 mt-0.5">{row.prezzo || "-"}</span>
         <span className="text-right text-slate-500 mt-0.5">{row.prezzo_continuo || "-"}</span>
@@ -1608,12 +1614,14 @@ const GroupedTableRow = memo(function GroupedTableRow({
 
 type GroupedTableGroupSectionProps = {
   group: TracciatoWidgetGroupedTableGroup;
+  labelFormat?: string;
   expandedGruppi: Set<string>;
   onToggle: (key: string) => void;
 };
 
 const GroupedTableGroupSection = memo(function GroupedTableGroupSection({
   group,
+  labelFormat,
   expandedGruppi,
   onToggle,
 }: GroupedTableGroupSectionProps) {
@@ -1626,10 +1634,11 @@ const GroupedTableGroupSection = memo(function GroupedTableGroupSection({
       </div>
 
       {/* Column header */}
-      <div className={`px-5 py-2 ${GROUPED_TABLE_GRID_CLASS} border-b border-slate-100 bg-white text-xs font-medium text-slate-500`}>
+      <div className={`px-5 py-2 ${labelFormat ? GROUPED_TABLE_GRID_CLASS_CON_FORMAT : GROUPED_TABLE_GRID_CLASS} border-b border-slate-100 bg-white text-xs font-medium text-slate-500`}>
         <span className="w-4" />
         <span>Codice / Descrizione</span>
         <span>Tema</span>
+        {labelFormat && <span>{labelFormat}</span>}
         <span className="text-right">Sconto</span>
         <span className="text-right">Prezzo promo</span>
         <span className="text-right">Prezzo cont.</span>
@@ -1644,6 +1653,7 @@ const GroupedTableGroupSection = memo(function GroupedTableGroupSection({
             <GroupedTableRow
               key={gruppoKey}
               row={row}
+              conFormat={Boolean(labelFormat)}
               gruppoKey={gruppoKey}
               isGruppoOpen={expandedGruppi.has(gruppoKey)}
               onToggle={onToggle}
@@ -1655,6 +1665,7 @@ const GroupedTableGroupSection = memo(function GroupedTableGroupSection({
   );
 }, (prevProps, nextProps) => {
   if (prevProps.group !== nextProps.group) return false;
+  if (prevProps.labelFormat !== nextProps.labelFormat) return false;
   if (prevProps.onToggle !== nextProps.onToggle) return false;
 
   const rows = prevProps.group.rows;
@@ -1694,6 +1705,7 @@ const GroupedTableWidget = memo(function GroupedTableWidget({ widget }: { widget
             <GroupedTableGroupSection
               key={`${group.reparto}-${groupIndex}`}
               group={group}
+              labelFormat={widget.labelFormat}
               expandedGruppi={expandedGruppi}
               onToggle={toggleGruppo}
             />

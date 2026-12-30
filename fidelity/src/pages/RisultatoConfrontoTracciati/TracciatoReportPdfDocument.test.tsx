@@ -57,3 +57,41 @@ describe("PDF del confronto: variazioni per tema", () => {
     expect(testi().filter((t) => /^(00\d|.+ \(\d+\))$/.test(t))).toEqual(["001", "002", "003"]);
   });
 });
+
+describe("PDF del confronto: format di entranti e uscenti", () => {
+  const testiTabella = (labelFormat?: string) => {
+    const report: TracciatoReport = {
+      title: "Confronto",
+      generatedAt: "2026-12-29T10:00:00.000Z",
+      widgets: [
+        {
+          id: "table-referenze-uscenti", type: "grouped_table", title: "Referenze Uscenti", labelFormat, totalCount: 1,
+          groups: [{
+            reparto: "DROGHERIA",
+            rows: [{
+              codice: "001", descrizione: "Prodotto", tipo: "singolo", tipo_evento: "-", tema: "VINI", format: labelFormat && "MG",
+              txt_sconto: "50", prezzo: "1,00", prezzo_continuo: "2,00", prestazione: "2x1",
+            }],
+          }],
+        },
+      ],
+    };
+    const { container } = render(<TracciatoReportPdfDocument report={report} />);
+    const pdf = [...container.querySelectorAll("span")].map((e) => e.textContent ?? "");
+    return pdf.slice(pdf.indexOf("Codice"), pdf.indexOf("2x1") + 1);
+  };
+
+  it("la colonna del format sta fra il tema e lo sconto, nell'intestazione e nelle righe", () => {
+    expect(testiTabella("Format 2")).toEqual([
+      "Codice", "Tipo", "Tema", "Format 2", "Sconto", "Prezzo promo", "Prezzo cont.", "Prestazione",
+      "001", "Prodotto", "Singolo", "VINI", "MG", "50", "1,00", "2,00", "2x1",
+    ]);
+  });
+
+  it("senza il format la tabella resta com'è", () => {
+    expect(testiTabella()).toEqual([
+      "Codice", "Tipo", "Tema", "Sconto", "Prezzo promo", "Prezzo cont.", "Prestazione",
+      "001", "Prodotto", "Singolo", "VINI", "50", "1,00", "2,00", "2x1",
+    ]);
+  });
+});
