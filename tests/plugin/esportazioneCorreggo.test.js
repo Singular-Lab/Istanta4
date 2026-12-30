@@ -1077,28 +1077,36 @@ test("TASK-d0adc1d8: rinomina e popup solo a invio riuscito, dopo il messaggio f
     assert.ok(blocco.includes("if (esitoCorreggo.link != null)"));
 });
 
-test("TASK-d0adc1d8: il popup mostra versione, PDF e link, con Copia link e Chiudi, senza aprire il link", () => {
+test("TASK-d0adc1d8: il popup mostra versione, PDF e link, con Copia tutto e Chiudi, senza aprire il link", () => {
     const inizio = FICO.indexOf("popupEsportazioneRiuscita: function (link, versione, nomePdf)");
     assert.ok(inizio > 0);
     const corpo = FICO.slice(inizio, FICO.indexOf("/// Il record della lista che l'esportazione verso Correggo allega", inizio));
     assert.ok(corpo.includes(".text(\"Esportazione riuscita\")"));
     assert.ok(corpo.includes("\"Versione: \" + versione"));
     assert.ok(corpo.includes("\"PDF: \" + nomePdf"));
-    assert.ok(corpo.includes(">Copia link</button>") && corpo.includes(">Chiudi</button>"));
-    //IST-611: si copia solo l'indirizzo (o il testo senza <br> se non c'e').
-    assert.ok(corpo.includes("navigator.clipboard.writeText(datiLink.daCopiare)"));
+    //TASK-70aa4679: in fondo Chiudi e Copia tutto, che copia il messaggio intero; Copia link non c'e' piu'.
+    assert.ok(corpo.includes(">Copia tutto</button>") && corpo.includes(">Chiudi</button>"));
+    assert.ok(!corpo.includes("Copia link"));
+    assert.ok(corpo.includes('copiaNegliAppunti(copiaTutto, "Copia tutto", datiLink.daCopiare);'));
+    assert.ok(corpo.includes("pulsanti.append(chiudi).append(copiaTutto);"));
+    assert.ok(corpo.includes("navigator.clipboard.writeText(testo)"));
+    //TASK-70aa4679: ogni indirizzo di "Link utili:" ha il suo Copia, che copia solo lui.
+    assert.ok(corpo.includes("datiLink.indirizzi.forEach(function (voce) {"));
+    assert.ok(corpo.includes(">Copia</button>"));
+    assert.ok(corpo.includes('copiaNegliAppunti(copiaLink, "Copia", voce.indirizzo);'));
+    assert.ok(corpo.includes("rigaLink.append(casellaLink).append(copiaLink);"));
     // un riquadro che si adatta al contenuto, davanti alle altre finestre: non la finestra fissa di Modali.popup
     assert.ok(corpo.includes("Modali.LIVELLO_CONFERMA") && !corpo.includes("Modali.popup("));
     //IST-611: il link non si tronca piu': righe del testo, poi l'indirizzo per intero in righe, intero anche nel suggerimento.
     assert.ok(corpo.includes("const datiLink = EsportazioneCorreggo.linkDelPopup(link);"));
-    assert.ok(corpo.includes("datiLink.righeMessaggio.forEach(") && corpo.includes("datiLink.righeIndirizzo.forEach("));
-    //"Link utili:" solo con un indirizzo, sotto il messaggio.
+    assert.ok(corpo.includes("datiLink.righeMessaggio.forEach(") && corpo.includes("voce.righe.forEach("));
+    //"Link utili:" solo con almeno un indirizzo, sotto il messaggio.
     const messaggio = corpo.indexOf("riquadro.append(messaggio);");
-    const condizione = corpo.indexOf("if (datiLink.indirizzo != null) {");
+    const condizione = corpo.indexOf("if (datiLink.indirizzi.length > 0) {");
     const titolo = corpo.indexOf('.text("Link utili:")');
     assert.ok(messaggio > 0 && condizione > messaggio && titolo > condizione);
     assert.ok(!corpo.includes("Link del volantino in Correggo"));
-    assert.ok(corpo.includes('.attr("title", datiLink.indirizzo)'));
+    assert.ok(corpo.includes('.attr("title", voce.indirizzo)'));
     assert.ok(!corpo.includes("String(link)"), "il testo grezzo col <br> non si mostra ne' si copia");
     // InDesign rifiuta lo schema http: niente openExternal, e il manifest non chiede launchProcess
     assert.ok(!FICO.includes("shell.openExternal"));
@@ -1319,14 +1327,16 @@ test("IST-611: un salvataggio dalla schermata Impostazioni aggiorna anche la cas
 const INDIRIZZO_PROVA = "http://192.168.0.10:8080/volantini/D:\\Archivio\\Correggo Web 2.0\\volantini\\PROVA_LUNGA_20-01-27_CN_LA_1.pdf";
 const LINK_PROVA = "E' disponibile la pubblicazione su CORREGGO di PROVA_LUNGA ver. 1<br>Link per consultazione in sola lettura  :<br>" + INDIRIZZO_PROVA;
 
-test("IST-611: il messaggio si mostra per intero, a capo ai <br> e link compreso; si copia solo il link", () => {
+test("IST-611: il messaggio si mostra per intero, a capo ai <br> e link compreso; Copia tutto copia tutto il messaggio", () => {
     const dati = EsportazioneCorreggo.linkDelPopup(LINK_PROVA);
     assert.deepStrictEqual(dati.righeMessaggio.slice(0, 2), ["E' disponibile la pubblicazione su CORREGGO di PROVA_LUNGA ver. 1", "Link per consultazione in sola lettura :"]);
     //Dopo le due righe di testo, il link spezzato come in "Link utili:": rimesso insieme e' il link esatto.
     assert.deepStrictEqual(dati.righeMessaggio.slice(2), dati.righeIndirizzo);
     assert.strictEqual(dati.righeMessaggio.slice(2).join(""), INDIRIZZO_PROVA);
     assert.strictEqual(dati.indirizzo, INDIRIZZO_PROVA);
-    assert.strictEqual(dati.daCopiare, INDIRIZZO_PROVA);
+    //TASK-70aa4679: il Copia del link copia l'indirizzo, Copia tutto le tre righe con l'indirizzo intero.
+    assert.deepStrictEqual(dati.indirizzi, [{ indirizzo: INDIRIZZO_PROVA, righe: dati.righeIndirizzo }]);
+    assert.strictEqual(dati.daCopiare, "E' disponibile la pubblicazione su CORREGGO di PROVA_LUNGA ver. 1\nLink per consultazione in sola lettura :\n" + INDIRIZZO_PROVA);
     assert.ok(dati.righeMessaggio.every(r => !/<br/i.test(r)));
 });
 
@@ -1350,7 +1360,8 @@ test("IST-611: <br> scritti in altri modi e righe vuote non contano", () => {
 test("IST-611: un testo con l'indirizzo dopo i due punti sulla stessa riga separa le due parti", () => {
     const dati = EsportazioneCorreggo.linkDelPopup("Link: http://esempio.test/v.pdf");
     assert.deepStrictEqual(dati.righeMessaggio, ["Link:", "http://esempio.test/v.pdf"]);
-    assert.strictEqual(dati.daCopiare, "http://esempio.test/v.pdf");
+    assert.strictEqual(dati.indirizzi[0].indirizzo, "http://esempio.test/v.pdf");
+    assert.strictEqual(dati.daCopiare, "Link: http://esempio.test/v.pdf");
 });
 
 test("IST-611: un link fatto del solo indirizzo resta com'e', e il messaggio e' l'indirizzo", () => {
@@ -1360,9 +1371,25 @@ test("IST-611: un link fatto del solo indirizzo resta com'e', e il messaggio e' 
     assert.deepStrictEqual(dati.righeIndirizzo, ["http://esempio.test/volantini/42"]);
 });
 
+test("TASK-70aa4679: due link nel messaggio, ognuno intero e col suo Copia; Copia tutto copia le quattro righe", () => {
+    const dati = EsportazioneCorreggo.linkDelPopup("Download pdf:<br>https://esempio.test/a.pdf<br>Consultazione:<br>https://esempio.test/v?id=7&v=1");
+    assert.deepStrictEqual(dati.indirizzi.map(i => i.indirizzo), ["https://esempio.test/a.pdf", "https://esempio.test/v?id=7&v=1"]);
+    assert.strictEqual(dati.indirizzo, "https://esempio.test/a.pdf");
+    assert.deepStrictEqual(dati.righeMessaggio, ["Download pdf:", "https://esempio.test/a.pdf", "Consultazione:", "https://esempio.test/v?id=7&v=1"]);
+    assert.strictEqual(dati.daCopiare, "Download pdf:\nhttps://esempio.test/a.pdf\nConsultazione:\nhttps://esempio.test/v?id=7&v=1");
+});
+
+test("TASK-70aa4679: due indirizzi sulla stessa riga si separano; gli spazi di un percorso restano nell'indirizzo", () => {
+    const dati = EsportazioneCorreggo.linkDelPopup("Link: http://esempio.test/a.pdf https://esempio.test/D:\\Cartella Web\\b.pdf");
+    assert.deepStrictEqual(dati.indirizzi.map(i => i.indirizzo), ["http://esempio.test/a.pdf", "https://esempio.test/D:\\Cartella Web\\b.pdf"]);
+    assert.ok(dati.indirizzi.every(i => i.righe.join("") === i.indirizzo));
+    assert.strictEqual(dati.daCopiare, "Link: http://esempio.test/a.pdf https://esempio.test/D:\\Cartella Web\\b.pdf");
+});
+
 test("IST-611: senza indirizzo si mostra e si copia il messaggio intero, senza <br> e senza Link utili", () => {
     const dati = EsportazioneCorreggo.linkDelPopup("Pubblicazione pronta<br>chiedi il link all'agenzia");
     assert.strictEqual(dati.indirizzo, null);
+    assert.deepStrictEqual(dati.indirizzi, []);
     assert.deepStrictEqual(dati.righeIndirizzo, []);
     assert.deepStrictEqual(dati.righeMessaggio, ["Pubblicazione pronta", "chiedi il link all'agenzia"]);
     assert.strictEqual(dati.daCopiare, "Pubblicazione pronta\nchiedi il link all'agenzia");

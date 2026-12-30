@@ -2282,7 +2282,7 @@ const FicoProcess=
 
     /// TASK-d0adc1d8: il popup di esportazione riuscita, quando Correggo restituisce il link del volantino: segno di
     /// spunta e titolo, la versione e il nome del PDF salvato, il link su una riga (intero nel suggerimento) e i
-    /// pulsanti Copia link e Chiudi, come le conferme del Plugin: un riquadro che si adatta al contenuto, non la
+    /// pulsanti Chiudi e Copia tutto (TASK-70aa4679, prima Copia link; ogni link ha poi il suo Copia), come le conferme del Plugin: un riquadro che si adatta al contenuto, non la
     /// finestra fissa di Modali.popup. Il link si copia e non si apre: InDesign rifiuta lo schema http (prova del
     /// 18/12). In UXP word-break non spezza un testo senza spazi: per questo una riga sola coi puntini.
     popupEsportazioneRiuscita: function (link, versione, nomePdf) {
@@ -2309,41 +2309,54 @@ const FicoProcess=
             riquadro.append(dettagli);
 
             //IST-611: il link di un Correggo esterno puo' essere un messaggio con righe separate da <br> e l'indirizzo
-            //in fondo: il messaggio per intero, a capo ai <br>, e sotto "Link utili:" con il solo indirizzo. L'indirizzo
-            //e' spezzato in righe (in UXP un testo senza spazi non va a capo da solo); Copia link copia solo lui.
-            //Senza indirizzo, il messaggio intero e niente "Link utili:".
+            //in fondo: il messaggio per intero, a capo ai <br>, e sotto "Link utili:" con gli indirizzi. Ogni indirizzo
+            //e' spezzato in righe (in UXP un testo senza spazi non va a capo da solo).
+            //TASK-70aa4679: ogni indirizzo ha accanto il suo Copia, che copia solo lui; in fondo, accanto a Chiudi,
+            //Copia tutto copia il messaggio intero. Senza indirizzi, niente "Link utili:".
             const datiLink = EsportazioneCorreggo.linkDelPopup(link);
+            const copiaNegliAppunti = function (pulsante, etichetta, testo) {
+                navigator.clipboard.writeText(testo).then(function () {
+                    pulsante.text("Copiato \u2713");
+                    setTimeout(function () { pulsante.text(etichetta); }, 2000);
+                    messaggioUtente("Copiato: " + testo, "success", false, 3, false, true);
+                }, function (e) {
+                    messaggioUtente("Code FIP-14 Il testo di Correggo non si e' potuto copiare: " + e, "warning", false, 0, false, true);
+                });
+            };
             const messaggio = $('<div style="display: flex; flex-direction: column; margin-top: 8px; font-size: 12px; color: #333;"></div>');
             datiLink.righeMessaggio.forEach(function (riga) {
                 messaggio.append($('<div></div>').text(riga));
             });
             riquadro.append(messaggio);
-            if (datiLink.indirizzo != null) {
+            if (datiLink.indirizzi.length > 0) {
                 riquadro.append($('<div style="font-size: 11px; color: #777; margin-top: 12px; margin-bottom: 4px;"></div>').text("Link utili:"));
-                const casellaLink = $('<div style="background-color: #f4f4f4; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column;"></div>')
-                    .attr("title", datiLink.indirizzo);
-                datiLink.righeIndirizzo.forEach(function (riga) {
-                    casellaLink.append($('<div></div>').text(riga));
+                datiLink.indirizzi.forEach(function (voce) {
+                    //Il riquadro del link prende lo spazio, il suo Copia resta a destra nella sua misura.
+                    const rigaLink = $('<div style="display: flex; align-items: flex-start; gap: 6px; margin-bottom: 6px;"></div>');
+                    const casellaLink = $('<div style="flex: 1 1 auto; min-width: 0; background-color: #f4f4f4; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column;"></div>')
+                        .attr("title", voce.indirizzo);
+                    voce.righe.forEach(function (riga) {
+                        casellaLink.append($('<div></div>').text(riga));
+                    });
+                    const copiaLink = $('<button style="flex: 0 0 auto; min-width: 64px; height: 26px; padding: 0 8px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Copia</button>');
+                    copiaLink.on("click", function () {
+                        copiaNegliAppunti(copiaLink, "Copia", voce.indirizzo);
+                    });
+                    rigaLink.append(casellaLink).append(copiaLink);
+                    riquadro.append(rigaLink);
                 });
-                riquadro.append(casellaLink);
             }
 
             const pulsanti = $('<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 16px;"></div>');
             const chiudi = $('<button style="min-width: 88px; height: 26px; padding: 0 10px; background-color: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer;">Chiudi</button>');
-            const copia = $('<button style="min-width: 88px; height: 26px; padding: 0 10px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Copia link</button>');
+            const copiaTutto = $('<button style="min-width: 88px; height: 26px; padding: 0 10px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Copia tutto</button>');
             chiudi.on("click", function () {
                 $("#popupEsportazioneCorreggo").remove();
             });
-            copia.on("click", function () {
-                navigator.clipboard.writeText(datiLink.daCopiare).then(function () {
-                    copia.text("Copiato \u2713");
-                    setTimeout(function () { copia.text("Copia link"); }, 2000);
-                    messaggioUtente("Link copiato: " + datiLink.daCopiare, "success", false, 3, false, true);
-                }, function (e) {
-                    messaggioUtente("Code FIP-14 Il link di Correggo non si e' potuto copiare: " + e, "warning", false, 0, false, true);
-                });
+            copiaTutto.on("click", function () {
+                copiaNegliAppunti(copiaTutto, "Copia tutto", datiLink.daCopiare);
             });
-            pulsanti.append(chiudi).append(copia);
+            pulsanti.append(chiudi).append(copiaTutto);
             riquadro.append(pulsanti);
 
             sfondo.on("click", function (e) {
