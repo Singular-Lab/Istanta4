@@ -26,6 +26,7 @@ public class ProtezioneFileStaticiTests : IDisposable
         Scrivi("css/site.css", "body{}");
         Scrivi("external_source/Cliente/SourceEtichette.json", "{\"regole\":[]}");
         Scrivi("exported_files/confronto.csv", "a;b");
+        Scrivi("exported_files/" + Zip, "zip");
         Scrivi("imported_files/import.xlsx", "x");
         Scrivi("ficoContexts/Cliente/nuovaLavorazione.json", "{}");
         Scrivi("external_lib/AgenziaLib.dll", "dll");
@@ -194,14 +195,51 @@ public class ProtezioneFileStaticiTests : IDisposable
         Assert.Equal(StatoDelResto, risposta.Stato);
     }
 
+    // --- TASK-f7eb1dd8: lo zip del pacchetto foto con il link firmato ---
+
+    [Fact]
+    public async Task Lo_zip_del_pacchetto_con_il_link_firmato_esce_senza_sessione()
+    {
+        var risposta = await Richiedi("/exported_files/" + Zip, conSessione: false, firma: Link.Firma(Zip));
+
+        Assert.Equal(StatusCodes.Status200OK, risposta.Stato);
+        Assert.Equal("zip", risposta.Corpo);
+        Assert.Equal("no-store, private", risposta.CacheControl);
+    }
+
+    [Fact]
+    public async Task Lo_zip_del_pacchetto_senza_firma_vuole_ancora_la_sessione()
+    {
+        Assert.Equal(StatusCodes.Status400BadRequest, (await Richiedi("/exported_files/" + Zip, conSessione: false)).Stato);
+        Assert.Equal(StatusCodes.Status200OK, (await Richiedi("/exported_files/" + Zip, conSessione: true)).Stato);
+    }
+
+    [Fact]
+    public async Task La_firma_di_un_pacchetto_non_apre_gli_altri_file_protetti()
+    {
+        var csv = await Richiedi("/exported_files/confronto.csv", conSessione: false, firma: Link.Firma("confronto.csv"));
+        var config = await Richiedi("/external_source/Cliente/SourceEtichette.json", conSessione: false, firma: Link.Firma("SourceEtichette.json"));
+        var altroZip = await Richiedi("/exported_files/" + Zip, conSessione: false, firma: Link.Firma("altro.zip"));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, csv.Stato);
+        Assert.Equal(StatusCodes.Status400BadRequest, config.Stato);
+        Assert.Equal(StatusCodes.Status400BadRequest, altroZip.Stato);
+        Assert.DoesNotContain("regole", config.Corpo);
+    }
+
     // --- supporto ---
+
+    private const string Zip = "LP2702_LAZIO_20-01-27_MERCATO_jpg_NUOVE.zip";
+
+    private static readonly Istanta.Utility.LinkFirmatoPacchetti Link =
+        new(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray(), 1);
 
     /// <summary>Il codice con cui risponde il resto della pipeline (al posto di MVC e LoginMiddleWare).</summary>
     private const int StatoDelResto = 299;
 
     private sealed record Risposta(int Stato, string Corpo, string? CacheControl, int SessioniAperte);
 
-    private async Task<Risposta> Richiedi(string percorso, bool conSessione)
+    private async Task<Risposta> Richiedi(string percorso, bool conSessione, string? firma = null)
     {
         var store = new StoreFinto(conSessione);
         var services = new ServiceCollection();
@@ -210,6 +248,7 @@ public class ProtezioneFileStaticiTests : IDisposable
         services.AddDistributedMemoryCache();
         services.AddSingleton<ISessionStore>(store);
         services.AddSession();
+        services.AddSingleton(Link);
         var provider = new PhysicalFileProvider(_wwwroot);
         services.AddSingleton<IWebHostEnvironment>(new AmbienteFinto { WebRootFileProvider = provider });
         using var serviceProvider = services.BuildServiceProvider();
@@ -226,6 +265,10 @@ public class ProtezioneFileStaticiTests : IDisposable
         var context = new DefaultHttpContext { RequestServices = serviceProvider };
         context.Request.Method = "GET";
         context.Request.Path = new PathString(percorso);
+        if (firma != null)
+        {
+            context.Request.QueryString = QueryString.Create(Istanta.Utility.LinkFirmatoPacchetti.ParametroFirma, firma);
+        }
         var corpo = new MemoryStream();
         context.Response.Body = corpo;
 

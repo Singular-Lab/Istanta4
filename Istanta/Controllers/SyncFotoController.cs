@@ -1012,10 +1012,15 @@ namespace Istanta.Controllers
             string destPath = Path.Combine(this._exportPath.Value.path, fInfo.Name);
             System.IO.File.Move(path, destPath, true);
 
+            //TASK-f7eb1dd8: il link porta la firma, cosi' si apre anche senza login (per chi scarica
+            //le foto da post produrre). Senza il servizio resta il link nudo, solo con la sessione.
+            var linkFirmati = HttpContext.RequestServices.GetService<Istanta.Utility.LinkFirmatoPacchetti>();
             var result = new
             {
                 fileName = fInfo.Name,
-                url = $"{HttpContext.Request.PathBase}/exported_files/{fInfo.Name}"
+                url = linkFirmati != null
+                    ? linkFirmati.Url(HttpContext.Request.PathBase, fInfo.Name)
+                    : $"{HttpContext.Request.PathBase}/exported_files/{fInfo.Name}"
             };
             return Ok(result);
 
