@@ -68,6 +68,20 @@ namespace Istanta.Utility
             return chiaveDichiarata && !fotoTrovata;
         }
 
+        /// TASK-eada749a: se, quando la foto del tracciato non si trova, si ripiega sulla scelta
+        /// normale in archivio. Si', salvo l'agenzia che lo esclude con nonUsareFallback: allora la
+        /// referenza esce senza foto. Senza foto dichiarata dal tracciato la scelta normale vale
+        /// sempre, e con la foto trovata non c'e' niente su cui ripiegare.
+        public static bool RipiegoConsentito(AgenziaCustomPlugin_FotoDaTracciato? config, bool chiaveDichiarata, bool fotoTrovata)
+        {
+            if (!chiaveDichiarata || fotoTrovata)
+            {
+                return true;
+            }
+
+            return config == null || !config.nonUsareFallback;
+        }
+
         /// TASK-60aaf10d: da dove viene la foto mandata al Plugin (Foto.Origine). Il Plugin la usa
         /// per dire all'operatore se la foto e' della lista e per limitare il cambio alla lavorazione.
         public const string OrigineTracciato = "tracciato";
