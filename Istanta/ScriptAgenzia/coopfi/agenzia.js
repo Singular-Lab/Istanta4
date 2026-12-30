@@ -733,57 +733,32 @@ class Agenzia extends IAgenzia {
     }
 
 
+    /// IST-677: nelle info della scheda Coop vede i suoi campi del tracciato, non quelli ereditati da Edro21
+    /// (meccanica, localismo, distintivita', territorialita', tipo tema, sezione, ruolo, note category).
+    /// Sulla referenza singola il valore della referenza. Sul gruppo il valore comune alle referenze, o
+    /// "Dati misti" con tra parentesi quello della pilota; l'EAN elenca gli EAN delle referenze.
     aggiungiCampiRevisioneArchivio(htmlItem, dataItem) {
-        // 1) Costruisco il markup grezzo (tutte e 4 le colonne)
+        const campi = [
+            { id: "InfoTema", etichetta: "Tema", chiave: "tema" },
+            { id: "InfoDescrizioneDepliant", etichetta: "Descrizione depliant", chiave: "Descrizione_depliant" },
+            { id: "InfoSettore", etichetta: "Settore", chiave: "settore" },
+            { id: "InfoReparto", etichetta: "Reparto", chiave: "reparto" },
+            { id: "InfoDescrizione2", etichetta: "Descrizione2", chiave: "Descrizioni.Descrizione2" },
+            { id: "InfoEan", etichetta: "EAN", chiave: "Referenza.Ean", elenco: true },
+            { id: "InfoFormat1", etichetta: "Format 1", chiave: "format_1" },
+            { id: "InfoFormat2", etichetta: "Format 2", chiave: "format_2" }
+        ];
+        const casella = (c) => `
+        <div class="col-3">${c.etichetta}
+          <textarea class="form-control" readonly style="height:33.5px;" id="${c.id}"
+                    name="${c.id}"></textarea>
+        </div>`;
+
         let htmlSingleElement = `
     <div class="container">
-      <div class="row">
-        <div class="col-2">
-          <label for="Meccanica">Meccanica</label>
-          <textarea class="form-control" readonly style="height:33.5px;" id="Meccanica"
-                    name="Meccanica"></textarea>
-        </div>
-        <div class="col-3">
-          Localismo
-          <textarea class="form-control" readonly style="height:33.5px;" id="Localismo"
-                    name="Localismo"></textarea>
-        </div>
-        <div class="col-3">
-          Distintività
-          <textarea class="form-control" readonly style="height:33.5px;" id="Distintivita"
-                    name="Distintivita"></textarea>
-        </div>
-        <div class="col-4">
-          Territorialità
-          <textarea class="form-control" readonly style="height:33.5px;" id="Territorialita"
-                    name="Territorialita"></textarea>
-        </div>
+      <div class="row">${campi.slice(0, 4).map(casella).join("")}
       </div>
-      <!-- Altre righe invariate -->
-      <div class="row"></div>
-      <div class="row">
-        <div class="col">Tema
-          <textarea class="form-control" readonly style="height:33.5px;" id="Tema"
-                    name="Tema"></textarea>
-        </div>
-        <div class="col">Tipo_tema
-          <textarea class="form-control" readonly style="height:33.5px;" id="Tipo_tema"
-                    name="Tipo_tema"></textarea>
-        </div>
-        <div class="col">Sez. Volantino
-          <textarea class="form-control" readonly style="height:33.5px;" id="SezVolantino"
-                    name="SezVolantino"></textarea>
-        </div>
-        <div class="col">Ruolo
-          <textarea class="form-control" readonly style="height:33.5px;" id="Ruolo"
-                    name="Ruolo"></textarea>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col">Note Category
-          <textarea class="form-control" readonly style="height:33.5px;" id="NoteCat"
-                    name="NoteCat"></textarea>
-        </div>
+      <div class="row">${campi.slice(4).map(casella).join("")}
       </div>
       <div class="row">
         <div class="col-10">NOTE PER IMPAGINATO
@@ -799,7 +774,6 @@ class Agenzia extends IAgenzia {
       </div>
     </div>`;
 
-        // 2) Lo trasformo in oggetto jQuery e lo inietto nel DOM
         let $elem = $(htmlSingleElement);
         htmlItem.find(".dettaglioArchivioCustomDiv").append($elem);
         htmlItem.find(".dettaglioArchivioCustom").show();
@@ -807,94 +781,39 @@ class Agenzia extends IAgenzia {
             htmlItem.find("#dettaglioArchivioCustomContainer").hide();
         }
 
-        // Funzione di utilità per riallineare colonne dopo rimozione
-        function adjustColumns($cols, removedSize) {
-            const count = $cols.length;
-            const baseInc = Math.floor(removedSize / count);
-            let extra = removedSize - baseInc * count;
-            $cols.each(function (i) {
-                const $c = $(this);
-                // prendo la classe col-N
-                const oldCls = ($c.attr('class').match(/col-(\d+)/) || [])[0];
-                const oldSize = oldCls ? parseInt(oldCls.split('-')[1]) : 0;
-                const inc = baseInc + (i < extra ? 1 : 0);
-                const newSize = oldSize + inc;
-                $c.removeClass(oldCls).addClass(`col-${newSize}`);
-            });
-        }
+        const testo = (record, chiave) => (record == null || record[chiave] == null) ? "" : String(record[chiave]);
 
-        // Preparo la lista degli elementi del gruppo
-        let elementiGruppo = revInstance.List
-            .filter(f => !f.isGruppo
-                && f.recordInTracciato[
-                (revInstance.modalitaSottogruppi
-                    ? keyScattoCodiceSottogruppo
-                    : keyScattoCodiceGruppo)
-                ]
-            == dataItem.recordInTracciato[(revInstance.modalitaSottogruppi ? keyScattoCodiceSottogruppo : keyScattoCodiceGruppo)]
-            );
-        // ----------------------------
-        // 3) SE È UN GRUPPO
-        // ----------------------------
         if (dataItem.isGruppo) {
-            // rimuovo la colonna Localismo (col-3)
-            const $localCol = $elem.find('#Localismo').closest('[class*="col-"]');
-            const localRow = $localCol.closest('.row');
-            $localCol.remove();
-            // riallineo le altre tre nella prima row
-            const $remaining = localRow.children('[class*="col-"]');
-            adjustColumns($remaining, 3);
-
-            // controllo se tutte le territorialità nel gruppo sono uguali
-            const allTerr = elementiGruppo
-                .map(f => f.recordInTracciato.territorialita);
-            const tuttiUguali = allTerr.every(val => val === allTerr[0]);
-            if (!tuttiUguali) {
-                $elem.find('#Territorialita').val('Dati misti');
-            }
-
-            let pilota = elementiGruppo.find(f => f.recordInTracciato.referenza_pilota === "S")
+            const chiaveGruppo = revInstance.modalitaSottogruppi ? keyScattoCodiceSottogruppo : keyScattoCodiceGruppo;
+            const elementiGruppo = revInstance.List
+                .filter(f => !f.isGruppo && f.recordInTracciato[chiaveGruppo] == dataItem.recordInTracciato[chiaveGruppo]);
+            const pilota = elementiGruppo.find(f => f.recordInTracciato["StatoSelezione"] == 1)
+                || elementiGruppo.find(f => f.recordInTracciato.referenza_pilota === "S")
                 || elementiGruppo[0];
-            $elem.find('#Meccanica').val(pilota.recordInTracciato.meccanica_origine);
-            this.segnaMeccanicaInMismatch($elem.find('#Meccanica'), pilota.recordInTracciato);
-            $elem.find('#SezVolantino').val(pilota.recordInTracciato.sezione);
-            $elem.find('#Distintivita').val(pilota.recordInTracciato.distintivita);
-            $elem.find('#Ruolo').val(pilota.recordInTracciato.ruolo);
-            $elem.find('#NoteCat').val(pilota.recordInTracciato.note_category);
-            $elem.find('#Tema').val(pilota.recordInTracciato.tema);
-            $elem.find('#Tipo_tema').val(pilota.recordInTracciato.tipo_tema);
-            $elem.find('#NoteImpaginato').val(pilota.recordInTracciato.noteImpaginato);
-        }
-        // ---------------------------------------------
-        // 4) SE NON È GRUPPO E CI SONO PIÙ ELEMENTI NEL GRUPPO
-        // ---------------------------------------------
-        else if (elementiGruppo.length > 1) {
-            // rimuovo la colonna Territorialità (col-4)
-            const $terrCol = $elem.find('#Territorialita').closest('[class*="col-"]');
-            const terrRow = $terrCol.closest('.row');
+            const recordPilota = pilota != null ? pilota.recordInTracciato : dataItem.recordInTracciato;
 
-            $terrCol.remove();
-            // riallineo le altre tre nella prima row
-            const $remaining = terrRow.children('[class*="col-"]');
-            adjustColumns($remaining, 4);
-        }
-
-        // 5) Popolo tutti gli altri campi esattamente come prima
-        if (!dataItem.isGruppo) {
-            $elem.find('#Meccanica').val(dataItem.recordInTracciato.meccanica_origine);
-            this.segnaMeccanicaInMismatch($elem.find('#Meccanica'), dataItem.recordInTracciato);
-            $elem.find('#SezVolantino').val(dataItem.recordInTracciato.sezione);
-            $elem.find('#Distintivita').val(dataItem.recordInTracciato.distintivita);
-            $elem.find('#Ruolo').val(dataItem.recordInTracciato.ruolo);
-            $elem.find('#NoteCat').val(dataItem.recordInTracciato.note_category);
-            $elem.find('#Localismo').val(revInstance.getInfoDatoRefSingola(dataItem.recordInTracciato[keyRefCodice], "localismo"));
-            $elem.find('#Tema').val(dataItem.recordInTracciato.tema);
-            $elem.find('#Tipo_tema').val(dataItem.recordInTracciato.tipo_tema);
+            for (const c of campi) {
+                const valori = elementiGruppo.map(f => testo(f.recordInTracciato, c.chiave));
+                const diversi = valori.filter((v, i) => valori.indexOf(v) === i);
+                let valore;
+                if (c.elenco) {
+                    valore = diversi.filter(v => v !== "").join(",");
+                } else if (diversi.length > 1) {
+                    const dellaPilota = testo(recordPilota, c.chiave);
+                    valore = dellaPilota === "" ? "Dati misti" : "Dati misti (" + dellaPilota + ")";
+                } else {
+                    valore = diversi.length === 1 ? diversi[0] : testo(recordPilota, c.chiave);
+                }
+                $elem.find("#" + c.id).val(valore);
+            }
+            $elem.find('#NoteImpaginato').val(recordPilota.noteImpaginato);
+        } else {
+            for (const c of campi) {
+                $elem.find("#" + c.id).val(testo(dataItem.recordInTracciato, c.chiave));
+            }
             $elem.find('#NoteImpaginato').val(dataItem.recordInTracciato.noteImpaginato);
-            $elem.find('#Territorialita').val(dataItem.recordInTracciato.territorialita);
         }
 
-        // imposta altezza fissa (come prima)
         htmlItem.find(".dettaglioGruppo").css("height", "600px");
     }
 

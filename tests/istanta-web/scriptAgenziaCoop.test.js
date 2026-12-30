@@ -49,7 +49,8 @@ const SOLO_EDRO21 = ["rigaCaratteristiche", "caratteristicheInSolaLettura", "get
 //I20-1239: e il filtro Tracciato/Promo della sincronizzazione foto, che Coop vede e Edro21 no.
 //I20-1292: e i campi osservati fra le aree nel revisore: Edro21 osserva anche la meccanica, Coop no.
 //IST-614: e i campi extra del revisore e della Scheda articolo, dove Edro21 ha anche Caratteristiche.
-const DIVERSE_IN_COOP = ["getParametriReport", "getColonneCoreEscluseReport", "nascondiFiltroTracciatiInSyncFoto", "getCampiToCheckMismatch", "aggiungiCampiExtra", "aggiungiCampiExtraSchedaArticolo"];
+//IST-677: e le info della scheda del revisore, con i campi del tracciato Coop al posto di quelli di Edro21.
+const DIVERSE_IN_COOP = ["getParametriReport", "getColonneCoreEscluseReport", "nascondiFiltroTracciatiInSyncFoto", "getCampiToCheckMismatch", "aggiungiCampiExtra", "aggiungiCampiExtraSchedaArticolo", "aggiungiCampiRevisioneArchivio"];
 
 /// Il testo senza le funzioni che ha solo Edro21, commento di testa compreso.
 function senzaLeFunzioniSoloDiEdro21(testo) {
