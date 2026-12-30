@@ -2579,6 +2579,8 @@ namespace Istanta.Models
         public Int64 idArticolo { get; set; }
         public TipoFoto tipo { get; set; } = TipoFoto.Foto;
         public bool sincronizza { get; set; }
+        /// <summary>TASK-2c8e7046: dalla scansione; un grezzo invariato (falso) lascia in uso la sua post produzione.</summary>
+        public bool daPostProdurre { get; set; }
     }
 
     public class AnteprimaSyncRequest

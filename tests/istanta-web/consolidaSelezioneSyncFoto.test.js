@@ -23,9 +23,9 @@ const SCANSIONE = () => [
 
 test('a ConsolidaSelezione vanno le sole foto abbinate a un articolo, nell\'ordine, con i soli campi che servono', () => {
     assert.deepStrictEqual(SyncFoto.fileDaConsolidare(SCANSIONE()), [
-        { filename: '1001297_1_AD.jpeg', stato: 11, id: 6, idArticolo: 1633, tipo: 0 },
-        { filename: '1001297_1_T5.png', stato: 11, id: 7, idArticolo: 1633, tipo: 0 },
-        { filename: '1001297_1_T5.psd', stato: 8, id: 8, idArticolo: 1633, tipo: 0 }
+        { filename: '1001297_1_AD.jpeg', stato: 11, id: 6, idArticolo: 1633, tipo: 0, daPostProdurre: false },
+        { filename: '1001297_1_T5.png', stato: 11, id: 7, idArticolo: 1633, tipo: 0, daPostProdurre: false },
+        { filename: '1001297_1_T5.psd', stato: 8, id: 8, idArticolo: 1633, tipo: 0, daPostProdurre: false }
     ]);
     assert.deepStrictEqual(SyncFoto.fileDaConsolidare(null), []);
 });
@@ -123,7 +123,7 @@ test('TASK-c0dd1af9: un pacchetto di 1500 foto parte in una chiamata sola, con t
 
         assert.strictEqual(chiamate.length, 1);
         assert.strictEqual(chiamate[0].obj.files.length, 1500);
-        assert.deepStrictEqual(chiamate[0].obj.files[1499], { filename: '7001499_1_T1.psd', stato: 1, id: 1599, idArticolo: 16499, tipo: 1 });
+        assert.deepStrictEqual(chiamate[0].obj.files[1499], { filename: '7001499_1_T1.psd', stato: 1, id: 1599, idArticolo: 16499, tipo: 1, daPostProdurre: false });
         assert.strictEqual(finita, 1);
         assert.deepStrictEqual(messaggi, []);
     });
@@ -132,7 +132,15 @@ test('TASK-c0dd1af9: un pacchetto di 1500 foto parte in una chiamata sola, con t
 test('TASK-c0dd1af9: i campi numerici mancanti partono come numeri, non come null', () => {
     //In JSON un null su un intero fa scartare al server l'elenco intero.
     assert.deepStrictEqual(SyncFoto.fileDaConsolidare([{ filename: 'a.psd', stato: 6, id: null, idArticolo: 15938 }]),
-        [{ filename: 'a.psd', stato: 6, id: 0, idArticolo: 15938, tipo: 1 }]);
+        [{ filename: 'a.psd', stato: 6, id: 0, idArticolo: 15938, tipo: 1, daPostProdurre: false }]);
     assert.deepStrictEqual(SyncFoto.fileDaConsolidare([{ filename: 'b.psd', stato: '1', id: '42', idArticolo: '7', tipo: 0 }]),
-        [{ filename: 'b.psd', stato: 1, id: 42, idArticolo: 7, tipo: 0 }]);
+        [{ filename: 'b.psd', stato: 1, id: 42, idArticolo: 7, tipo: 0, daPostProdurre: false }]);
+});
+
+test('TASK-2c8e7046: daPostProdurre della scansione arriva a consolidazione e anteprima', () => {
+    //Il server lascia in uso la post produzione solo per un grezzo invariato (daPostProdurre falso).
+    assert.deepStrictEqual(SyncFoto.fileDaConsolidare([{ filename: '3387484_1_T5.jpg', stato: 6, id: 11657, idArticolo: 4467, tipo: 1, daPostProdurre: true }]),
+        [{ filename: '3387484_1_T5.jpg', stato: 6, id: 11657, idArticolo: 4467, tipo: 1, daPostProdurre: true }]);
+    assert.deepStrictEqual(SyncFoto.fotoPerAnteprima([{ rec: { filename: '3387484_1_T5.jpg', stato: 8, id: 11657, idArticolo: 4467, tipo: 1, daPostProdurre: false }, sincronizza: true }]),
+        [{ filename: '3387484_1_T5.jpg', stato: 8, id: 11657, idArticolo: 4467, tipo: 1, daPostProdurre: false, sincronizza: true }]);
 });

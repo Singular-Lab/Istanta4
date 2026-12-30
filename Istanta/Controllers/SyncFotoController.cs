@@ -707,148 +707,23 @@ namespace Istanta.Controllers
                         }
                     }
 
-                    //Controllo se il sistgema espone una estenzione di post produzione
-                    //file.isGrezzo = false;
+                    //TASK-2c8e7046: grezzo o post prodotta, e se il grezzo e' da post produrre. Le estensioni sono
+                    //quelle di EstensioniPostProduzione (.psd se l'installazione non ne configura), le stesse del sync:
+                    //prima la scansione usava la sola configurazione, vuota per Edro21, e un jpg cambiato accanto al
+                    //suo psd non risultava mai da post produrre. Le foto dell'articolo si leggono qui: artArchivio puo'
+                    //essere stato caricato senza le sue foto.
                     file.daPostProdurre = false;
-
-                    if (file.stato == StatoSyncFile.AlreadyExist)
+                    if (artArchivio != null && (file.stato == StatoSyncFile.AlreadyExist || file.stato == StatoSyncFile.SyncableAsOverwrite || file.stato == StatoSyncFile.SyncableAsNew))
                     {
-                        //Per i casi di foto già esistenti controllo se esiste una estensione di post produzione
-                        //E si controlla se ad ognimodo è al momento selezionata come foto primaria della ref (data modifica più recente di tutte le altre foto della ref)
-                        if (ext_post_lavorazione != null && ext_post_lavorazione.Length > 0)
+                        List<ArticoliFoto> fotoDellArticolo = await this.ctx.ArticoliFotos.Where(f => f.IdArticolo == artArchivio.Id).ToListAsync();
+                        EsitoScansionePostProduzione esitoPP = EsitoPostProduzione(file.filename, file.stato, file.tipo, afItemSearch,
+                            fotoDellArticolo, artArchivio.Codice, EstensioniPostProduzione(ext_post_lavorazione));
+                        file.stato = esitoPP.Stato;
+                        if (esitoPP.Dettagli != null)
                         {
-                            string fileExt = Path.GetExtension(file.filename);
-
-                            if (!ext_post_lavorazione.Contains(fileExt))
-                            {
-                                //Questo file è un file grezzo per cui controlliao se esiste il suo omonimo con estensione da produzione                                
-
-                                //Se esiste il file con estensione di post produzione allora lo mettiamo in sovrascrittura
-                                bool foundPP = false;
-                                foreach (string ppExt in ext_post_lavorazione)
-                                {
-                                    string filePostProd = file.filename.Replace(fileExt, ppExt);
-                                    ArticoliFoto? afPP = artArchivio!.ArticoliFotos!.Where(f => f.NomeReale == filePostProd).FirstOrDefault();
-                                    if (afPP != null)
-                                    {
-                                        bool afPPNotSelected = (artArchivio.ArticoliFotos!.Where(af => af.DataModifica > afPP.DataModifica).Count() > 0);
-                                        if (afPPNotSelected)
-                                        {
-                                            file.stato = StatoSyncFile.AlreadyExistButNotSelected;
-                                            //file.isGrezzo = true;//Questo comanda al processo di SYNC che a dover andare in selezione è la verisone PP di questo grezzo
-                                            file.details = $"Foto post prodotta ({afPP.NomeReale}) -> grezzo {file.filename} non selezionata. Articolo: " + artArchivio.Codice + $"<br>Sincronizzando questo grezzo si seleziona automaticamente la post produzione {afPP.NomeReale}";
-
-                                        }
-                                        else
-                                        {
-                                            //rIMANE INALTERATO LO STATO
-                                            file.details = $"Foto post prodotta ({afPP.NomeReale}) -> grezzo {file.filename} già selezionata. Articolo: " + artArchivio.Codice;
-                                        }
-
-                                        foundPP = true;
-
-                                        break;
-
-                                    }
-                                }
-
-                                if (!foundPP)
-                                {
-                                    file.details = $"Foto grezza {file.filename} non ancora post prodotta. Articolo: " + artArchivio!.Codice;
-
-                                    bool afPPNotSelected = (artArchivio.ArticoliFotos!.Where(af => af.DataModifica > afItemSearch!.DataModifica).Count() > 0);
-                                    if (afPPNotSelected)
-                                    {
-                                        file.stato = StatoSyncFile.AlreadyExistButNotSelected;
-                                        file.details = $"Foto grezza (non ancora post prodotta) {file.filename} non selezionata. Articolo: " + artArchivio.Codice;
-
-                                    }
-                                    else
-                                    {
-                                        //RIMANE INALTERATO LO STATO
-                                        file.details = $"Foto grezza (non ancora post prodotta) {file.filename} già selezionata. Articolo: " + artArchivio.Codice;
-                                    }
-
-                                    file.daPostProdurre = true;
-
-                                }
-                            }
-                            else
-                            {
-                                //Questo file è già post prodotto
-                                bool afPPNotSelected = (artArchivio!.ArticoliFotos!.Where(af => af.DataModifica > afItemSearch!.DataModifica).Count() > 0);
-                                if (afPPNotSelected)
-                                {
-                                    file.stato = StatoSyncFile.AlreadyExistButNotSelected;
-                                    file.details = $"Foto {file.filename} non selezionata. Articolo: " + artArchivio.Codice;
-
-                                }
-                                else
-                                {
-                                    //RIMANE INALTERATO LO STATO
-                                    file.details = $"Foto {file.filename} già selezionata. Articolo: " + artArchivio.Codice;
-                                }
-                            }
-
+                            file.details = esitoPP.Dettagli;
                         }
-                        else
-                        {
-                            //Non ci sono specifiche di post produzione per cui controlliamo direttamente se questo file 
-                            bool afPPNotSelected = (artArchivio!.ArticoliFotos!.Where(af => af.DataModifica > afItemSearch!.DataModifica).Count() > 0);
-                            if (afPPNotSelected)
-                            {
-                                file.stato = StatoSyncFile.AlreadyExistButNotSelected;
-                                file.details = $"Foto {file.filename} non selezionata. Articolo: " + artArchivio.Codice;
-
-                            }
-                            else
-                            {
-                                //rIMANE INALTERATO LO STATO
-                                file.details = $"Foto {file.filename} già selezionata. Articolo: " + artArchivio.Codice;
-                            }
-                        }
-                    }
-                    else if (file.stato == StatoSyncFile.SyncableAsOverwrite || file.stato == StatoSyncFile.SyncableAsNew)
-                    {
-                        if (ext_post_lavorazione != null && ext_post_lavorazione.Length > 0)
-                        {
-                            string fileExt = Path.GetExtension(file.filename);
-
-                            if (!ext_post_lavorazione.Contains(fileExt))
-                            {
-                                //In queste circostanze l'operatore sarà costretto a POST PRODURRE di nuovo il file
-                                //Questo file è grezzo e non è conosiuto come MD5
-                                //file.isGrezzo = true;
-                                bool foundPP = false;
-                                foreach (string ppExt in ext_post_lavorazione)
-                                {
-                                    string filePostProd = file.filename.Replace(fileExt, ppExt);
-                                    ArticoliFoto? afPP = artArchivio!.ArticoliFotos!.Where(f => f.NomeReale == filePostProd).FirstOrDefault();
-                                    if (afPP != null)
-                                    {
-                                        foundPP = true;
-                                        bool afPPNotSelected = (artArchivio.ArticoliFotos!.Where(af => af.DataModifica > afPP.DataModifica).Count() > 0);
-                                        if (afPPNotSelected)
-                                        {
-                                            file.details = $"Nuovo grezzo del file post prodotto: {afPP.NomeReale}, non selezionato. Articolo: " + artArchivio.Codice;
-
-                                        }
-                                        else
-                                        {
-                                            //rIMANE INALTERATO LO STATO
-                                            file.details = $"Nuovo grezzo del file post prodotto: {afPP.NomeReale} -> attualmente già selezionato. Articolo: " + artArchivio.Codice;
-                                        }
-
-                                        break;
-
-                                    }
-                                }
-
-                                //Che sia stato trovato il file post prodotto o no, in ogni caso questo file è da post produrre di nuovo
-                                file.daPostProdurre = true;
-
-                            }
-                        }
+                        file.daPostProdurre = esitoPP.DaPostProdurre;
                     }
 
 
@@ -1210,39 +1085,11 @@ namespace Istanta.Controllers
                             {
                                 if (overwriteOption)
                                 {
-                                    //Dato che è entrata in sync, mi limito a selezionarla
-                                    ArticoliFoto? fotoIstanta = this.ctx.ArticoliFotos.Include(inc => inc.IdArticoloNavigation).Where(s => s.Id == syF.id).FirstOrDefault();
-
-                                    //Se la post produzione è flaggata
-                                    if (ext_post_lavorazione != null && ext_post_lavorazione.Length > 0)
-                                    {
-                                        //Controlliamo se si tratta di un grezzo
-                                        string filename = fotoIstanta!.NomeReale;
-                                        string fileExt = Path.GetExtension(filename);
-
-                                        if (!ext_post_lavorazione.Contains(fileExt))
-                                        {
-                                            //Questo file è un file grezzo per cui siccome esisteva già e NON è selezionato ALLORA vediamo se esiste il fle post prodotto
-                                            foreach (string ppExt in ext_post_lavorazione)
-                                            {
-                                                string filePostProd = filename.Replace(fileExt, ppExt);
-                                                ArticoliFoto? afPP = this.ctx.ArticoliFotos.Where(f => f.IdArticolo == fotoIstanta.IdArticolo && f.NomeReale == filePostProd).FirstOrDefault();
-                                                if (afPP != null)
-                                                {
-                                                    ////Va attivato lui al suo posto
-                                                    fotoIstanta = afPP;
-                                                    break;
-
-                                                }
-                                            }
-                                        }
-
-                                    }
-
-                                    //fotoIstanta.DataModifica = DateTime.Now;
-                                    //fotoIstanta.Attiva = true;
-                                    //fotoIstanta.StatoSelezione = (Byte)StatoSelezioneFoto.Primaria;
-
+                                    //TASK-2c8e7046: il file va con l'id della SUA riga. Prima, per un grezzo con la post
+                                    //produzione omonima, partiva con l'id della riga del psd: la registrazione scriveva nome,
+                                    //guid e hash del jpg sulla riga del psd, e il psd spariva dall'archivio. Quale foto
+                                    //resta in uso lo decide ConsolidaSelezione (FotoCheDevonoPrevalere): un grezzo invariato
+                                    //lascia in uso la sua post produzione.
                                     string pathFile = Path.Combine(extract_sync_path, syF.zipDirOrigin);
                                     var filepath = Path.Combine(pathFile, syF.filename);
 
@@ -1254,7 +1101,7 @@ namespace Istanta.Controllers
                                         Id = "0",
                                         FileHash = syF.md5,
                                         FileName = syF.filename,
-                                        IdRef = fotoIstanta!.Id.ToString(),//syF.id.ToString(),
+                                        IdRef = syF.id.ToString(),
                                         Size = 0
                                     });
 
@@ -1332,6 +1179,18 @@ namespace Istanta.Controllers
                                     {
 
                                         fotoIstanta = this.ctx.ArticoliFotos.Include(inc=>inc.IdArticoloNavigation).Where(s => s.Id == idRef).FirstOrDefault();
+
+                                        //TASK-2c8e7046: si riscrive solo la riga di questo file (stesso articolo, stesso nome o
+                                        //stesso contenuto), mai quella di un'altra foto: la riga del psd riscritta con il jpg
+                                        //faceva sparire il psd. Una riga che non corrisponde resta com'e' e il file non risulta
+                                        //sincronizzato.
+                                        if (!RigaDaAggiornare(fotoIstanta, f.FileName, syncDetail.md5, syncDetail.idArticolo))
+                                        {
+                                            _logger.LogError("SyncPacchettoFoto: la riga {IdRef} non corrisponde al file {File}, non aggiornata", idRef, f.FileName);
+                                            syncDetail.details = $"Foto non registrata: la riga {idRef} dell'archivio non corrisponde a {f.FileName}";
+                                            continue;
+                                        }
+
                                         fotoIstanta!.GuidId = f.Id!;
                                         fotoIstanta.PathFoto= f.FileName!;
                                         fotoIstanta.NomeReale = f.FileName!;
@@ -1340,10 +1199,10 @@ namespace Istanta.Controllers
                                         fotoIstanta.Attiva = true;
                                         fotoIstanta.StatoSelezione = (Byte)StatoSelezioneFoto.Primaria;
 
-                                        //Il guid nuovo puo' essere gia' su un'altra riga dell'articolo nello stesso ambito.
-                                        var fotoStessoGuid = this.ctx.ArticoliFotos.Where(s => s.IdArticolo == fotoIstanta.IdArticolo && s.GuidId == f.Id).ToList();
-                                        this.ctx.ArticoliFotos.RemoveRange(RegistroFotoArticolo.CopieDi(fotoStessoGuid, fotoIstanta));
-
+                                        //TASK-2c8e7046: il sync non cancella righe dell'archivio. Qui si toglievano le altre
+                                        //righe dell'articolo con lo stesso guid come copie: Olimpo deduplica per MD5, e
+                                        //insieme alla riga sbagliata ha cancellato una foto vera. Un doppione si sistema a
+                                        //mano, una foto cancellata no.
                                         this.ctx.SaveChanges();
 
                                         //registraAttivitaDiSyncFoto(0, fotoIstanta.IdArticoloNavigation.Codice + " ID: "  + idRef, "SyncPacchettoFoto_fotoChanged", tipoOperazione.syncPacchettoFoto);
@@ -1525,11 +1384,16 @@ namespace Istanta.Controllers
         /// (estensione fra quelle date), altrimenti l'ultima nello zip. Le foto arrivano nell'ordine dello
         /// zip, tutte quelle della scansione: la pagina le sincronizza a blocchi di 20 e solo quelle
         /// selezionabili, e nessun blocco vede l'articolo intero. Gli articoli senza foto registrate non ci sono.
+        /// TASK-2c8e7046: con fotoInArchivio (le foto degli articoli coinvolti), se vince un grezzo invariato
+        /// (daPostProdurre falso: la sua post produzione e' ancora buona) e l'articolo ha in archivio la post
+        /// produzione omonima, resta in uso quella, anche se non e' nel pacchetto: il grezzo e' solo la firma.
+        /// Un grezzo nuovo o cambiato (daPostProdurre vero) vince: la post produzione va rifatta.
         /// </summary>
-        public static List<SyncFile> FotoCheDevonoPrevalere(IEnumerable<SyncFile> files, IEnumerable<string> estensioniPostProduzione)
+        public static List<SyncFile> FotoCheDevonoPrevalere(IEnumerable<SyncFile> files, IEnumerable<string> estensioniPostProduzione, IEnumerable<ArticoliFoto>? fotoInArchivio = null)
         {
             string[] post = (estensioniPostProduzione ?? Enumerable.Empty<string>()).ToArray();
-            bool postProdotta(SyncFile f) => post.Any(e => string.Equals(Path.GetExtension(f.filename ?? ""), e, StringComparison.OrdinalIgnoreCase));
+            bool postProdotta(SyncFile f) => FotoPostProdotta(f.filename, post);
+            List<ArticoliFoto> archivio = (fotoInArchivio ?? Enumerable.Empty<ArticoliFoto>()).Where(a => a != null).ToList();
             bool inArchivio(SyncFile f) => f.id > 0 && (f.stato == StatoSyncFile.Synced || f.stato == StatoSyncFile.AlreadyExist
                 || f.stato == StatoSyncFile.AlreadyExistButNotSelected || f.stato == StatoSyncFile.SyncableAsOverwrite);
 
@@ -1548,9 +1412,148 @@ namespace Istanta.Controllers
                 {
                     continue;
                 }
-                risultato.Add(candidate.LastOrDefault(postProdotta) ?? candidate.Last());
+                SyncFile vince = candidate.LastOrDefault(postProdotta) ?? candidate.Last();
+                if (!postProdotta(vince) && !vince.daPostProdurre)
+                {
+                    ArticoliFoto? postProduzione = PostProduzioneDi(vince.filename, archivio.Where(a => a.IdArticolo == articolo.Key), post);
+                    if (postProduzione != null)
+                    {
+                        vince = new SyncFile
+                        {
+                            id = postProduzione.Id,
+                            idArticolo = articolo.Key,
+                            filename = postProduzione.NomeReale ?? "",
+                            tipo = TipoFoto.Foto,
+                            stato = StatoSyncFile.AlreadyExist
+                        };
+                    }
+                }
+                risultato.Add(vince);
             }
             return risultato;
+        }
+
+        /// <summary>TASK-2c8e7046: se il nome ha un'estensione di post produzione, senza distinguere le maiuscole.</summary>
+        public static bool FotoPostProdotta(string? nomeFile, IEnumerable<string> estensioniPostProduzione)
+        {
+            string estensione = Path.GetExtension(nomeFile ?? "");
+            return estensione != "" && (estensioniPostProduzione ?? Enumerable.Empty<string>())
+                .Any(e => string.Equals(estensione, e, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// TASK-2c8e7046: la post produzione di un grezzo fra le foto dell'articolo: la foto del prodotto
+        /// dell'ambito generale con lo stesso nome senza estensione, senza distinguere le maiuscole, e
+        /// un'estensione di post produzione; la piu' recente se ce n'e' piu' d'una. Null se non c'e'.
+        /// </summary>
+        public static ArticoliFoto? PostProduzioneDi(string? nomeGrezzo, IEnumerable<ArticoliFoto>? fotoDellArticolo, IEnumerable<string> estensioniPostProduzione)
+        {
+            string radice = Path.GetFileNameWithoutExtension((nomeGrezzo ?? "").Trim());
+            if (radice == "")
+            {
+                return null;
+            }
+            string[] post = (estensioniPostProduzione ?? Enumerable.Empty<string>()).ToArray();
+            return (fotoDellArticolo ?? Enumerable.Empty<ArticoliFoto>())
+                .Where(f => f != null && (!f.Tipo.HasValue || f.Tipo == (byte)TipoFoto.Foto))
+                .Where(f => string.IsNullOrWhiteSpace(f.Area) && string.IsNullOrWhiteSpace(f.Canale))
+                .Where(f => FotoPostProdotta(f.NomeReale, post))
+                .Where(f => string.Equals(Path.GetFileNameWithoutExtension((f.NomeReale ?? "").Trim()), radice, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(f => f.DataModifica)
+                .FirstOrDefault();
+        }
+
+        /// <summary>
+        /// TASK-2c8e7046: se la registrazione di un file restituito da Olimpo puo' riscrivere questa riga
+        /// dell'archivio: deve essere dell'articolo del file e avere il suo nome, senza distinguere le
+        /// maiuscole, o il suo stesso contenuto. Una riga di un'altra foto (il psd per un jpg) non si tocca.
+        /// </summary>
+        public static bool RigaDaAggiornare(ArticoliFoto? riga, string? nomeFile, string? md5, long idArticolo)
+        {
+            if (riga == null)
+            {
+                return false;
+            }
+            if (idArticolo > 0 && riga.IdArticolo != idArticolo)
+            {
+                return false;
+            }
+            bool stessoNome = !string.IsNullOrWhiteSpace(nomeFile)
+                && string.Equals((riga.NomeReale ?? "").Trim(), nomeFile.Trim(), StringComparison.OrdinalIgnoreCase);
+            bool stessoContenuto = !string.IsNullOrWhiteSpace(md5) && !string.IsNullOrWhiteSpace(riga.Hash)
+                && string.Equals(riga.Hash.Trim(), md5.Trim(), StringComparison.OrdinalIgnoreCase);
+            return stessoNome || stessoContenuto;
+        }
+
+        /// <summary>TASK-2c8e7046: l'esito della scansione di una foto rispetto alla post produzione.</summary>
+        public sealed record EsitoScansionePostProduzione(StatoSyncFile Stato, string? Dettagli, bool DaPostProdurre);
+
+        /// <summary>
+        /// TASK-2c8e7046: per una foto del prodotto trovata in archivio o nuova, se e' grezza o post prodotta e
+        /// se e' da post produrre, con lo stato e il testo del report. Dettagli null lascia il testo della
+        /// scansione. Un grezzo nuovo o cambiato e' sempre da post produrre, e se c'e' la sua post produzione
+        /// il report dice che va rifatta. Un grezzo invariato con la sua post produzione non lo e': se la post
+        /// produzione non e' in uso il grezzo e' "non selezionato", e sincronizzandolo torna in uso la post
+        /// produzione (FotoCheDevonoPrevalere). Le foto extra (loghi, bollini...) non sono mai da post produrre.
+        /// Pura: le foto dell'articolo arrivano gia' lette.
+        /// </summary>
+        public static EsitoScansionePostProduzione EsitoPostProduzione(string? nomeFile, StatoSyncFile stato, TipoFoto tipo,
+            ArticoliFoto? fotoTrovata, IEnumerable<ArticoliFoto>? fotoDellArticolo, string? codiceArticolo, IEnumerable<string> estensioniPostProduzione)
+        {
+            string nome = nomeFile ?? "";
+            string articolo = codiceArticolo ?? "";
+            string[] post = (estensioniPostProduzione ?? Enumerable.Empty<string>()).ToArray();
+            List<ArticoliFoto> foto = (fotoDellArticolo ?? Enumerable.Empty<ArticoliFoto>()).Where(f => f != null).ToList();
+            bool nonInUso(ArticoliFoto f) => foto.Any(a => a.DataModifica > f.DataModifica);
+            bool fotoDelProdotto = tipo == TipoFoto.Foto
+                && (fotoTrovata == null || !fotoTrovata.Tipo.HasValue || fotoTrovata.Tipo == (byte)TipoFoto.Foto);
+            bool grezza = fotoDelProdotto && !FotoPostProdotta(nome, post);
+
+            if (stato == StatoSyncFile.AlreadyExist)
+            {
+                if (fotoTrovata == null)
+                {
+                    return new EsitoScansionePostProduzione(stato, null, false);
+                }
+                if (!grezza)
+                {
+                    return nonInUso(fotoTrovata)
+                        ? new EsitoScansionePostProduzione(StatoSyncFile.AlreadyExistButNotSelected, $"Foto {nome} non selezionata. Articolo: {articolo}", false)
+                        : new EsitoScansionePostProduzione(stato, $"Foto {nome} già selezionata. Articolo: {articolo}", false);
+                }
+
+                ArticoliFoto? postProduzione = PostProduzioneDi(nome, foto, post);
+                if (postProduzione != null)
+                {
+                    return nonInUso(postProduzione)
+                        ? new EsitoScansionePostProduzione(StatoSyncFile.AlreadyExistButNotSelected,
+                            $"Grezzo {nome} invariato: la sua post produzione {postProduzione.NomeReale} non è in uso. Sincronizzando il grezzo torna in uso {postProduzione.NomeReale}. Articolo: {articolo}", false)
+                        : new EsitoScansionePostProduzione(stato,
+                            $"Grezzo {nome} invariato: in uso la sua post produzione {postProduzione.NomeReale}. Articolo: {articolo}", false);
+                }
+
+                return nonInUso(fotoTrovata)
+                    ? new EsitoScansionePostProduzione(StatoSyncFile.AlreadyExistButNotSelected, $"Foto grezza (non ancora post prodotta) {nome} non selezionata. Articolo: {articolo}", true)
+                    : new EsitoScansionePostProduzione(stato, $"Foto grezza (non ancora post prodotta) {nome} già selezionata. Articolo: {articolo}", true);
+            }
+
+            if (stato == StatoSyncFile.SyncableAsOverwrite || stato == StatoSyncFile.SyncableAsNew)
+            {
+                if (!grezza)
+                {
+                    return new EsitoScansionePostProduzione(stato, null, false);
+                }
+                ArticoliFoto? postProduzione = PostProduzioneDi(nome, foto, post);
+                if (postProduzione != null)
+                {
+                    string cosa = stato == StatoSyncFile.SyncableAsNew ? "Nuovo grezzo" : "Grezzo cambiato";
+                    return new EsitoScansionePostProduzione(stato,
+                        $"{cosa} {nome}: la post produzione {postProduzione.NomeReale} va rifatta. Articolo: {articolo}", true);
+                }
+                return new EsitoScansionePostProduzione(stato, null, true);
+            }
+
+            return new EsitoScansionePostProduzione(stato, null, false);
         }
 
         /// <summary>
@@ -1593,8 +1596,10 @@ namespace Istanta.Controllers
         /// a FotoCheDevonoPrevalere quale foto restera' in uscita per ogni articolo: la stessa regola di
         /// ConsolidaSelezione, cosi' l'anteprima non dice una cosa e il sync ne fa un'altra. Gli esiti sono
         /// nell'ordine delle foto. Pura: niente database.
+        /// TASK-2c8e7046: con fotoInArchivio vale anche la regola del grezzo invariato, che lascia in uso la sua
+        /// post produzione: le foto dell'articolo che partono non diventano selezionate e l'esito dice quale resta.
         /// </summary>
-        public static List<string> EsitiDopoSync(IList<FotoInAnteprima> files, IEnumerable<string> estensioniPostProduzione)
+        public static List<string> EsitiDopoSync(IList<FotoInAnteprima> files, IEnumerable<string> estensioniPostProduzione, IEnumerable<ArticoliFoto>? fotoInArchivio = null)
         {
             var elenco = files ?? new List<FotoInAnteprima>();
             //Le foto nuove che partono non hanno ancora un id, e FotoCheDevonoPrevalere considera in archivio
@@ -1605,10 +1610,16 @@ namespace Istanta.Controllers
                 idArticolo = f?.idArticolo ?? 0,
                 tipo = f?.tipo ?? TipoFoto.Foto,
                 id = f == null ? 0 : (f.id > 0 ? f.id : (f.sincronizza ? long.MaxValue - i : 0)),
-                stato = f == null ? StatoSyncFile.None : (f.sincronizza ? StatoSyncFile.Synced : f.stato)
+                stato = f == null ? StatoSyncFile.None : (f.sincronizza ? StatoSyncFile.Synced : f.stato),
+                daPostProdurre = f?.daPostProdurre ?? false
             }).ToList();
-            var prevalenti = FotoCheDevonoPrevalere(simulate, estensioniPostProduzione);
+            var prevalenti = FotoCheDevonoPrevalere(simulate, estensioniPostProduzione, fotoInArchivio);
             var articoliCoinvolti = prevalenti.Select(p => p.idArticolo).ToHashSet();
+            //Le post produzioni in archivio che restano in uso al posto di un grezzo del pacchetto.
+            var inUsoFuoriDalPacchetto = prevalenti
+                .Where(p => !simulate.Any(s => ReferenceEquals(s, p)))
+                .GroupBy(p => p.idArticolo)
+                .ToDictionary(g => g.Key, g => g.First());
 
             bool nuova(StatoSyncFile s) => s == StatoSyncFile.Syncable || s == StatoSyncFile.SyncableAsNew;
             var esiti = new List<string>();
@@ -1623,6 +1634,12 @@ namespace Istanta.Controllers
                 if (prevalenti.Any(p => ReferenceEquals(p, simulate[i])))
                 {
                     esiti.Add(f.stato == StatoSyncFile.AlreadyExist ? "Resta selezionata" : "Diverrà selezionata");
+                    continue;
+                }
+                if (f.tipo == TipoFoto.Foto && (f.sincronizza || f.stato == StatoSyncFile.AlreadyExist)
+                    && inUsoFuoriDalPacchetto.TryGetValue(f.idArticolo, out SyncFile? inUso))
+                {
+                    esiti.Add($"Non selezionata: in uso {inUso.filename}");
                     continue;
                 }
                 if (f.sincronizza)
@@ -1655,9 +1672,28 @@ namespace Istanta.Controllers
         /// </summary>
         [HttpPut]
         [Route("SyncFoto/AnteprimaSync")]
-        public IActionResult AnteprimaSync([FromBody] AnteprimaSyncRequest req)
+        public async Task<IActionResult> AnteprimaSync([FromBody] AnteprimaSyncRequest req)
         {
-            return Ok(new { esiti = EsitiDopoSync(req?.files ?? new List<FotoInAnteprima>(), EstensioniPostProduzione(ext_post_lavorazione)) });
+            List<FotoInAnteprima> files = req?.files ?? new List<FotoInAnteprima>();
+            //TASK-2c8e7046: le foto in archivio degli articoli, per la regola del grezzo invariato.
+            List<ArticoliFoto> fotoInArchivio = await FotoInArchivioDegliArticoli(files.Where(f => f != null).Select(f => f.idArticolo));
+            return Ok(new { esiti = EsitiDopoSync(files, EstensioniPostProduzione(ext_post_lavorazione), fotoInArchivio) });
+        }
+
+        /// <summary>
+        /// TASK-2c8e7046: le foto del prodotto post prodotte degli articoli indicati, per FotoCheDevonoPrevalere:
+        /// sola lettura, una query.
+        /// </summary>
+        private async Task<List<ArticoliFoto>> FotoInArchivioDegliArticoli(IEnumerable<long> idArticoli)
+        {
+            List<long> ids = (idArticoli ?? Enumerable.Empty<long>()).Where(id => id > 0).Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return new List<ArticoliFoto>();
+            }
+            string[] post = EstensioniPostProduzione(ext_post_lavorazione);
+            List<ArticoliFoto> foto = await this.ctx.ArticoliFotos.AsNoTracking().Where(f => ids.Contains(f.IdArticolo)).ToListAsync();
+            return foto.Where(f => FotoPostProdotta(f.NomeReale, post)).ToList();
         }
 
         /// <summary>
@@ -1674,7 +1710,10 @@ namespace Istanta.Controllers
         {
             try
             {
-                List<SyncFile> prevalenti = FotoCheDevonoPrevalere(op?.files ?? new List<SyncFile>(), EstensioniPostProduzione(ext_post_lavorazione));
+                List<SyncFile> files = op?.files ?? new List<SyncFile>();
+                //TASK-2c8e7046: un grezzo invariato lascia in uso la sua post produzione in archivio.
+                List<ArticoliFoto> fotoInArchivio = await FotoInArchivioDegliArticoli(files.Where(f => f != null).Select(f => f.idArticolo));
+                List<SyncFile> prevalenti = FotoCheDevonoPrevalere(files, EstensioniPostProduzione(ext_post_lavorazione), fotoInArchivio);
                 if (prevalenti.Count == 0)
                 {
                     return Ok(new { consolidate = 0 });
