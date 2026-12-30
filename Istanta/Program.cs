@@ -325,7 +325,13 @@ app.UseRouting();
 
 //TASK-bd956007: external_source, imported_files ed exported_files solo con la sessione Istanta,
 //ficoContexts ed external_lib mai via HTTP. Vedi MiddleWare/ProtezioneFileStatici.cs.
-ProtezioneFileStatici.Configura(app, app.Environment.WebRootFileProvider, app.Environment.WebRootPath);/* new StaticFileOptions
+//TASK-214d1ddc: exported_files e imported_files dalle cartelle configurate, che in Docker sono sotto /data.
+ProtezioneFileStatici.Configura(app, app.Environment.WebRootFileProvider, app.Environment.WebRootPath,
+    new Dictionary<string, string?>
+    {
+        ["exported_files"] = app.Services.GetRequiredService<IOptions<PathOperationExport>>().Value.path,
+        ["imported_files"] = app.Services.GetRequiredService<IOptions<PathOperationImport>>().Value.path
+    });/* new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
