@@ -1,8 +1,8 @@
 {
-  "testMode": false,
-  "olimpoIp": "",
-  "olimpoIpTestMode": "",
-  "istantaIp": "",
-  "istantaIpTestMode": "",
+  "server": [
+    { "active": true, "olimpoIp": "", "istantaIp": "", "flag": "" },
+    { "active": false, "olimpoIp": "", "istantaIp": "", "flag": "staging" },
+    { "active": false, "olimpoIp": "", "istantaIp": "", "flag": "local" }
+  ],
   "custom": "Agenzie/__CLIENTE__/custom.js"
 }

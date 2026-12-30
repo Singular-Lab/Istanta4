@@ -141,6 +141,88 @@ test("indexNew carica il cliente dalla catena e si ferma se manca qualcosa", () 
     assert.ok(carica < indexNew.indexOf("require('./XMLHttpRequestClient')"));
 });
 
+/* ---- TASK-cf93aa0e: il server di riferimento ---- */
+
+const PRODUZIONE = { olimpoIp: "https://olimpo.prod/foto/", istantaIp: "https://istanta.prod/", flag: "", active: false };
+const STAGING = { olimpoIp: "https://olimpo.staging/foto/", istantaIp: "https://istanta.staging/", flag: "staging", active: false };
+const LOCALE = { olimpoIp: "http://192.168.0.2:13300/olimpo/foto/", istantaIp: "http://localhost:5078/", flag: "local", active: false };
+
+function conAttivo(...attivi) {
+    return { server: [PRODUZIONE, STAGING, LOCALE].map(v => Object.assign({}, v, { active: attivi.includes(v) })), custom: "Agenzie/Edro21/custom.js" };
+}
+
+test("vale l'unico server attivo dell'elenco, col suo flag", () => {
+    assert.deepStrictEqual(ConfigurazioneCliente.serverAttivo(conAttivo(PRODUZIONE)),
+        { istantaIp: PRODUZIONE.istantaIp, olimpoIp: PRODUZIONE.olimpoIp, flag: "", testMode: false });
+    assert.deepStrictEqual(ConfigurazioneCliente.serverAttivo(conAttivo(STAGING)),
+        { istantaIp: STAGING.istantaIp, olimpoIp: STAGING.olimpoIp, flag: "staging", testMode: false });
+    assert.deepStrictEqual(ConfigurazioneCliente.serverAttivo(conAttivo(LOCALE)),
+        { istantaIp: LOCALE.istantaIp, olimpoIp: LOCALE.olimpoIp, flag: "local", testMode: true });
+});
+
+test("solo local fa da copia di sviluppo: lo staging resta un server controllato", () => {
+    assert.strictEqual(ConfigurazioneCliente.serverAttivo(conAttivo(STAGING)).testMode, false);
+    const maiuscolo = { server: [Object.assign({}, LOCALE, { flag: " Local ", active: true })] };
+    assert.deepStrictEqual(ConfigurazioneCliente.serverAttivo(maiuscolo), { istantaIp: LOCALE.istantaIp, olimpoIp: LOCALE.olimpoIp, flag: "Local", testMode: true });
+});
+
+test("piu' server attivi bloccano il Plugin e chiedono di correggere l'ipconfig", () => {
+    const esito = ConfigurazioneCliente.serverAttivo(conAttivo(PRODUZIONE, STAGING));
+    assert.strictEqual(esito.errore,
+        "sono stati specificati piu' indirizzi di riferimento (https://istanta.prod/, staging). Correggere l'ipconfig e ricaricare il Plugin.");
+    assert.strictEqual(esito.istantaIp, undefined);
+});
+
+test("active vale solo se e' true: \"true\" o 1 non attivano", () => {
+    const quasi = { server: [Object.assign({}, PRODUZIONE, { active: "true" }), Object.assign({}, STAGING, { active: 1 })] };
+    assert.match(ConfigurazioneCliente.serverAttivo(quasi).errore, /^nessun indirizzo di riferimento ha "active": true\. Correggere l'ipconfig e ricaricare il Plugin\.$/);
+});
+
+test("un elenco vuoto, non elenco o con la voce attiva senza istantaIp non vale", () => {
+    for (const server of [[], {}, "https://istanta/"]) {
+        assert.match(ConfigurazioneCliente.serverAttivo({ server }).errore, /"server" deve essere un elenco/, JSON.stringify(server));
+    }
+    const senza = { server: [Object.assign({}, STAGING, { istantaIp: " ", active: true })] };
+    assert.match(ConfigurazioneCliente.serverAttivo(senza).errore, /l'indirizzo di riferimento attivo \(staging\) non ha istantaIp/);
+});
+
+test("il formato di prima funziona come prima", () => {
+    const vecchio = { testMode: false, olimpoIp: "o", olimpoIpTestMode: "ot", istantaIp: "i", istantaIpTestMode: "it", custom: "Agenzie/Edro21/custom.js" };
+    assert.deepStrictEqual(ConfigurazioneCliente.serverAttivo(vecchio), { istantaIp: "i", olimpoIp: "o", flag: "", testMode: false });
+    assert.deepStrictEqual(ConfigurazioneCliente.serverAttivo(Object.assign({}, vecchio, { testMode: true })),
+        { istantaIp: "it", olimpoIp: "ot", flag: "testmode", testMode: true });
+    //Senza testMode, o con un valore che non e' true, si resta in produzione; le chiavi mancanti sono vuote.
+    assert.deepStrictEqual(ConfigurazioneCliente.serverAttivo({ testMode: "true", istantaIp: "i" }), { istantaIp: "i", olimpoIp: "", flag: "", testMode: false });
+});
+
+test("con l'elenco le chiavi del formato di prima non contano", () => {
+    const misto = Object.assign(conAttivo(STAGING), { testMode: true, istantaIpTestMode: "http://vecchio/" });
+    assert.strictEqual(ConfigurazioneCliente.serverAttivo(misto).istantaIp, STAGING.istantaIp);
+    assert.strictEqual(ConfigurazioneCliente.serverAttivo(misto).flag, "staging");
+});
+
+test("carica restituisce il server attivo, e con piu' server attivi si ferma prima del custom", () => {
+    const buono = richiedi(catenaEdro({ "Agenzie/Edro21/ipconfig.json": conAttivo(STAGING) }));
+    assert.strictEqual(ConfigurazioneCliente.carica(buono).server.flag, "staging");
+    assert.strictEqual(ConfigurazioneCliente.carica(richiedi(catenaEdro())).server.istantaIp, "http://istanta/");
+
+    const doppio = richiedi(catenaEdro({ "Agenzie/Edro21/ipconfig.json": conAttivo(STAGING, LOCALE) }));
+    const esito = ConfigurazioneCliente.carica(doppio);
+    assert.strictEqual(esito.errore,
+        "plugin/Agenzie/Edro21/ipconfig.json: sono stati specificati piu' indirizzi di riferimento (staging, local). Correggere l'ipconfig e ricaricare il Plugin.");
+    assert.deepStrictEqual(doppio.chiesti, ["clienteAttivo.json", "Agenzie/Edro21/ipconfig.json"]);
+});
+
+test("indexNew prende indirizzi, testMode e la scritta in fondo dal server attivo", () => {
+    const indexNew = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
+    assert.match(indexNew, /const serverDiRiferimento = configurazioneCliente\.server;/);
+    assert.match(indexNew, /const testMode = serverDiRiferimento\.testMode;/);
+    assert.match(indexNew, /const olimpoIp = serverDiRiferimento\.olimpoIp;/);
+    assert.match(indexNew, /const istantaIp = serverDiRiferimento\.istantaIp;/);
+    assert.match(indexNew, /\$\("#versionePlugin"\)\.text\("Istanta v\. " \+ versione \+ \(serverDiRiferimento\.flag !== "" \? " - \(" \+ serverDiRiferimento\.flag \+ "\)" : ""\)\);/);
+    assert.doesNotMatch(indexNew, /ipconfig\.(testMode|istantaIp|olimpoIp)/);
+});
+
 /* ---- il modello ---- */
 
 const MODELLO = path.join(CARTELLA_PLUGIN, "Agenzie", "ipconfig.template.json");
@@ -148,13 +230,18 @@ const MODELLO = path.join(CARTELLA_PLUGIN, "Agenzie", "ipconfig.template.json");
 test("il modello neutro ha le voci che il Plugin legge, senza indirizzi, e sta in git", () => {
     const modello = JSON.parse(fs.readFileSync(MODELLO, "utf8"));
 
-    for (const voce of ["testMode", "olimpoIp", "olimpoIpTestMode", "istantaIp", "istantaIpTestMode", "custom"]) {
-        assert.ok(voce in modello, voce);
+    //TASK-cf93aa0e: il modello e' nel formato nuovo, l'elenco dei server, con la sola produzione
+    //attiva. Senza indirizzi il Plugin non parte: chi monta il cliente deve scriverli.
+    assert.deepStrictEqual(Object.keys(modello).sort(), ["custom", "server"]);
+    assert.deepStrictEqual(modello.server.map(v => v.flag), ["", "staging", "local"]);
+    assert.deepStrictEqual(modello.server.map(v => v.active), [true, false, false]);
+    for (const voce of modello.server) {
+        //active per primo: e' il campo che si cambia per passare da un server all'altro.
+        assert.deepStrictEqual(Object.keys(voce), ["active", "olimpoIp", "istantaIp", "flag"]);
+        assert.strictEqual(voce.istantaIp, "");
+        assert.strictEqual(voce.olimpoIp, "");
     }
-    assert.strictEqual(modello.testMode, false);
-    for (const voce of ["olimpoIp", "olimpoIpTestMode", "istantaIp", "istantaIpTestMode"]) {
-        assert.strictEqual(modello[voce], "", voce);
-    }
+    assert.match(ConfigurazioneCliente.serverAttivo(modello).errore, /non ha istantaIp/);
     assert.strictEqual(modello.custom, "Agenzie/__CLIENTE__/custom.js");
 
     const gitignore = fs.readFileSync(path.join(RADICE, ".gitignore"), "utf8").replace(/\r/g, "").split("\n");
