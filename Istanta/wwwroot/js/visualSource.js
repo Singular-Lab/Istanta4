@@ -8,6 +8,9 @@
    La configurazione si crea da Fidelity Promotion, che la propaga qui.
 
    Uso:  new VisualSource('contentVisual').mostra('ACPV');
+         mostra accetta una funzione, chiamata a vista disegnata (o con il file mancante).
+   TASK-65cf0dd0: nella vista ACPV, subito sotto la tabella delle combinazioni, c'e' il contenitore
+   vuoto #visualACPVDopoCombinazioni: la pagina Aree/Canali ci monta il traduttore aree/canali.
    Sorgenti ammesse: ACPV | Formati | NamingConvention | TipiDiExport   */
 
 class VisualSource {
@@ -72,8 +75,9 @@ class VisualSource {
 
     /* ---------- ingresso ---------- */
 
-    mostra(sorgente) {
+    mostra(sorgente, dopo) {
         const me = this;
+        const fatto = function () { if (typeof dopo === 'function') { dopo(); } };
         me.container.innerHTML = '<div class="text-muted py-4">Caricamento…</div>';
 
         // I tipi di export citano una naming convention: la carico per mostrarne il nome.
@@ -91,6 +95,7 @@ class VisualSource {
                         me.errore('errore nel disegnare la vista: ' + e.message);
                         if (window.console) { console.error(e); }
                     }
+                    fatto();
                 });
             })
             .fail(function () {
@@ -99,6 +104,7 @@ class VisualSource {
                   + 'Questa configurazione non è ancora stata definita per il cliente.<br>'
                   + '<small class="text-muted">Il file <code>Source' + VisualSource.esc(sorgente)
                   + '.json</code> non esiste nella cartella del cliente.</small></div>';
+                fatto();
             });
     }
 
@@ -141,6 +147,7 @@ class VisualSource {
            + '<div class="col-lg-7 mb-4">' + this.elenco('Canali', canali) + '</div>'
            + '</div>';
         h += this.matrice(aree, canali, comb);
+        h += '<div id="visualACPVDopoCombinazioni"></div>';
         if (pv.length > 0) { h += this.puntiVendita(pv, comb, aree, canali); }
         h += VisualSource.nota();
 

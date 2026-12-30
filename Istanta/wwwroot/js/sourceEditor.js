@@ -1,6 +1,10 @@
 ﻿class ExternalSourceEditor {
 
-    constructor() {
+    //TASK-65cf0dd0: opzioni, facoltative, per un secondo editor nella stessa pagina (la sezione del
+    //traduttore aree/canali): editorId e' il contenitore dell'editor, contenitoreAvvisi dove va l'avviso
+    //del file mancante, azioneSalva la chiamata del controller. Senza, tutto resta come prima.
+    constructor(opzioni = null) {
+        this.opzioni = Object.assign({ editorId: 'editor', contenitoreAvvisi: 'contentSource', azioneSalva: 'salvaSourceJsonCode' }, opzioni || {});
         this.editorInstance = null;
         this.editorContainer = null;
         this.sourceUri = null;
@@ -24,7 +28,7 @@
         this.initialized = true;
 
         this.sourceUri = sourceUri;//
-        this.editorContainer = document.getElementById('editor');
+        this.editorContainer = document.getElementById(this.opzioni.editorId);
 
         this.editorContainer.style.display = 'block';
         let me = this;  
@@ -55,7 +59,7 @@
 
 
         }).fail(function (jqxhr, textStatus, error) {
-            $("#contentSource").append('<div class="alert alert-warning" role="alert"><strong>Attenzione</strong>: Nessuna file ' + me.sourceUri + ' trovato</div>');
+            $("#" + me.opzioni.contenitoreAvvisi).append('<div class="alert alert-warning" role="alert"><strong>Attenzione</strong>: Nessuna file ' + me.sourceUri + ' trovato</div>');
             console.error('Errore nel caricamento del file:', textStatus, error);
             hideLoading();
             // qui puoi gestire il caso in cui il file non esista o dia errore
@@ -93,7 +97,7 @@
             //Valido
             //si puo procedere con il salvataggio
 
-            Call.doWithLargePayload(scope, "salvaSourceJsonCode", "PUT", Object.assign({ jsoncode: minifiedJson, origin: this.sourceUri }, extra || {}), this,
+            Call.doWithLargePayload(scope, this.opzioni.azioneSalva, "PUT", Object.assign({ jsoncode: minifiedJson, origin: this.sourceUri }, extra || {}), this,
                 function (result, sender) {
                     if (result.esito) {
                         console.log("Salvataggio effettuato con successo");

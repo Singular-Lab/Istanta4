@@ -14,6 +14,7 @@
 <div class="container" id="container">
     <div id="contentVisual" class="pt-3">
         <div id="visualBody"></div>
+        <div id="traduttoreACInFondo"></div>
 
         @if (ViewBag.error != null)
         {
@@ -36,8 +37,9 @@
 </div>
 
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
-<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" type="text/javascript" src="~/js/sourceEditor.js"></script>
-<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/visualSource.js?v=1"></script>
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" type="text/javascript" src="~/js/sourceEditor.js?v=2"></script>
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/visualSource.js?v=2"></script>
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/traduttoreAC.js?v=1"></script>
 
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="https://unpkg.com/monaco-editor@latest/min/vs/loader.js"></script>
 
@@ -47,7 +49,12 @@
 
     function documentReady() {
 
-        new VisualSource("visualBody").mostra("ACPV");
+        //TASK-65cf0dd0: il traduttore aree/canali sotto la tabella delle combinazioni; senza aree o
+        //canali la tabella non c'e', e la sezione va in fondo alla vista.
+        new VisualSource("visualBody").mostra("ACPV", function () {
+            let dove = document.getElementById("visualACPVDopoCombinazioni") ? "visualACPVDopoCombinazioni" : "traduttoreACInFondo";
+            new SezioneTraduttoreAC(dove).monta();
+        });
 
         
         
