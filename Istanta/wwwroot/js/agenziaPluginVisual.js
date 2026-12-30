@@ -1617,7 +1617,9 @@ AgenziaPluginVisual.AREE = [
         fotoDaTracciato: oggetto([
             campo("campi", "Campi del tracciato con la foto", listaTesti), campo("estensioniPreferite", "Estensioni preferite", listaTesti),
             campo("cambioSoloPerLavorazione", "L'operatore la cambia solo per la lavorazione", sino),
-            campo("ereditaFotoDalPassato", "Una lavorazione senza scelte eredita la foto di una passata", sino)
+            campo("ereditaFotoDalPassato", "Una lavorazione senza scelte eredita la foto di una passata", sino),
+            campo("nonUsareFallback", "Se la foto della lista non è in archivio, la referenza esce senza foto", sino,
+                { aiuto: "No: si usa la foto scelta in archivio per l'articolo." })
         ]),
         loghiConTesto: tabella([campo("sigla", "Sigla del logo", testo), campo("keyInRecordInTracciato", "Campo del record", testo)]),
 
