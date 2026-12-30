@@ -66,6 +66,15 @@ public class DllAgenziaLibTests
     }
 
     [Fact]
+    public void La_dll_committata_legge_le_declinazioni_del_kit()
+    {
+        // TASK-266dc867: nel PoP ogni chiave di declinazione del kit (isSed, isFidelity) si legge dalla sua
+        // declinazione; con la DLL vecchia un kit con la sola declinazione Fidelity faceva cadere l'esportazione.
+        var dll = TrovaFile("Istanta/wwwroot/external_lib/AgenziaLib.dll");
+        Assert.Contains("Vale", MetodiDelTipoNellaDll(dll, "AgenziaLib", "DeclinazioniKitEdro21"));
+    }
+
+    [Fact]
     public void La_dll_committata_arrotonda_lo_sconto_di_B_e_B1()
     {
         // I20-1254: Istanta carica la DLL committata: senza ricompilarla lo sconto di B e B1 uscirebbe

@@ -197,6 +197,29 @@ namespace AgenziaLib
 
     }
 
+    /// TASK-266dc867: le declinazioni del kit di una lavorazione PoP (SeD, Fidelity). Una chiave vale quando
+    /// una declinazione del kit la porta con valore "true": il valore si legge dalla stessa declinazione in
+    /// cui si e' trovata la chiave. Prima isFidelity si leggeva dalla declinazione SeD: senza SeD l'esportazione
+    /// cadeva, con tutte e due prendeva il valore sbagliato.
+    public static class DeclinazioniKitEdro21
+    {
+        public const string ChiaveSed = "isSed";
+        public const string ChiaveFidelity = "isFidelity";
+
+        public static bool Vale(IEnumerable<FicoCombinazioniKitDeclinazione> declinazioni, string chiave)
+        {
+            if (declinazioni == null)
+            {
+                return false;
+            }
+            var proprieta = declinazioni
+                .Where(d => d != null && d.proprieta != null)
+                .Select(d => d.proprieta.FirstOrDefault(p => p != null && p.chiaveCompilata == chiave))
+                .FirstOrDefault(p => p != null);
+            return proprieta != null && proprieta.valore != null && proprieta.valore.ToLower() == "true";
+        }
+    }
+
     /// I20-1026: il formato Parmigiano Reggiano di Edro21, nella parte che decide il server.
     ///
     /// Una ref e' Parmigiano Reggiano quando lo dice la descrizione1, senza distinguere maiuscole e
@@ -13899,27 +13922,9 @@ Descrizione3.EndsWith("\r\n");
 
                 if (tipo_lavorazione == 2)
                 {
-                    var declSed = kit.declinazioni != null ? kit.declinazioni.Find(f => f.proprieta.Find(g => g.chiaveCompilata == "isSed") != null) : null;
-                    bool isSed = false;
-                    if (declSed != null && declSed.proprieta != null)
-                    {
-                        var valFounded = declSed.proprieta.Find(f => f.chiaveCompilata == "isSed");
-                        if (valFounded != null && valFounded.valore != null)
-                        {
-                            isSed = (valFounded.valore.ToLower() == "true");
-                        }
-                    }
-
-                    var declFid = kit.declinazioni != null ? kit.declinazioni.Find(f => f.proprieta.Find(g => g.chiaveCompilata == "isFidelity") != null) : null;
-                    bool isFid = false;
-                    if (declFid != null)
-                    {
-                        var valFounded = declSed.proprieta.Find(f => f.chiaveCompilata == "isFidelity");
-                        if (valFounded != null && valFounded.valore != null)
-                        {
-                            isFid = (valFounded.valore.ToLower() == "true");
-                        }
-                    }
+                    //TASK-266dc867: ogni chiave dalla sua declinazione (prima isFidelity si leggeva da quella SeD).
+                    bool isSed = DeclinazioniKitEdro21.Vale(kit.declinazioni, DeclinazioniKitEdro21.ChiaveSed);
+                    bool isFid = DeclinazioniKitEdro21.Vale(kit.declinazioni, DeclinazioniKitEdro21.ChiaveFidelity);
                     string nomeDelBaffo = sigla_formato;
                     if (tema == "convwow")
                     {
