@@ -182,6 +182,44 @@ public class FotoDaTracciatoEdro21Tests
     }
 
     [Fact]
+    public void Con_nonUsareFallback_la_foto_della_lista_assente_non_ripiega_sull_archivio()
+    {
+        var senzaRipiego = new AgenziaCustomPlugin_FotoDaTracciato { campi = { "nome_foto" }, nonUsareFallback = true };
+
+        Assert.False(FotoDaTracciato.RipiegoConsentito(senzaRipiego, chiaveDichiarata: true, fotoTrovata: false));
+    }
+
+    [Fact]
+    public void Con_nonUsareFallback_senza_foto_dichiarata_o_con_foto_trovata_vale_la_regola_di_sempre()
+    {
+        var senzaRipiego = new AgenziaCustomPlugin_FotoDaTracciato { campi = { "nome_foto" }, nonUsareFallback = true };
+
+        // NOME_FOTO vuoto: la scelta normale in archivio.
+        Assert.True(FotoDaTracciato.RipiegoConsentito(senzaRipiego, chiaveDichiarata: false, fotoTrovata: false));
+        // Foto della lista trovata: nessun ripiego da escludere.
+        Assert.True(FotoDaTracciato.RipiegoConsentito(senzaRipiego, chiaveDichiarata: true, fotoTrovata: true));
+    }
+
+    [Fact]
+    public void Senza_nonUsareFallback_la_foto_della_lista_assente_ripiega_come_prima()
+    {
+        Assert.True(FotoDaTracciato.RipiegoConsentito(Edro21, chiaveDichiarata: true, fotoTrovata: false));
+        Assert.True(FotoDaTracciato.RipiegoConsentito(null, chiaveDichiarata: true, fotoTrovata: false));
+    }
+
+    [Fact]
+    public void nonUsareFallback_si_legge_dal_SourceCustomPlugin_e_senza_chiave_vale_false()
+    {
+        var conChiave = JsonConvert.DeserializeObject<AgenziaCustomPlugin>(
+            "{\"fotoDaTracciato\":{\"campi\":[\"nome_foto\"],\"nonUsareFallback\":true}}")!.fotoDaTracciato;
+        var senzaChiave = JsonConvert.DeserializeObject<AgenziaCustomPlugin>(
+            "{\"fotoDaTracciato\":{\"campi\":[\"nome_foto\"]}}")!.fotoDaTracciato;
+
+        Assert.True(conChiave.nonUsareFallback);
+        Assert.False(senzaChiave.nonUsareFallback);
+    }
+
+    [Fact]
     public void Una_configurazione_senza_la_chiave_non_ha_foto_da_tracciato()
     {
         Assert.Null(JsonConvert.DeserializeObject<AgenziaCustomPlugin>("{\"nomeFotoPrimaria\":\"immagine\"}")!.fotoDaTracciato);

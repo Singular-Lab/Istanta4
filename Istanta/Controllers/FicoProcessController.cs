@@ -3989,20 +3989,36 @@ namespace Istanta.Controllers
                     }
                 }
 
-                if (!selezioneDaTracciatoDichiarata || !fotoDaTracciatoTrovata)
+                //TASK-eada749a: l'agenzia puo' escludere il ripiego (fotoDaTracciato.nonUsareFallback):
+                //la foto della lista non c'e' in archivio e la referenza esce senza foto.
+                bool ripiegoConsentito = Utility.FotoDaTracciato.RipiegoConsentito(configFotoDaTracciato, selezioneDaTracciatoDichiarata, fotoDaTracciatoTrovata);
+
+                if (!fotoDaTracciatoTrovata && ripiegoConsentito)
                 {
                     rec = getFoto(artItem.ArticoliFotos!.Where(f => !f.Tipo.HasValue || f.Tipo == (Byte)TipoFoto.Foto).OrderByDescending(o => o.DataModifica).ToList(), rec, richiestaDatiReg, tItem);
                 }
+                else if (!ripiegoConsentito)
+                {
+                    rec.recordInTracciato[_key_foto] = "";
+                    rec.recordInTracciato[keyGuidFoto] = "";
+                    rec.recordInTracciato[keyHashFoto] = "";
+                    rec.recordInTracciato[keyIdFoto] = 0;
+                    rec.hasFoto = 0;
+                }
 
                 //Viaggia sempre, anche a false: chi la legge non deve distinguere "non disattivata"
-                //da "chiave assente".
+                //da "chiave assente". Senza ripiego la selezione non e' messa da parte: comanda la
+                //lista, anche se la foto che indica non c'e'.
                 rec.recordInTracciato[GLOBAL_VARIABLES_FICO.keyFotoSelezioneDaTracciatoDisabled] =
-                    Utility.FotoDaTracciato.SelezioneDisattivata(selezioneDaTracciatoDichiarata, fotoDaTracciatoTrovata);
+                    ripiegoConsentito && Utility.FotoDaTracciato.SelezioneDisattivata(selezioneDaTracciatoDichiarata, fotoDaTracciatoTrovata);
 
                 //TASK-60aaf10d: il Plugin sa da dove viene la foto e quale indica la lista, per dirlo
                 //all'operatore, limitare il cambio alla lavorazione e legarvi la scelta. I meta della
                 //lavorazione, applicati dopo, la portano a "lavorazione".
-                rec.recordInTracciato[Utility.FotoDaTracciato.ChiaveOrigine] = fotoDaTracciatoTrovata
+                //TASK-eada749a: anche la referenza rimasta senza foto perche' il ripiego e' escluso e'
+                //"della lista": il cambio vale solo per la lavorazione, gli altri ambiti non avrebbero
+                //effetto.
+                rec.recordInTracciato[Utility.FotoDaTracciato.ChiaveOrigine] = fotoDaTracciatoTrovata || !ripiegoConsentito
                     ? Utility.FotoDaTracciato.OrigineTracciato
                     : Utility.FotoDaTracciato.OrigineArchivio;
                 rec.recordInTracciato[Utility.FotoDaTracciato.ChiaveNomeDaTracciato] = Utility.FotoDaTracciato.NomeBase(nomeFotoSelezionata) ?? "";

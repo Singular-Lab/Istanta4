@@ -181,6 +181,15 @@ builder.Services.Configure<PathExternal>(
 builder.Services.Configure<SyncOptions>(
     builder.Configuration.GetSection("sync_options"));
 
+//TASK-f7eb1dd8: i link firmati degli zip dei pacchetti foto, validi quanto la conservazione dei
+//pacchetti, con la chiave nella cartella delle estrazioni. Vedi Utility/LinkFirmatoPacchetti.cs.
+builder.Services.AddSingleton(sp =>
+{
+    var sync = sp.GetRequiredService<IOptions<SyncOptions>>().Value;
+    return Istanta.Utility.LinkFirmatoPacchetti.DaCartella(
+        sync.extractPath, Istanta.Utility.PuliziaEstrazioni.Mesi(sync.mesiConservazioneEstrazioni));
+});
+
 builder.Services.Configure<FicoConfig>(
     builder.Configuration.GetSection("fico"));
 
@@ -316,7 +325,13 @@ app.UseRouting();
 
 //TASK-bd956007: external_source, imported_files ed exported_files solo con la sessione Istanta,
 //ficoContexts ed external_lib mai via HTTP. Vedi MiddleWare/ProtezioneFileStatici.cs.
-ProtezioneFileStatici.Configura(app, app.Environment.WebRootFileProvider, app.Environment.WebRootPath);/* new StaticFileOptions
+//TASK-214d1ddc: exported_files e imported_files dalle cartelle configurate, che in Docker sono sotto /data.
+ProtezioneFileStatici.Configura(app, app.Environment.WebRootFileProvider, app.Environment.WebRootPath,
+    new Dictionary<string, string?>
+    {
+        ["exported_files"] = app.Services.GetRequiredService<IOptions<PathOperationExport>>().Value.path,
+        ["imported_files"] = app.Services.GetRequiredService<IOptions<PathOperationImport>>().Value.path
+    });/* new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {

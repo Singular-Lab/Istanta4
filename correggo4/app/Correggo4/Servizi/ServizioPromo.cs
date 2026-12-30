@@ -51,10 +51,16 @@ public sealed class ServizioPromo
     public async Task<GestionePromo> CaricaAsync(string? promo)
     {
         var adesso = DateTime.UtcNow;
+        var oggi = adesso.Date;
         var vols = await ctx.Volantinis.AsNoTracking().Where(v => v.Status == 1).ToListAsync();
         var modello = new GestionePromo
         {
+            // IST-651: solo le promo valide, con la regola della home (I20-1243, VolantiniController.Index):
+            // almeno un volantino con la fine validita' da oggi in poi, comprese le promo che devono ancora
+            // cominciare. Le scadute si consultano da «Consulta tutti i volantini»; scelte con ?promo= non si
+            // aprono, come una promo sconosciuta.
             Promo = vols.GroupBy(v => v.Classificazione)
+                        .Where(g => g.Any(v => v.DataValiditaFine >= oggi))
                         .OrderByDescending(g => g.Max(v => v.DataValiditaInizio))
                         .Select(g => g.Key).ToList()
         };

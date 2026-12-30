@@ -1402,7 +1402,8 @@ AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN = ["filtri", "allineamenti", "c
 /// plugin/esportazioneCorreggo.js), voci di tipo opzioneExportCorreggo della sezione esportazioneCorreggo.
 /// TASK-fa294d39: la propagazione dei kit maschera non e' piu' una voce (era propagazioneKitProxy): la decide la
 /// casella "Esporta solo pilota" della scheda Esporta del Plugin.
-AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"];
+/// IST-611: soloPdf, acceso/spento: l'export manda il PDF con la lista dei box vuota.
+AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini", "soloPdf"];
 
 /// I20-1316: le opzioni dell'export Correggo il cui valore e' un testo (EsportazioneCorreggo.VOCI_TESTO): la sigla
 /// del logo che copre le pagine nascoste. Si scrive in un campo al posto della casella Acceso.
@@ -1616,7 +1617,9 @@ AgenziaPluginVisual.AREE = [
         fotoDaTracciato: oggetto([
             campo("campi", "Campi del tracciato con la foto", listaTesti), campo("estensioniPreferite", "Estensioni preferite", listaTesti),
             campo("cambioSoloPerLavorazione", "L'operatore la cambia solo per la lavorazione", sino),
-            campo("ereditaFotoDalPassato", "Una lavorazione senza scelte eredita la foto di una passata", sino)
+            campo("ereditaFotoDalPassato", "Una lavorazione senza scelte eredita la foto di una passata", sino),
+            campo("nonUsareFallback", "Se la foto della lista non è in archivio, la referenza esce senza foto", sino,
+                { aiuto: "No: si usa la foto scelta in archivio per l'articolo." })
         ]),
         loghiConTesto: tabella([campo("sigla", "Sigla del logo", testo), campo("keyInRecordInTracciato", "Campo del record", testo)]),
 

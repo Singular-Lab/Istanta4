@@ -562,6 +562,14 @@
                     style="width: 100%; height: 32px; font-size: 14px; box-sizing: border-box;"
                     title="Il nome sotto copertura con cui Correggo salva o cerca la promo. Vuoto: il nome della promo.">
                 </div>
+                <!-- IST-611: la voce soloPdf delle Impostazioni, mostrata anche qui: e' la stessa impostazione, e
+                     cambiarla la salva su Istanta (ficoProcess.cambiaSoloPdfCorreggo). Compare con la voce dichiarata. -->
+                <div id="rigaSoloPdfCorreggo" style="display: none; flex-direction: row; align-items: center; justify-content: flex-start; margin: 8px 0 0 0;">
+                  <input type="checkbox" id="soloPdfCorreggo" data-impostazione="esportazioneCorreggo.soloPdf" style="vertical-align: middle; margin: 0 6px 0 0;"
+                    onchange="ficoProcess.cambiaSoloPdfCorreggo()">
+                  <label for="soloPdfCorreggo" style="color: white; font-size: 12px; margin: 0;"
+                    title="Accesa: a Correggo va solo il PDF, senza i dati dei box. E' l'impostazione Pubblica solo il PDF delle Impostazioni.">Pubblica solo il PDF</label>
+                </div>
               </div>
               <div class="row">
                 <sp-action-button id="esportaButton" name="esportaButton" style="margin-top: 24px; color: green;"

@@ -135,10 +135,16 @@ public class SyncFotoReportTests
         int inizio = sorgente.IndexOf("private async Task ScanPacchettoFoto_do(");
         int fine = sorgente.IndexOf("public async Task<IActionResult> ScanPacchettoFotoCheck(");
         string scansione = sorgente.Substring(inizio, fine - inizio);
+        //TASK-2c8e7046: i testi della post produzione li scrive EsitoPostProduzione, chiamata dalla scansione.
+        int inizioEsito = sorgente.IndexOf("public static EsitoScansionePostProduzione EsitoPostProduzione(");
+        Assert.True(inizioEsito >= 0);
+        string esito = sorgente.Substring(inizioEsito, sorgente.IndexOf("/// <summary>", inizioEsito) - inizioEsito);
 
+        Assert.Contains("EsitoPostProduzione(file.filename, file.stato, file.tipo, afItemSearch,", scansione);
         Assert.DoesNotContain("non più selezionat", scansione);
-        Assert.Contains("file.details = $\"Foto {file.filename} non selezionata. Articolo: \" + artArchivio.Codice;", scansione);
-        Assert.Contains("non ancora post prodotta) {file.filename} non selezionata.", scansione);
+        Assert.DoesNotContain("non più selezionat", esito);
+        Assert.Contains("$\"Foto {nome} non selezionata. Articolo: {articolo}\"", esito);
+        Assert.Contains("non ancora post prodotta) {nome} non selezionata.", esito);
     }
     /// <summary>
     /// TASK-c0dd1af9: l'elenco della scansione arriva in JSON, come lo manda syncfoto.js (campiDellaFoto). Come
@@ -186,7 +192,8 @@ public class SyncFotoReportTests
     {
         string sorgente = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Controllers/SyncFotoController.cs"));
 
-        Assert.Contains("public IActionResult AnteprimaSync([FromBody] AnteprimaSyncRequest req)", sorgente);
+        //TASK-2c8e7046: asincrona, legge dal db le post produzioni in archivio degli articoli.
+        Assert.Contains("public async Task<IActionResult> AnteprimaSync([FromBody] AnteprimaSyncRequest req)", sorgente);
         Assert.Contains("public async Task<IActionResult> ConsolidaSelezione([FromBody] SyncFileOperation op)", sorgente);
     }
 }

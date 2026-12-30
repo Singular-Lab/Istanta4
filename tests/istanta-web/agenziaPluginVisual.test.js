@@ -140,10 +140,36 @@ test('il livello dei bollini e\' una voce conosciuta e si scrive in un campo di 
 });
 
 //TASK-fa294d39: la propagazione dei kit maschera non e' una voce: la decide la casella della scheda Esporta del Plugin.
-test('le opzioni Correggo conosciute sono cinque, nello stesso ordine del Plugin', () => {
+//IST-611: in piu' soloPdf, acceso/spento.
+test('le opzioni Correggo conosciute sono sei, nello stesso ordine del Plugin', () => {
     assert.deepStrictEqual(AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN,
-        ['intervalloPagine', 'promoAlias', 'pagineNascoste', 'simboloCensura', 'livelloBollini']);
+        ['intervalloPagine', 'promoAlias', 'pagineNascoste', 'simboloCensura', 'livelloBollini', 'soloPdf']);
     assert.deepStrictEqual(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN, ['simboloCensura', 'livelloBollini']);
+});
+
+//IST-611: la voce «Pubblica solo il PDF» di Edro21 e' conosciuta e si spunta, non si scrive.
+test('soloPdf e\' una voce conosciuta, acceso/spento, senza avvisi', () => {
+    const sezioni = [{
+        id: 'esportazioneCorreggo', titolo: 'Esportazione Correggo', voci: [
+            { id: 'soloPdf', tipo: 'opzioneExportCorreggo', etichetta: 'Pubblica solo il PDF', valore: false, modificabile: true }
+        ]
+    }];
+
+    assert.deepStrictEqual(AgenziaPluginVisual.validaImpostazioni(sezioni).avvisi, []);
+    assert.ok(!AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN.includes('soloPdf'));
+});
+
+//IST-611: il SourceCustomPlugin di Edro21 dichiara la voce, spenta e modificabile; Coop e Famila no.
+test('Edro21 ha la voce soloPdf spenta e modificabile, gli altri clienti no', () => {
+    const voceDi = (cliente) => {
+        const cfg = JSON.parse(sorgente('Istanta/wwwroot/external_source/' + cliente + '/SourceCustomPlugin.json').replace(/^\uFEFF/, ''));
+        const sezione = ((cfg.settings || {}).sezioni || []).find(x => x.id === 'esportazioneCorreggo');
+        return sezione ? sezione.voci.find(v => v.id === 'soloPdf') : undefined;
+    };
+    assert.deepStrictEqual(voceDi('Edro21'),
+        { id: 'soloPdf', tipo: 'opzioneExportCorreggo', etichetta: 'Pubblica solo il PDF', valore: false, modificabile: true });
+    assert.strictEqual(voceDi('Coopfi'), undefined);
+    assert.strictEqual(voceDi('Famila'), undefined);
 });
 
 test('propagazioneKitProxy ed esportaSoloPilota danno l\'avviso di opzione non gestita', () => {

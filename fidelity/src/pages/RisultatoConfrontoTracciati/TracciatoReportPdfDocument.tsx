@@ -925,6 +925,14 @@ const GROUPED_PDF_COLS = [
 ] as const;
 
 function PdfGroupedTable({ widget }: { widget: TracciatoWidgetGroupedTable }) {
+  // La colonna del format sta dopo il tema, solo se il report la prevede: le colonne seguenti scalano di una
+  const conFormat = Boolean(widget.labelFormat);
+  const dopoFormat = conFormat ? 1 : 0;
+  const colonne = GROUPED_PDF_COLS.flatMap((col) =>
+    conFormat && col.key === "tema"
+      ? [col, { key: "format", label: widget.labelFormat, flex: 0.7, right: false }]
+      : [col]
+  );
   return (
     <View style={S.section}>
       <SectionHeader widget={widget} />
@@ -934,7 +942,7 @@ function PdfGroupedTable({ widget }: { widget: TracciatoWidgetGroupedTable }) {
         <View style={S.sectionRule} />
       )}
       {widget.groups.map((group, gi) => {
-        const colCount = GROUPED_PDF_COLS.length;
+        const colCount = colonne.length;
         return (
           <View key={gi} style={{ marginBottom: 10 }}>
             <View wrap={false}>
@@ -946,7 +954,7 @@ function PdfGroupedTable({ widget }: { widget: TracciatoWidgetGroupedTable }) {
               </View>
               {/* Column headers */}
               <View style={S.tableHead}>
-                {GROUPED_PDF_COLS.map((col, ci) => (
+                {colonne.map((col, ci) => (
                   <Text key={col.key} style={[S.tableCellHead, dividerStyle(ci, colCount), { flex: col.flex }, col.right ? { textAlign: "right" as const } : {}]}>
                     {col.label}
                   </Text>
@@ -972,10 +980,13 @@ function PdfGroupedTable({ widget }: { widget: TracciatoWidgetGroupedTable }) {
                     {isSingolo ? "Singolo" : "Gruppo"}
                   </Text>
                   <Text style={[S.tableCell, dividerStyle(2, colCount), { flex: 1.3 }]}>{row.tema || "-"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(3, colCount), { flex: 0.7, textAlign: "right" as const, fontFamily: "Helvetica-Bold" }]}>{row.txt_sconto || "-"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(4, colCount), { flex: 0.9, textAlign: "right" as const, color: P.success, fontFamily: "Helvetica-Bold" }]}>{row.prezzo || "-"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(5, colCount), { flex: 0.9, textAlign: "right" as const, color: P.muted }]}>{row.prezzo_continuo || "-"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(6, colCount), { flex: 1.2 }]}>{row.prestazione || "-"}</Text>
+                  {conFormat ? (
+                    <Text style={[S.tableCell, dividerStyle(3, colCount), { flex: 0.7 }]}>{row.format || "-"}</Text>
+                  ) : null}
+                  <Text style={[S.tableCell, dividerStyle(3 + dopoFormat, colCount), { flex: 0.7, textAlign: "right" as const, fontFamily: "Helvetica-Bold" }]}>{row.txt_sconto || "-"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(4 + dopoFormat, colCount), { flex: 0.9, textAlign: "right" as const, color: P.success, fontFamily: "Helvetica-Bold" }]}>{row.prezzo || "-"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(5 + dopoFormat, colCount), { flex: 0.9, textAlign: "right" as const, color: P.muted }]}>{row.prezzo_continuo || "-"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(6 + dopoFormat, colCount), { flex: 1.2 }]}>{row.prestazione || "-"}</Text>
                 </View>
               );
             })}

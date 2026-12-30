@@ -458,7 +458,11 @@ export interface IAgenziaLib {
    * merceologico (spec menabo-promo, "Unione di gruppi in un solo ordine merceologico"). Assente = niente unione.
    */
   MENABO_UNIONE_GRUPPI?: boolean;
-  elaboraDatoPerAgenzia(data: RisultatoConfrontoMomento): Promise<TracciatoReport>;
+  /**
+   * Il report del confronto fra due momenti. `codiciAree` dà il codice di ogni area (per esempio "B1") dal suo
+   * guid, per le regole che dipendono dall'area: i guid cambiano da un'installazione all'altra.
+   */
+  elaboraDatoPerAgenzia(data: RisultatoConfrontoMomento, codiciAree?: ReadonlyMap<string, string>): Promise<TracciatoReport>;
 
   normalizzaDatoConfrontoPerScore(confrontiData: PromoScoreboardInput): Promise<PromoScoreboardInput>;
 

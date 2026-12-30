@@ -72,13 +72,32 @@ namespace Istanta.MiddleWare
 
         /// <summary>I file statici di Istanta, al posto di app.UseStaticFiles(): prima il ramo dei percorsi
         /// protetti, che non torna alla pipeline principale, poi i file pubblici.</summary>
-        public static void Configura(IApplicationBuilder app, IFileProvider wwwroot, string cartellaWwwroot)
+        /// TASK-214d1ddc: cartelleEsterne dice dove stanno davvero exported_files e imported_files
+        /// (path_to_export, path_to_import). In Docker sono /data/exported_files/ e /data/imported_files/,
+        /// fuori da wwwroot: prima /exported_files/ si cercava solo in wwwroot e ogni file rispondeva 404,
+        /// anche lo zip con il link firmato. Una cartella dentro wwwroot la serve gia' wwwroot.
+        public static void Configura(IApplicationBuilder app, IFileProvider wwwroot, string cartellaWwwroot,
+            IReadOnlyDictionary<string, string?>? cartelleEsterne = null)
         {
             app.MapWhen(context => AccessoDi(context.Request.Path.Value) != Accesso.Pubblico, ramo =>
             {
                 ramo.Use(NegaFileSoloServer);
                 ramo.UseSession();
                 ramo.Use(ControllaSessione);
+                foreach (var cartella in cartelleEsterne ?? new Dictionary<string, string?>())
+                {
+                    string? fuori = CartellaFuoriDaWwwroot(cartella.Value, cartellaWwwroot);
+                    if (fuori == null || !CartelleConSessione.Contains(cartella.Key, StringComparer.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    ramo.UseStaticFiles(new StaticFileOptions
+                    {
+                        RequestPath = "/" + cartella.Key,
+                        FileProvider = new PhysicalFileProvider(fuori),
+                        OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-store, private"
+                    });
+                }
                 ramo.UseStaticFiles(new StaticFileOptions
                 {
                     FileProvider = wwwroot,
@@ -86,6 +105,25 @@ namespace Istanta.MiddleWare
                 });
             });
             app.UseStaticFiles(new StaticFileOptions { FileProvider = new FileSenzaCartelleProtette(wwwroot, cartellaWwwroot) });
+        }
+
+        /// <summary>TASK-214d1ddc: il percorso assoluto della cartella, se esiste e sta fuori da wwwroot;
+        /// altrimenti null (non configurata, inesistente, o dentro wwwroot, che la serve gia').
+        /// Un percorso relativo si legge dalla cartella dell'app, come lo leggono i controller.</summary>
+        public static string? CartellaFuoriDaWwwroot(string? percorso, string cartellaWwwroot)
+        {
+            if (string.IsNullOrWhiteSpace(percorso))
+            {
+                return null;
+            }
+            string assoluto = Path.GetFullPath(percorso);
+            if (!Directory.Exists(assoluto))
+            {
+                return null;
+            }
+            string relativo = Path.GetRelativePath(Path.GetFullPath(cartellaWwwroot), assoluto);
+            bool dentro = !Path.IsPathRooted(relativo) && relativo != ".." && !relativo.StartsWith(".." + Path.DirectorySeparatorChar);
+            return dentro ? null : assoluto;
         }
 
         /// <summary>ficoContexts ed external_lib: 404 prima di aprire la sessione.</summary>
@@ -99,9 +137,19 @@ namespace Istanta.MiddleWare
             return next(context);
         }
 
-        /// <summary>Senza sessione Istanta il file non esce: 400 no_login, come LoginMiddleWare.</summary>
+        /// <summary>Senza sessione Istanta il file non esce: 400 no_login, come LoginMiddleWare.
+        /// TASK-f7eb1dd8: salvo lo zip di un pacchetto foto chiesto con il suo link firmato
+        /// (LinkFirmatoPacchetti), che si apre anche senza login.</summary>
         public static async Task ControllaSessione(HttpContext context, RequestDelegate next)
         {
+            var linkFirmati = context.RequestServices.GetService<Istanta.Utility.LinkFirmatoPacchetti>();
+            if (linkFirmati != null && linkFirmati.ConsenteSenzaSessione(
+                    context.Request.Path.Value, context.Request.Query[Istanta.Utility.LinkFirmatoPacchetti.ParametroFirma].ToString()))
+            {
+                await next(context);
+                return;
+            }
+
             await LoginMiddleWare.CaricaSessioneAsync(context);
             if (SessionIstantaObject.GetSession(context) == "no session")
             {

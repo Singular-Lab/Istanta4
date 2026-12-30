@@ -135,4 +135,49 @@ describe("Risultato del confronto tracciati", () => {
       expect(temi()).toEqual([]);
     });
   });
+
+  describe("format di entranti e uscenti", () => {
+    const riga = (codice: string, format?: string) => ({
+      codice, format, descrizione: `Prodotto ${codice}`, tipo: "singolo", tema: "VINI", tipo_evento: "-",
+      prestazione: "-", prezzo: "1,00", prezzo_continuo: "2,00", txt_sconto: "50",
+    });
+    const conTabella = (labelFormat: string | undefined, rows: ReturnType<typeof riga>[]) =>
+      finti.get.mockImplementation((url: string) =>
+        Promise.resolve(
+          url.startsWith("/tracciati/momenti/confronti/")
+            ? {
+                report: {
+                  title: "Confronto",
+                  generatedAt: "2026-12-29T10:00:00.000Z",
+                  widgets: [
+                    {
+                      id: "table-referenze-entranti", type: "grouped_table", title: "Referenze Entranti",
+                      labelFormat, totalCount: rows.length, groups: [{ reparto: "DROGHERIA", rows }],
+                    },
+                  ],
+                },
+              }
+            : { nomePromo: "Volantino ottobre" }
+        )
+      );
+
+    it("mostra la colonna con il nome del format e il valore di ogni referenza", async () => {
+      conTabella("Format 2", [riga("001", "MG"), riga("002", "-")]);
+      apri();
+
+      const intestazione = await screen.findByText("Format 2");
+      expect(intestazione.previousElementSibling).toHaveTextContent("Tema");
+      expect(intestazione.nextElementSibling).toHaveTextContent("Sconto");
+      expect(screen.getByText("MG")).toBeInTheDocument();
+    });
+
+    it("un confronto salvato prima resta senza la colonna", async () => {
+      conTabella(undefined, [riga("001")]);
+      apri();
+
+      await screen.findByText("001");
+      expect(screen.queryByText(/^Format/)).not.toBeInTheDocument();
+      expect(screen.getByText("Tema").nextElementSibling).toHaveTextContent("Sconto");
+    });
+  });
 });

@@ -269,6 +269,9 @@ const SchermataImpostazioni = {
             }
             else {
                 casella.prop("checked", vale === true);
+                //IST-611: la stessa voce mostrata altrove (la casella "Pubblica solo il PDF" della scheda Esporta,
+                //con data-impostazione="sezione.voce") prende il valore che vale davvero.
+                $('input[data-impostazione="' + idSezione + "." + idVoce + '"]').prop("checked", vale === true);
             }
             casella.prop("disabled", false);
         }

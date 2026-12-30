@@ -471,6 +471,44 @@ ls -l external_lib/
 docker ps --filter name=istanta-correggo --format '{{.Names}}\t{{.Status}}'
 ```
 
+### Guardare dentro i container
+
+Le cartelle montate (`data/`, `external_lib/`, …) si leggono dall'host. Per i
+file applicativi che girano davvero nel container si entra con `docker exec`.
+I nomi dei container sono `istanta-correggo-istanta-1` e
+`istanta-correggo-correggo4-1` (`docker ps` li elenca tutti).
+
+```bash
+# shell interattiva nel container (le immagini aspnet hanno bash)
+sudo docker exec -it istanta-correggo-istanta-1 bash
+#   dentro: l'applicazione è in /app (WORKDIR dell'immagine)
+#   ls -la /app ; cat /app/appsettings.json ; exit per uscire
+
+# un solo comando, senza entrare
+sudo docker exec istanta-correggo-istanta-1 ls -la /app
+sudo docker exec istanta-correggo-istanta-1 cat /app/appsettings.json
+
+# stessa cosa per nome di servizio, dalla directory del deployment
+cd /opt/company-ai/projects/istanta-correggo
+sudo docker compose --env-file release.env -f compose.production.yaml exec istanta bash
+
+# copiare un file o una cartella dal container all'host (e viceversa)
+sudo docker cp istanta-correggo-istanta-1:/app/appsettings.json /tmp/
+sudo docker cp istanta-correggo-istanta-1:/app /tmp/istanta-app
+
+# i file cambiati rispetto all'immagine (A aggiunto, C cambiato, D cancellato)
+sudo docker diff istanta-correggo-istanta-1
+
+# le variabili d'ambiente con cui gira (contiene segreti: non incollarle in giro)
+sudo docker exec istanta-correggo-istanta-1 printenv
+```
+
+Nel container si è l'utente `app`, che legge tutto `/app` ma non lo modifica.
+Per un intervento eccezionale si entra come root con `docker exec -u root -it …`,
+ma ogni modifica fatta dentro il container si perde alla ricreazione (deploy o
+`up --force-recreate`): le correzioni vere passano da una release. In `/app` ci
+sono i file compilati (`Istanta.dll`, `wwwroot/`, …), non i sorgenti.
+
 ### Due modi di raggiungerle
 
 | | Istanta | Correggo4 | cosa attraversa |

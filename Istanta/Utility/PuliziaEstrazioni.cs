@@ -72,7 +72,10 @@ namespace Istanta.Utility
             {
                 try
                 {
-                    if (voce.LinkTarget != null || voce.CreationTimeUtc >= scadenzaUtc)
+                    //TASK-f7eb1dd8: la chiave dei link firmati dei pacchetti resta: senza, i link
+                    //gia' dati smetterebbero di funzionare prima della loro scadenza.
+                    if (voce.LinkTarget != null || voce.CreationTimeUtc >= scadenzaUtc
+                        || string.Equals(voce.Name, LinkFirmatoPacchetti.NomeFileChiave, StringComparison.Ordinal))
                     {
                         continue;
                     }

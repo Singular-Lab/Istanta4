@@ -1042,6 +1042,29 @@ var STILE_REPORT = `
                                border-radius: 2px; padding: 0 2px; margin-top: 1px; white-space: nowrap; }
 #tim_report .rp_ante .cs.blo { border-style: dashed; border-color: #55646c; background: #eef1f3;
                                color: #55646c; font-size: 18px; }
+/* IST-669: i secondari di un gruppo in blu, nella casella DOPO e nell'elenco sotto la preview */
+#tim_report .rp_ante .cs .cod .sec, #tim_report .rp_prodotti .cod.sec { color: #1f5fd0; }
+/* IST-669: sotto la preview, codice e descrizione dei prodotti della pagina, su due colonne,
+   nel bianco che restava sotto PRIMA/DOPO */
+#tim_report .rp_prodotti { margin-top: 12px; }
+#tim_report .rp_prodotti .tit { font-size: 12px; font-weight: 800; letter-spacing: .4px; color: #1d5b55;
+                                margin-bottom: 4px; }
+#tim_report .rp_prodotti .righe { columns: 2; column-gap: 22px; font-size: 10px; line-height: 1.3; }
+#tim_report .rp_prod { break-inside: avoid; page-break-inside: avoid; padding: 1px 0; }
+#tim_report .rp_prodotti .cod { font-weight: 800; margin-right: 6px; }
+/* IST-674: il numerino della casella, sulla casella DOPO (in alto a sinistra) e accanto al codice
+   nell'elenco sotto la preview, cosi' casella e righe si ritrovano */
+#tim_report .rp_ante .cs .num, #tim_report .rp_prodotti .num {
+    background: #1d5b55; color: #fff; font-weight: 800; border-radius: 6px; text-align: center;
+    line-height: 1.25; box-sizing: border-box; }
+#tim_report .rp_ante .cs .num { position: absolute; top: 1px; left: 1px; z-index: 1;
+                                font-size: 7px; min-width: 11px; padding: 0 2px; }
+#tim_report .rp_prodotti .num { display: inline-block; font-size: 8.5px; min-width: 15px;
+                                padding: 0 3px; margin-right: 5px; }
+/* IST-674 (revisione): la riga di un gruppo, tutti i codici con la virgola e poi la descrizione del
+   gruppo; la dimensione dei codici la decide rpProdottiPagina */
+#tim_report .rp_prodotti .codici { margin-right: 6px; }
+#tim_report .rp_prodotti .codici .cod { margin-right: 0; }
 #tim_report .rp_ante_velo { position: fixed; inset: 0; z-index: 5; background: rgba(15,25,30,.55);
                             display: flex; align-items: flex-start; justify-content: center; overflow: auto;
                             padding: 30px 16px; }
@@ -1085,8 +1108,8 @@ var STILE_REPORT = `
     #tim_report .rp_solo_stampa { display: block; }
     #tim_report .rp_ante_blocco { break-before: page; page-break-before: always;
                                   break-inside: avoid; page-break-inside: avoid; }
-    #tim_report .rp_ante .cs, #tim_report .rp_ante .tit, #tim_report .rp_corr,
-    #tim_report .rp_corr .rp_esito {
+    #tim_report .rp_ante .cs, #tim_report .rp_ante .tit, #tim_report .rp_corr, #tim_report .rp_prodotti,
+    #tim_report .rp_corr .rp_esito, #tim_report .rp_ante .cs .num, #tim_report .rp_prodotti .num {
         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     #tim_report .rp_corr .rp_voce { break-inside: avoid; page-break-inside: avoid; }
     #tim_report .rp_foglio { max-width: none; padding: 0; }
@@ -2825,7 +2848,16 @@ var STILE_REPORT = `
     }
 
     function grigliaDi(pagina) {
-        return (piano.griglieAmmesse || []).filter(function (g) { return g.nome === pagina.griglia; })[0] || null;
+        return grigliaPerNome(pagina.griglia);
+    }
+
+    /* IST-673: una griglia per nome fra TUTTE quelle a sistema (piano.griglieTutte), non solo fra
+       quelle dell'area del volantino: una pagina salvata prima con una griglia che la sua area oggi
+       non offre deve continuare a disegnarsi. Per SCEGLIERE una griglia (finestra della scelta,
+       pagina piena, allargamenti) si usa sempre piano.griglieAmmesse. */
+    function grigliaPerNome(nome) {
+        if (!nome) return null;
+        return (piano.griglieTutte || piano.griglieAmmesse || []).filter(function (g) { return g.nome === nome; })[0] || null;
     }
 
     /* ---------- I GRUPPI, NEL BROWSER (j291) ----------
@@ -3172,9 +3204,8 @@ var STILE_REPORT = `
             serveRig = Math.max(serveRig, Math.floor(q / g.colonne) + Math.max(1, x.righe || 1));
         });
 
-        var base = (piano.griglieAmmesse || []).filter(function (x) {
-            return x.nome === pagina.grigliaBase;
-        })[0];
+        // IST-673: la griglia di base si cerca fra tutte, potrebbe essere fuori dall'elenco dell'area
+        var base = grigliaPerNome(pagina.grigliaBase);
         var pavimento = base ? base.posti : 0;
 
         var nuova = (piano.griglieAmmesse || []).filter(function (x) {
@@ -3467,6 +3498,31 @@ var STILE_REPORT = `
        nell'Edit avanzato: «No, basta il timone». */
     var schedePerBox = {};          // idElemento -> { stato: 'carico'|'ok'|'errore', foto, errore }
 
+    /* TASK-d127ca4e: AL MASSIMO 6 SCHEDE ALLA VOLTA. Il report completo chiede insieme le schede di
+       tutti i box che non ha: in un volantino grande sono centinaia di richieste nello stesso
+       istante, e ognuna fa chiedere Correggo4 a Istanta. Il 29/12 (Coop) il server davanti a
+       Correggo4 rispondeva 502 su alcune, e quei box restavano senza foto. Le richieste in piu'
+       aspettano in fila e partono man mano che le altre tornano, riuscite o no. */
+    var SCHEDE_INSIEME = 6;
+    var schedeInViaggio = 0;
+    var schedeInFila = [];
+
+    function chiediSchedaInFila(via) {
+        return new Promise(function (risolvi, rifiuta) {
+            schedeInFila.push({ via: via, risolvi: risolvi, rifiuta: rifiuta });
+            prossimaScheda();
+        });
+    }
+
+    function prossimaScheda() {
+        if (schedeInViaggio >= SCHEDE_INSIEME || !schedeInFila.length) return;
+        var r = schedeInFila.shift();
+        schedeInViaggio++;
+        function libera() { schedeInViaggio--; prossimaScheda(); }
+        chiedi(r.via).then(function (j) { libera(); r.risolvi(j); },
+                           function (e) { libera(); r.rifiuta(e); });
+    }
+
     function chiediSchedaBox(idElemento, poi) {
         var k = String(idElemento);
         var s = schedePerBox[k];
@@ -3482,7 +3538,7 @@ var STILE_REPORT = `
             schedePerBox[k] = esito;
             mio.attesa.forEach(function (cb) { cb(esito); });
         }
-        chiedi(C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(k) + '/Scheda').then(function (j) {
+        chiediSchedaInFila(C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(k) + '/Scheda').then(function (j) {
             finito((j && j.ok)
                 ? { stato: 'ok', foto: (j.dati && j.dati.foto) || [] }
                 // il messaggio arriva sempre come campo, ma vale null: senza il «or» qui si
@@ -5268,9 +5324,8 @@ var STILE_REPORT = `
         /* Piu' in giu' della griglia "di base" non si scende da soli: quella e' la griglia che ha
            scelto l'utente, o quella indovinata dall'impaginato all'apertura. Si sale se serve, si
            torna fin li' e ci si ferma. */
-        var base = (piano.griglieAmmesse || []).filter(function (x) {
-            return x.nome === pagina.grigliaBase;
-        })[0];
+        // IST-673: la griglia di base si cerca fra tutte, potrebbe essere fuori dall'elenco dell'area
+        var base = grigliaPerNome(pagina.grigliaBase);
         var pavimento = base ? base.posti : 0;
 
         // le griglie che potrebbero bastare, dalla piu' piccola alla piu' grande
@@ -6811,6 +6866,9 @@ function rpCostruisci(piano, opzioni) {
        Lo schema non e' il volantino nuovo: e' quello che l'Agenzia deve impaginare. */
     var RP_COLORE = { spo: '#b8860b', pag: '#1f5fd0', sta: '#6b3fa0', uni: '#6b3fa0', cam: '#6b3fa0',
                       lar: '#1d7a4f', bor: '#1d7a4f', mod: '#0f6e8c' };
+    /* IST-674: nella casella DOPO al massimo tre codici (il primario e due secondari), poi «…»: con
+       tanti codici la casella diventava un muro di numeri. Tutti i codici restano nell'elenco sotto. */
+    var RP_MAX_CODICI_CASELLA = 3;
 
     function rpAnteprima(p, numero) {
         var pagina = (p.pagine || []).filter(function (x) { return x.numero === numero; })[0];
@@ -6847,6 +6905,8 @@ function rpCostruisci(piano, opzioni) {
         // IST-623: con i bordi spostati, come nel menabo'
         var bordiPagina = conGriglia ? spostamentiBordi(pagina, dentro) : {};
         var nuova = [];
+        // IST-669: i prodotti della pagina, una voce per casella: primario e poi i secondari del gruppo
+        var prodotti = [];
         if (pw && ph) {
             if (conGriglia && r) {
                 for (var k = 1; k <= pagina.righe * pagina.colonne; k++) {
@@ -6867,9 +6927,18 @@ function rpCostruisci(piano, opzioni) {
                 var colore = '';
                 tipi.forEach(function (t) { if (!colore && RP_COLORE[t]) colore = RP_COLORE[t]; });
                 var info = rpInfoRef(v.codice, v) || {};
+                // IST-669: il primario e' chi tiene la casella, gli altri del gruppo sono i secondari
+                var secondari = gruppo.filter(function (x) { return x !== v; });
+                // IST-674: il numerino e' il numero della casella; senza griglia l'ordine nell'elenco
+                var numCasella = conGriglia ? (Number(v.posizione) || 0) : prodotti.length + 1;
+                prodotti.push({ posizione: Number(v.posizione) || 0, numero: numCasella, voci: [v].concat(secondari) });
+                var visibili = secondari.slice(0, RP_MAX_CODICI_CASELLA - 1);
                 nuova.push('<div class="cs" style="' + pc(q) + (colore ? 'border-color:' + colore + ';' : '') + '">' +
+                    '<span class="num">' + numCasella + '</span>' +
                     (info.foto ? '<img src="' + rpEsc(info.foto) + '" alt="">' : '') +
-                    '<span class="cod">' + rpEsc(gruppo.map(function (x) { return x.codice; }).join(', ')) + '</span>' +
+                    '<span class="cod">' + rpEsc(v.codice) + visibili.map(function (x) {
+                        return ', <span class="sec">' + rpEsc(x.codice) + '</span>';
+                    }).join('') + (secondari.length > visibili.length ? ', &hellip;' : '') + '</span>' +
                     (v.prezzo ? '<span class="pz">' + rpEsc(v.prezzo) + '</span>' : '') +
                     // IST-624: gli sconti del box sotto il prezzo, uno o due (NON SOCI e SOCI)
                     rpSconti(v).map(function (t) { return '<span class="sc">' + rpEsc(t) + '</span>'; }).join('') +
@@ -6885,7 +6954,58 @@ function rpCostruisci(piano, opzioni) {
             '<div class="lato"><div class="tit">PRIMA <small>arrivata su Correggo</small></div>' + vecchia + '</div>' +
             '<div class="lato"><div class="tit">DOPO <small>' +
             (conGriglia ? 'griglia ' + rpEsc(pagina.griglia) : 'senza griglia: referenze al loro posto') +
-            '</small></div><div class="pg" style="' + forma + '">' + nuova.join('') + '</div></div></div>';
+            '</small></div><div class="pg" style="' + forma + '">' + nuova.join('') + '</div></div></div>' +
+            rpProdottiPagina(prodotti, conGriglia);
+    }
+
+    /* IST-669: SOTTO LA PREVIEW, I PRODOTTI DELLA PAGINA (a schermo e nel PDF): una riga per referenza
+       con codice e descrizione, nell'ordine delle caselle (senza griglia nell'ordine del piano). In un
+       gruppo prima il primario, che tiene la casella, col codice normale; poi i secondari col codice
+       in blu, come nella casella DOPO. La descrizione e' quella del report: la scheda di Istanta per
+       codice, altrimenti l'etichetta del timone, ma solo per il primario: l'etichetta e' quella del box
+       e in un gruppo darebbe ai secondari il nome del primario. Pagina senza referenze: niente elenco.
+       IST-674: ogni riga ha davanti il numerino della casella, lo stesso della casella DOPO, e qui ci
+       sono tutti i codici, anche quelli che nella casella sono finiti nei «…».
+       IST-674 (revisione del 30/12: «me li metti tutti uno sotto all'altro»): una riga per CASELLA, non
+       per referenza. Un gruppo sta su una riga sola: tutti i codici con la virgola (primario normale,
+       secondari in blu) e in fondo la descrizione del gruppo, cioe' l'etichetta del box; se il box
+       non ne ha una (il server ci mette il codice) quella della scheda del primario. Oltre
+       RP_CODICI_PER_RIGA codici il carattere dei codici scende in proporzione, fino a RP_CODICI_FONT_MIN:
+       si calcola sul numero dei codici e non misurando, cosi' il PDF del server esce uguale allo schermo. */
+    var RP_CODICI_PER_RIGA = 6, RP_CODICI_FONT = 10, RP_CODICI_FONT_MIN = 7;
+
+    function rpFontCodici(quanti) {
+        if (quanti <= RP_CODICI_PER_RIGA) return RP_CODICI_FONT;
+        return Math.max(RP_CODICI_FONT_MIN, Math.floor(RP_CODICI_FONT * RP_CODICI_PER_RIGA / quanti * 10) / 10);
+    }
+
+    function rpDescrizioneGruppo(primario) {
+        var etichetta = rpPulisci(primario.etichetta);
+        if (etichetta && etichetta !== String(primario.codice || '').trim()) return etichetta;
+        return (rpInfoRef(primario.codice, primario) || {}).descrizione || etichetta;
+    }
+
+    function rpProdottiPagina(prodotti, perPosizione) {
+        if (!prodotti.length) return '';
+        var ordinati = perPosizione
+            ? prodotti.slice().sort(function (a, b) { return a.posizione - b.posizione; }) : prodotti;
+        var righe = [];
+        ordinati.forEach(function (c) {
+            var primario = c.voci[0];
+            var numero = '<div class="rp_prod"><span class="num">' + c.numero + '</span>';
+            if (c.voci.length === 1) {
+                var descrizione = (rpInfoRef(primario.codice, primario) || {}).descrizione || rpPulisci(primario.etichetta);
+                righe.push(numero + '<span class="cod">' + rpEsc(primario.codice) + '</span>' +
+                           rpEsc(descrizione || '') + '</div>');
+                return;
+            }
+            righe.push(numero + '<span class="codici" style="font-size:' + rpFontCodici(c.voci.length) + 'px">' +
+                       c.voci.map(function (x, i) {
+                           return '<span class="cod' + (i > 0 ? ' sec' : '') + '">' + rpEsc(x.codice) + '</span>';
+                       }).join(', ') + '</span>' + rpEsc(rpDescrizioneGruppo(primario) || '') + '</div>');
+        });
+        return '<div class="rp_prodotti"><div class="tit">PRODOTTI DELLA PAGINA</div>' +
+               '<div class="righe">' + righe.join('') + '</div></div>';
     }
 
     /* I20-1189: LE CORREZIONI DELL'EDITOR per il report, divise per pagina. Si chiede lo stesso report
@@ -7097,8 +7217,44 @@ function rpCostruisci(piano, opzioni) {
         return 'Report timone - ' + titolo + ' - v' + (p.versione || 0) + ' - ' + data;
     }
 
-    /* Le immagini dentro l'HTML: si scaricano e si rimettono come data:. Quella che non arriva si
-       lascia com'e' - nel PDF sara' un buco, ma il resto del foglio si salva. */
+    /* TASK-d127ca4e: LE IMMAGINI DEL PDF A 1600 PIXEL. Le preview in coda portano le pagine vere del
+       volantino, alla risoluzione che serve all'editor per lo zoom: un volantino di 40 pagine
+       superava i 26 MB che il server accetta (29/12, Coop, volantino 145: 28,6 MB, errore 500).
+       Nel PDF una pagina sta in mezza A4, circa 9 cm: 1600 pixel sono gia' piu' di 400 punti per
+       pollice. Si ridisegna solo l'immagine piu' larga di 1600 pixel, con le sue proporzioni, in
+       JPEG a qualita' 0,8, su fondo bianco (un PNG trasparente in JPEG uscirebbe nero). Le
+       miniature dei box (220 pixel) restano come sono; se qualcosa non va resta l'originale. */
+    var PDF_LARGHEZZA_MASSIMA = 1600;
+    var PDF_QUALITA_JPEG = 0.8;
+
+    function riduciPerIlPdf(dataUrl) {
+        return new Promise(function (risolvi) {
+            var img = new Image();
+            img.onload = function () {
+                var w = img.naturalWidth, h = img.naturalHeight;
+                if (!w || !h || w <= PDF_LARGHEZZA_MASSIMA) { risolvi(dataUrl); return; }
+                var nuovaAltezza = Math.round(h * PDF_LARGHEZZA_MASSIMA / w);
+                try {
+                    var tela = document.createElement('canvas');
+                    tela.width = PDF_LARGHEZZA_MASSIMA;
+                    tela.height = nuovaAltezza;
+                    var g = tela.getContext('2d');
+                    g.fillStyle = '#fff';
+                    g.fillRect(0, 0, PDF_LARGHEZZA_MASSIMA, nuovaAltezza);
+                    g.drawImage(img, 0, 0, PDF_LARGHEZZA_MASSIMA, nuovaAltezza);
+                    risolvi(tela.toDataURL('image/jpeg', PDF_QUALITA_JPEG));
+                } catch (e) {
+                    risolvi(dataUrl);
+                }
+            };
+            img.onerror = function () { risolvi(dataUrl); };
+            img.src = dataUrl;
+        });
+    }
+
+    /* Le immagini dentro l'HTML: si scaricano e si rimettono come data:, ridotte a 1600 pixel
+       (riduciPerIlPdf). Quella che non arriva si lascia com'e' - nel PDF sara' un buco, ma il resto
+       del foglio si salva. */
     function foteDentro(html) {
         var vie = [];
         var re = /src="([^"]+)"/g, m;
@@ -7121,6 +7277,8 @@ function rpCostruisci(piano, opzioni) {
                     l.onerror = function () { risolvi(null); };
                     l.readAsDataURL(b);
                 });
+            }).then(function (dato) {
+                return dato ? riduciPerIlPdf(dato) : null;
             }).catch(function () { return null; });
         })).then(function (dati) {
             var fuori = html;
@@ -7151,10 +7309,14 @@ function rpCostruisci(piano, opzioni) {
     }
 
     /* Il report del piano p in PDF, nei Download. I20-1191: la usano ESPORTA PDF del report e il
-       pulsante REPORT COMPLETO dell'editor. senzaMotore(documento), se c'e', si chiama quando il
-       server dice che il motore dei PDF non c'e' (codice «motore_mancante»), col documento gia'
-       pronto e le immagini dentro: REPORT COMPLETO lo manda alla stampa del browser. */
-    function mandaPdf(p, aspetta, senzaMotore) {
+       pulsante REPORT COMPLETO dell'editor. ripiego(documento), se c'e', si chiama quando il server
+       non fa il PDF, col documento gia' pronto e le immagini dentro: REPORT COMPLETO lo manda alla
+       stampa del browser. TASK-d127ca4e: per qualunque motivo, non solo il motore che manca
+       (codice «motore_mancante»): dall'editor non c'e' un pulsante STAMPA a cui rimandare, e il
+       29/12 il report troppo pesante finiva con un messaggio e basta. Non si ripiega solo quando la
+       richiesta e' stata interrotta («annullato»): chi l'ha interrotta non vuole una stampa.
+       ESPORTA PDF passa null: il report e' aperto e ha STAMPA, basta il messaggio col motivo. */
+    function mandaPdf(p, aspetta, ripiego) {
         aspetta(true);
 
         var chi = document.querySelector('.barra_alta .utente');
@@ -7180,11 +7342,22 @@ function rpCostruisci(piano, opzioni) {
                 '<style>' + STILE_REPORT + STILE_PDF + '</style></head>' +
                 '<body class="tim_stampa_report"><div id="tim_report">' + conFoto +
                 '</div></body></html>';
+            // TASK-d127ca4e: il report che il server rifiuterebbe per il peso non si spedisce:
+            // si dice subito quanto pesa e qual e' il massimo, invece di caricare decine di MB
+            // per sentirsi rispondere di no
+            var corpo = JSON.stringify({ html: documento, nome: nome });
+            var peso = new Blob([corpo]).size;
+            if (peso > PDF_MASSIMO_BYTE) {
+                var troppo = new Error('Il report è troppo pesante per essere trasformato in PDF dal server: pesa ' +
+                                       megabyte(peso) + ' MB e il massimo è ' + megabyte(PDF_MASSIMO_BYTE) + ' MB.');
+                troppo.codice = 'troppo_pesante';
+                throw troppo;
+            }
             return fetch(C4_BASE + 'Timone/' + ID_VOL + '/Pdf', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token() },
-                body: JSON.stringify({ html: documento, nome: nome })
+                body: corpo
             });
         }).then(function (r) {
             if (r.ok) return r.blob();
@@ -7212,10 +7385,28 @@ function rpCostruisci(piano, opzioni) {
             aspetta(false);
         }).catch(function (e) {
             aspetta(false);
-            if (senzaMotore && documento && e && e.codice === 'motore_mancante') { senzaMotore(documento); return; }
-            messaggio('Esporta PDF', ((e && e.message) || 'Non si e\' riusciti a fare il PDF.') +
-                      ' Puoi sempre usare STAMPA e scegliere «Salva come PDF».');
+            // il motivo senza il rimando a STAMPA che il server ci mette in fondo: lo si aggiunge
+            // qui, giusto per chi lo legge (dall'editor STAMPA non c'e', c'e' APRI LA STAMPA)
+            var motivo = String((e && e.message) || 'Non si e\' riusciti a fare il PDF.')
+                .replace(/\s*Usa STAMPA e scegli «Salva come PDF»\.?\s*$/, '');
+            if (ripiego && documento && !(e && e.codice === 'annullato')) {
+                // senza motore non c'e' niente da spiegare: si va diritti alla stampa, come sempre
+                if (e && e.codice === 'motore_mancante') { ripiego(documento); return; }
+                messaggio('Report completo', motivo + ' Puoi salvarlo dalla stampa del browser scegliendo «Salva come PDF».',
+                          'APRI LA STAMPA', function () { ripiego(documento); });
+                return;
+            }
+            messaggio('Esporta PDF', motivo + ' Puoi sempre usare STAMPA e scegliere «Salva come PDF».');
         });
+    }
+
+    /* TASK-d127ca4e: il corpo piu' grande che la rotta del PDF accetta. Deve restare uguale a
+       TimonePdfController.MassimoCorpo: lo controlla un test. */
+    var PDF_MASSIMO_BYTE = 26 * 1024 * 1024;
+
+    /* I MB come li legge una persona: 28,6 - e 26, non 26,0. */
+    function megabyte(n) {
+        return (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, '').replace('.', ',');
     }
 
     /* I20-1191: quando il server non puo' fare il PDF, il report va alla stampa del browser, da cui

@@ -97,6 +97,8 @@ public sealed partial class ServizioTimone
         // ---------------------------------------------------------------- le pagine
         var grigliaDi = new Dictionary<long, Griglia?>();
         foreach (var p in righePagine) grigliaDi[p.Id] = GriglieFormato.Trova(p.Griglia);
+        // IST-673: le griglie che si possono scegliere dipendono dall'area del volantino
+        string? area = GriglieFormato.AreaDelVolantino(vol.Titolo, vol.Classificazione);
 
         /* IST-617: le pagine aggiunte nel menabò avanzato, solo dove la gestione delle pagine e'
            accesa (Coop). Arrivano con un id negativo: fino alla scrittura stanno nel dizionario con
@@ -156,9 +158,13 @@ public sealed partial class ServizioTimone
             else
             {
                 var g = GriglieFormato.Trova(p.Griglia);
-                if (g == null)
+                /* IST-673: una griglia fuori dall'elenco dell'area si accetta solo se la pagina ce l'aveva
+                   gia' (piani salvati prima delle griglie per area): resta finche' non se ne sceglie un'altra. */
+                bool giaSua = g != null && perIdPagina.TryGetValue(p.Id, out var salvata)
+                              && string.Equals(salvata.Griglia?.Trim(), g.Nome, StringComparison.OrdinalIgnoreCase);
+                if (g == null || (!GriglieFormato.Ammessa(g.Nome, area) && !giaSua))
                     return Esito.No(400, "griglia_non_ammessa",
-                        $"«{p.Griglia}» non e' una delle griglie a sistema ({string.Join(", ", GriglieFormato.Ammesse().Select(x => x.Nome))}).");
+                        $"«{p.Griglia}» non e' una delle griglie di questo volantino ({string.Join(", ", GriglieFormato.Ammesse(area).Select(x => x.Nome))}).");
                 grigliaDi[p.Id] = g;
             }
         }

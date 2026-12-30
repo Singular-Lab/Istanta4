@@ -55,6 +55,14 @@ const TRACKED_FIELDS: { origKey: string; field: keyof DataFields; label: string;
     { origKey: 'prezzo_promo_kgl_soci_doppia', field: 'prezzoPromoKglSociDoppia', label: 'Prezzo promo/kgl Soci', isNumeric: true },
 ];
 
+/** Il format da guardare in ogni area: il format 1 in A e A-, il format 2 in B e B1. */
+const FORMAT_PER_AREA = new Map([
+    ['A', 'format_1'],
+    ['A-', 'format_1'],
+    ['B', 'format_2'],
+    ['B1', 'format_2'],
+]);
+
 // Campi prezzo legati tra loro: se nel confronto ne cambia uno, nel report vanno mostrati sempre tutti e quattro
 const PRICE_LINKED_ORIG_KEYS = new Set(['txt_sconto', 'prezzo', 'prezzo_continuo', 'prezzo_promo_kgl']);
 const NUMERIC_STRING_TRACKED_ORIG_KEYS = new Set(['txt_sconto', 'sconto']);
@@ -555,6 +563,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         labelPrimario: string,
         labelSecondario: string,
         ordineMerceologico = false,
+        codiceArea = '',
     ): import('../../../../lib/types').TracciatoReportWidget[] {
         // Campi tracciati: origKey = chiave ISTANTA (usata in TracciatoFieldChange.campo e nelle regole score)
 
@@ -870,6 +879,10 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             return parsed.length > 0 ? parsed : undefined;
         };
 
+        // Area senza una regola: entranti e uscenti restano senza la colonna del format
+        const chiaveFormat = FORMAT_PER_AREA.get(codiceArea.trim().toUpperCase());
+        const campoFormat = TRACKED_FIELDS.find(f => f.origKey === chiaveFormat);
+
         const makeGroupedRow = (r: DataFields): TracciatoWidgetGroupedTableRow => ({
             codice: r.tipo === "gruppo" ? r["Scatto.CodiceGruppo"] as string : r.codice_referenza,
             descrizione: getDescrizione(r),
@@ -880,6 +893,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             prezzo_continuo: typeof r["prezzoContinuo"] === "string" ? r["prezzoContinuo"] : (r["prezzoContinuo"] !== undefined && r["prezzoContinuo"] !== null ? String(r["prezzoContinuo"]) : "-"),
             prezzo: typeof r["prezzo"] === "string" ? r["prezzo"] : (r["prezzo"] !== undefined && r["prezzo"] !== null ? String(r["prezzo"]) : "-"),
             txt_sconto: typeof r["sconto"] === "string" ? r["sconto"] : (r["sconto"] !== undefined && r["sconto"] !== null ? String(r["sconto"]) : "-"),
+            ...(campoFormat ? { format: toDisplayTrackedValue(readTrackedField(r, campoFormat)) } : {}),
             subCodici: normalizeSubCodici(r["subCodici"])?.map((sub) => {
                 if (sub.descrizione) return sub;
                 const ref = secByCodice.get(sub.codice) ?? primByCodice.get(sub.codice);
@@ -921,15 +935,15 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         return [
             { id: 'kpi-reparto-summary', type: 'kpi_grid', title: 'Riepilogo variazioni per referenza', description: `${allReparti.length} reparti, ${totaleIngressiUscite.toLocaleString('it-IT')} ingressi/uscite, ${referenzeConCampiSensibiliModificati.toLocaleString('it-IT')} referenze con campi sensibili modificati su ${totaleProdotti.toLocaleString('it-IT')} referenze totali`, badge: 'Globale', gridSpan: 4, items: kpiItems },
             //{ id: 'callout-reparto', type: 'callout', title: calloutTitle, message: calloutParts.join(' '), severity: calloutSeverity, badge: `Stabilità ${stabilitaPercent}%` },
-            { id: 'table-referenze-entranti', type: 'grouped_table' as const, title: `Referenze Entranti (${labelSecondario})`, description: `${entrantiRecords.length} referenze presenti in ${labelSecondario} ma assenti in ${labelPrimario}`, badge: `${entrantiRecords.length} entranti`, gridSpan: 4, groups: entrantiGroups, totalCount: entrantiRecords.length },
-            { id: 'table-referenze-uscenti', type: 'grouped_table' as const, title: `Referenze Uscenti (${labelPrimario})`, description: `${uscentiRecords.length} referenze presenti in ${labelPrimario} ma assenti in ${labelSecondario}`, badge: `${uscentiRecords.length} uscenti`, gridSpan: 4, groups: uscentiGroups, totalCount: uscentiRecords.length },
+            { id: 'table-referenze-entranti', type: 'grouped_table' as const, title: `Referenze Entranti (${labelSecondario})`, description: `${entrantiRecords.length} referenze presenti in ${labelSecondario} ma assenti in ${labelPrimario}`, badge: `${entrantiRecords.length} entranti`, gridSpan: 4, labelFormat: campoFormat?.label, groups: entrantiGroups, totalCount: entrantiRecords.length },
+            { id: 'table-referenze-uscenti', type: 'grouped_table' as const, title: `Referenze Uscenti (${labelPrimario})`, description: `${uscentiRecords.length} referenze presenti in ${labelPrimario} ma assenti in ${labelSecondario}`, badge: `${uscentiRecords.length} uscenti`, gridSpan: 4, labelFormat: campoFormat?.label, groups: uscentiGroups, totalCount: uscentiRecords.length },
             ...(priceDiffRows.length > 0 ? [{ id: 'price-diff', type: 'price_diff' as const, title: 'Variazioni per referenza', description: `${priceDiffRows.length} referenze con campi sensibili modificati tra ${labelPrimario} e ${labelSecondario}`, badge: `${priceDiffRows.length} referenze`, gridSpan: 4 as const, labelA: labelPrimario, labelB: labelSecondario, extraColumns: [{ key: 'descrizione', label: 'Descrizione' }, { key: 'tema', label: 'Tema' }], rows: priceDiffRows }] : []),
             { id: 'table-reparto', type: 'table', title: 'Dettaglio per reparto', description: 'Uscenti/entranti/modificati calcolati tramite Referenza.Codice per ogni codice reparto', badge: 'Reparti', gridSpan: 4, columns: [{ key: 'reparto', label: 'Reparto' }, { key: 'inPrimario', label: 'Ref. Primario' }, { key: 'inSecondario', label: 'Ref. Secondario' }, { key: 'entranti', label: 'Entranti' }, { key: 'uscenti', label: 'Uscenti' }, { key: 'modificati', label: 'Modificati' }, { key: 'inalterati', label: 'Inalterati' }, { key: 'totaleMovimenti', label: 'Tot. Movimenti' }], rows: tableRows },
             // { id: 'referenze-split-table', type: 'referenze_split_table' as const, title: 'Referenze per tipo', description: `Classificazione basata su Scatto.CodiceGruppo vs Referenza.Codice — ${singoli.length} singoli, ${gruppi.length} gruppi`, badge: `${primarioRecords.length} ref.`, gridSpan: 4, columns: referenzeColumns, singoli, gruppi },
         ];
     }
 
-    async elaboraDatoPerAgenzia(data: RisultatoConfrontoMomento): Promise<TracciatoReport> {
+    async elaboraDatoPerAgenzia(data: RisultatoConfrontoMomento, codiciAree?: ReadonlyMap<string, string>): Promise<TracciatoReport> {
         const lookupRecords = [...data.primario.tracciati, ...data.secondario.tracciati]
             .flatMap((t) => t.records);
         const normalize = await createCoopfiNormalizer({ lookupRecords });
@@ -955,14 +969,15 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                 .filter(t => t.guidCanale === guidCanale && t.guidArea === guidArea)
                 .flatMap(t => t.records))
                 .map(r => normalize(r));
-            const widgets = this.buildWidgets(primarioRecords, secondarioRecords, data.primario.nomeMomento, data.secondario.nomeMomento, ordineMerceologico);
+            const codiceArea = codiciAree?.get(guidArea);
+            const widgets = this.buildWidgets(primarioRecords, secondarioRecords, data.primario.nomeMomento, data.secondario.nomeMomento, ordineMerceologico, codiceArea);
             // Variante PDF: i temi esclusi vengono tolti dai record, non dai widget, così anche
             // KPI e dettaglio per reparto sono coerenti con le liste mostrate.
             const primarioRecordsPdf = this.filtraRecordPerPdf(primarioRecords);
             const secondarioRecordsPdf = this.filtraRecordPerPdf(secondarioRecords);
             const modificato = primarioRecordsPdf !== primarioRecords || secondarioRecordsPdf !== secondarioRecords;
             const widgetsPdf = modificato
-                ? this.buildWidgets(primarioRecordsPdf, secondarioRecordsPdf, data.primario.nomeMomento, data.secondario.nomeMomento, ordineMerceologico)
+                ? this.buildWidgets(primarioRecordsPdf, secondarioRecordsPdf, data.primario.nomeMomento, data.secondario.nomeMomento, ordineMerceologico, codiceArea)
                 : widgets;
             return {
                 guidCanale,

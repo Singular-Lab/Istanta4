@@ -14,6 +14,8 @@ namespace Istanta.Suite.Tests;
 /// I20-1053: in Edro21 una ref con distintivita' BENESSERE nella sezione SCELTE DI BENESSERE ha la
 /// meccanica sdb, ma deve uscire col box normale. La combinazione assegnata resta quella; cambiano
 /// la meccanica su cui si decide la grafica (AgenziaLib) e il box scelto da SourceFrameworkCss.
+/// IST-594: lo stesso per le ref tipiche (TIPICO, TIPICO_*) con meccanica bdp nella sezione BUONO DEL
+/// PAESE, nei box del format vecchio: box normale a base bianca, senza testata ne' logo BDP.
 /// </summary>
 public class SceltaDiBenessereEdro21Tests : IDisposable
 {
@@ -153,6 +155,85 @@ public class SceltaDiBenessereEdro21Tests : IDisposable
     public void Una_combinazione_senza_sdb_ne_bdp_non_cambia()
     {
         Assert.Equal("BOX1", CodiceBox("TP_MM", "BENESSERE", "SCELTE DI BENESSERE"));
+    }
+
+    /* ---- IST-594: le ref tipiche nella sezione Buono del Paese ---- */
+
+    [Theory]
+    [InlineData("TP_MM_bdp", "TIPICO", "BUONO DEL PAESE", "TP_MM")]
+    [InlineData("TP_MM_bdp", "TIPICO_BRAND", "BUONO DEL PAESE", "TP_MM")]
+    [InlineData("TP_MM_KgL_bdp", "tipico_sapori", "Il Buono del Paese", "TP_MM_KgL")]
+    [InlineData("PERCENTO_MM_bdp", "Tipico", "FOCUS BUONO DEL PAESE", "PERCENTO_MM")]
+    public void Una_ref_tipica_nella_sezione_buono_del_paese_perde_bdp_nella_grafica(
+        string combinazione, string distintivita, string sezione, string attesa)
+    {
+        var record = Record(combinazione, distintivita, sezione);
+
+        Assert.True(SceltaDiBenessereEdro21.BoxNormaleInSezioneBdp(record));
+        Assert.False(SceltaDiBenessereEdro21.BoxNormaleInSezioneSdb(record));
+        Assert.Equal(attesa, SceltaDiBenessereEdro21.MeccanicaGrafica(record));
+        // Come per SDB, la combinazione assegnata resta quella.
+        Assert.Equal(combinazione, record["combinazioneAssegnata"]);
+    }
+
+    [Theory]
+    // Ref tipica in un'altra sezione: resta Buono del Paese.
+    [InlineData("TP_MM_bdp", "TIPICO", "FRESCHISSIMI")]
+    // Sezione Buono del Paese con una ref non tipica: resta Buono del Paese.
+    [InlineData("TP_MM_bdp", "BENESSERE", "BUONO DEL PAESE")]
+    [InlineData("TP_MM_bdp", "", "BUONO DEL PAESE")]
+    [InlineData("TP_MM_bdp", null, "BUONO DEL PAESE")]
+    [InlineData("TP_MM_bdp", "TIPICO", null)]
+    // Senza meccanica bdp non c'e' niente da togliere.
+    [InlineData("TP_MM", "TIPICO", "BUONO DEL PAESE")]
+    // La sezione Scelte di Benessere non fa togliere bdp.
+    [InlineData("TP_MM_bdp", "TIPICO", "SCELTE DI BENESSERE")]
+    public void Negli_altri_casi_bdp_resta_nella_grafica(string combinazione, string? distintivita, string? sezione)
+    {
+        var record = Record(combinazione, distintivita, sezione);
+
+        Assert.False(SceltaDiBenessereEdro21.BoxNormaleInSezioneBdp(record));
+        Assert.Equal(combinazione, SceltaDiBenessereEdro21.MeccanicaGrafica(record));
+    }
+
+    [Fact]
+    public void Un_record_nullo_non_e_un_box_normale_bdp()
+    {
+        Assert.False(SceltaDiBenessereEdro21.BoxNormaleInSezioneBdp(null!));
+        Assert.False(SceltaDiBenessereEdro21.BoxNormaleInSezioneBdp(new Dictionary<string, object>()));
+    }
+
+    [Fact]
+    public void Il_caso_del_commento_esce_col_box_normale()
+    {
+        Assert.Equal("BOX1", CodiceBox("TP_MM_bdp", "TIPICO", "BUONO DEL PAESE"));
+        Assert.Equal("BOX1", CodiceBox("TP_MM_bdp", "TIPICO_BRAND", "buono del paese"));
+        Assert.Equal("BOX1", CodiceBox("TP_MM_bdp", "Tipico_Sapori", "FOCUS BUONO DEL PAESE"));
+    }
+
+    [Theory]
+    [InlineData("TP_MM_bdp", "TIPICO", "FRESCHISSIMI")]
+    [InlineData("TP_MM_bdp", "BENESSERE", "BUONO DEL PAESE")]
+    [InlineData("TP_MM_bdp", "", "")]
+    public void Gli_altri_bdp_restano_BOX12(string combinazione, string distintivita, string sezione)
+    {
+        Assert.Equal("BOX12", CodiceBox(combinazione, distintivita, sezione));
+    }
+
+    [Fact]
+    public void Il_ramo_bdp_di_getLoghiEBolliNew_legge_la_meccanica_grafica()
+    {
+        // Senza la meccanica grafica il box normale avrebbe ancora la testata (sfondo_bdp) e il logo BDP.
+        var sorgente = File.ReadAllText(DllAgenziaLibTests.TrovaFile("AgenziaLib/Edro21.cs")).Replace("\r", "");
+        var inizio = sorgente.IndexOf("protected Dictionary<string, string> getLoghiEBolliNew(", StringComparison.Ordinal);
+        Assert.True(inizio > 0, "getLoghiEBolliNew non c'e' piu'");
+        var corpo = sorgente.Substring(inizio);
+
+        var ramo = corpo.IndexOf("SceltaDiBenessereEdro21.MeccanicaGrafica(oItem).ToLower().Contains(\"_bdp\")", StringComparison.Ordinal);
+        Assert.True(ramo > 0, "il ramo bdp non legge la meccanica grafica");
+        var sfondo = corpo.IndexOf("sfondo = \"sfondo_bdp\";", StringComparison.Ordinal);
+        Assert.True(sfondo > ramo && sfondo - ramo < 400, "sfondo_bdp non sta nel ramo della meccanica grafica");
+        Assert.DoesNotContain("oItem[key_combinazioneAssegnata].ToString().ToLower().Contains(\"_bdp\")", corpo);
     }
 
     /* ---- I20-1055: le azioni Forza e Rimuovi format SDB ---- */

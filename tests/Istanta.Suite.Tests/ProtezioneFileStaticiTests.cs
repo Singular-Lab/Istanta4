@@ -19,6 +19,8 @@ namespace Istanta.Suite.Tests;
 public class ProtezioneFileStaticiTests : IDisposable
 {
     private readonly string _wwwroot;
+    /// TASK-214d1ddc: la cartella dei dati fuori da wwwroot, come /data in Docker.
+    private readonly string _dati;
 
     public ProtezioneFileStaticiTests()
     {
@@ -26,14 +28,23 @@ public class ProtezioneFileStaticiTests : IDisposable
         Scrivi("css/site.css", "body{}");
         Scrivi("external_source/Cliente/SourceEtichette.json", "{\"regole\":[]}");
         Scrivi("exported_files/confronto.csv", "a;b");
+        Scrivi("exported_files/" + Zip, "zip");
         Scrivi("imported_files/import.xlsx", "x");
         Scrivi("ficoContexts/Cliente/nuovaLavorazione.json", "{}");
         Scrivi("external_lib/AgenziaLib.dll", "dll");
+
+        _dati = Path.Combine(Path.GetTempPath(), "istanta-dati-" + Guid.NewGuid().ToString("N"));
+        ScriviIn(_dati, "exported_files/" + Zip, "zip esterno");
+        ScriviIn(_dati, "exported_files/confronto.csv", "csv esterno");
+        ScriviIn(_dati, "exported_files/sotto/vuoto.txt", "");
+        ScriviIn(_dati, "imported_files/lista.xlsx", "xlsx esterno");
+        ScriviIn(_dati, "segreto.txt", "segreto");
     }
 
     public void Dispose()
     {
         Directory.Delete(_wwwroot, recursive: true);
+        Directory.Delete(_dati, recursive: true);
     }
 
     // --- la regola sui percorsi ---
@@ -194,14 +205,131 @@ public class ProtezioneFileStaticiTests : IDisposable
         Assert.Equal(StatoDelResto, risposta.Stato);
     }
 
+    // --- TASK-f7eb1dd8: lo zip del pacchetto foto con il link firmato ---
+
+    [Fact]
+    public async Task Lo_zip_del_pacchetto_con_il_link_firmato_esce_senza_sessione()
+    {
+        var risposta = await Richiedi("/exported_files/" + Zip, conSessione: false, firma: Link.Firma(Zip));
+
+        Assert.Equal(StatusCodes.Status200OK, risposta.Stato);
+        Assert.Equal("zip", risposta.Corpo);
+        Assert.Equal("no-store, private", risposta.CacheControl);
+    }
+
+    [Fact]
+    public async Task Lo_zip_del_pacchetto_senza_firma_vuole_ancora_la_sessione()
+    {
+        Assert.Equal(StatusCodes.Status400BadRequest, (await Richiedi("/exported_files/" + Zip, conSessione: false)).Stato);
+        Assert.Equal(StatusCodes.Status200OK, (await Richiedi("/exported_files/" + Zip, conSessione: true)).Stato);
+    }
+
+    [Fact]
+    public async Task La_firma_di_un_pacchetto_non_apre_gli_altri_file_protetti()
+    {
+        var csv = await Richiedi("/exported_files/confronto.csv", conSessione: false, firma: Link.Firma("confronto.csv"));
+        var config = await Richiedi("/external_source/Cliente/SourceEtichette.json", conSessione: false, firma: Link.Firma("SourceEtichette.json"));
+        var altroZip = await Richiedi("/exported_files/" + Zip, conSessione: false, firma: Link.Firma("altro.zip"));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, csv.Stato);
+        Assert.Equal(StatusCodes.Status400BadRequest, config.Stato);
+        Assert.Equal(StatusCodes.Status400BadRequest, altroZip.Stato);
+        Assert.DoesNotContain("regole", config.Corpo);
+    }
+
+    // --- TASK-214d1ddc: esportazioni e importazioni fuori da wwwroot, come in Docker (/data/...) ---
+
+    [Fact]
+    public async Task Lo_zip_nella_cartella_esterna_esce_con_il_link_firmato()
+    {
+        var risposta = await RichiediConCartelleEsterne("/exported_files/" + Zip, conSessione: false, firma: Link.Firma(Zip));
+
+        Assert.Equal(StatusCodes.Status200OK, risposta.Stato);
+        Assert.Equal("zip esterno", risposta.Corpo);
+        Assert.Equal("no-store, private", risposta.CacheControl);
+    }
+
+    [Fact]
+    public async Task Senza_firma_ne_sessione_la_cartella_esterna_resta_chiusa()
+    {
+        var zip = await RichiediConCartelleEsterne("/exported_files/" + Zip, conSessione: false);
+        var csv = await RichiediConCartelleEsterne("/exported_files/confronto.csv", conSessione: false, firma: Link.Firma("confronto.csv"));
+        var import = await RichiediConCartelleEsterne("/imported_files/lista.xlsx", conSessione: false);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, zip.Stato);
+        Assert.Equal(StatusCodes.Status400BadRequest, csv.Stato);
+        Assert.Equal(StatusCodes.Status400BadRequest, import.Stato);
+        Assert.DoesNotContain("esterno", zip.Corpo + csv.Corpo + import.Corpo);
+    }
+
+    [Fact]
+    public async Task Con_la_sessione_escono_i_file_delle_cartelle_esterne()
+    {
+        var csv = await RichiediConCartelleEsterne("/exported_files/confronto.csv", conSessione: true);
+        var import = await RichiediConCartelleEsterne("/imported_files/lista.xlsx", conSessione: true);
+
+        Assert.Equal(StatusCodes.Status200OK, csv.Stato);
+        Assert.Equal("csv esterno", csv.Corpo);
+        Assert.Equal(StatusCodes.Status200OK, import.Stato);
+        Assert.Equal("xlsx esterno", import.Corpo);
+    }
+
+    [Theory]
+    [InlineData("/exported_files/../segreto.txt")]
+    [InlineData("/exported_files/..%2Fsegreto.txt")]
+    [InlineData("/exported_files/sotto/../../segreto.txt")]
+    public async Task Dalla_cartella_esterna_non_si_esce_neanche_con_la_sessione(string percorso)
+    {
+        var risposta = await RichiediConCartelleEsterne(percorso, conSessione: true);
+
+        Assert.NotEqual(StatusCodes.Status200OK, risposta.Stato);
+        Assert.DoesNotContain("segreto", risposta.Corpo);
+    }
+
+    [Fact]
+    public void Una_cartella_dentro_wwwroot_o_inesistente_non_si_aggiunge()
+    {
+        Assert.Null(CartellaFuoriDaWwwroot(Path.Combine(_wwwroot, "exported_files"), _wwwroot));
+        Assert.Null(CartellaFuoriDaWwwroot(Path.Combine(_wwwroot, "exported_files") + Path.DirectorySeparatorChar, _wwwroot));
+        Assert.Null(CartellaFuoriDaWwwroot(Path.Combine(_dati, "non_esiste"), _wwwroot));
+        Assert.Null(CartellaFuoriDaWwwroot("", _wwwroot));
+        Assert.Equal(Path.GetFullPath(Path.Combine(_dati, "exported_files")),
+            CartellaFuoriDaWwwroot(Path.Combine(_dati, "exported_files"), _wwwroot));
+    }
+
+    [Fact]
+    public async Task Con_le_esportazioni_dentro_wwwroot_resta_tutto_come_prima()
+    {
+        var risposta = await Richiedi("/exported_files/" + Zip, conSessione: false, firma: Link.Firma(Zip),
+            cartelleEsterne: new Dictionary<string, string?> { ["exported_files"] = Path.Combine(_wwwroot, "exported_files") });
+
+        Assert.Equal(StatusCodes.Status200OK, risposta.Stato);
+        Assert.Equal("zip", risposta.Corpo);
+    }
+
+    private Task<Risposta> RichiediConCartelleEsterne(string percorso, bool conSessione, string? firma = null)
+    {
+        return Richiedi(percorso, conSessione, firma, new Dictionary<string, string?>
+        {
+            ["exported_files"] = Path.Combine(_dati, "exported_files"),
+            ["imported_files"] = Path.Combine(_dati, "imported_files")
+        });
+    }
+
     // --- supporto ---
+
+    private const string Zip = "LP2702_LAZIO_20-01-27_MERCATO_jpg_NUOVE.zip";
+
+    private static readonly Istanta.Utility.LinkFirmatoPacchetti Link =
+        new(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray(), 1);
 
     /// <summary>Il codice con cui risponde il resto della pipeline (al posto di MVC e LoginMiddleWare).</summary>
     private const int StatoDelResto = 299;
 
     private sealed record Risposta(int Stato, string Corpo, string? CacheControl, int SessioniAperte);
 
-    private async Task<Risposta> Richiedi(string percorso, bool conSessione)
+    private async Task<Risposta> Richiedi(string percorso, bool conSessione, string? firma = null,
+        IReadOnlyDictionary<string, string?>? cartelleEsterne = null)
     {
         var store = new StoreFinto(conSessione);
         var services = new ServiceCollection();
@@ -210,12 +338,13 @@ public class ProtezioneFileStaticiTests : IDisposable
         services.AddDistributedMemoryCache();
         services.AddSingleton<ISessionStore>(store);
         services.AddSession();
+        services.AddSingleton(Link);
         var provider = new PhysicalFileProvider(_wwwroot);
         services.AddSingleton<IWebHostEnvironment>(new AmbienteFinto { WebRootFileProvider = provider });
         using var serviceProvider = services.BuildServiceProvider();
 
         var app = new ApplicationBuilder(serviceProvider);
-        ProtezioneFileStatici.Configura(app, provider, _wwwroot);
+        ProtezioneFileStatici.Configura(app, provider, _wwwroot, cartelleEsterne);
         app.Run(context =>
         {
             context.Response.StatusCode = StatoDelResto;
@@ -226,6 +355,10 @@ public class ProtezioneFileStaticiTests : IDisposable
         var context = new DefaultHttpContext { RequestServices = serviceProvider };
         context.Request.Method = "GET";
         context.Request.Path = new PathString(percorso);
+        if (firma != null)
+        {
+            context.Request.QueryString = QueryString.Create(Istanta.Utility.LinkFirmatoPacchetti.ParametroFirma, firma);
+        }
         var corpo = new MemoryStream();
         context.Response.Body = corpo;
 
@@ -236,6 +369,13 @@ public class ProtezioneFileStaticiTests : IDisposable
             System.Text.Encoding.UTF8.GetString(corpo.ToArray()),
             context.Response.Headers.CacheControl.ToString() is { Length: > 0 } cache ? cache : null,
             store.Aperte);
+    }
+
+    private static void ScriviIn(string radice, string relativo, string contenuto)
+    {
+        string percorso = Path.Combine(radice, relativo);
+        Directory.CreateDirectory(Path.GetDirectoryName(percorso)!);
+        File.WriteAllText(percorso, contenuto);
     }
 
     private void Scrivi(string relativo, string contenuto)

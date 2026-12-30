@@ -574,9 +574,10 @@ test("IST-462: livelloBollini e' una voce di testo che il Plugin gestisce", () =
 //TASK-fa294d39: la propagazione dei kit maschera non e' una voce delle Impostazioni: la decide la casella
 //"Esporta solo pilota" della scheda Esporta. Le voci gestite sono quelle di prima, come le liste gemelle della
 //pagina agenzia di Istanta (agenziaPluginVisual.js).
-test("TASK-fa294d39: le voci gestite sono cinque, senza propagazioneKitProxy ne' esportaSoloPilota", () => {
+//IST-611: in piu' soloPdf, acceso/spento.
+test("TASK-fa294d39: le voci gestite sono sei, senza propagazioneKitProxy ne' esportaSoloPilota", () => {
     assert.deepStrictEqual(EsportazioneCorreggo.VOCI,
-        ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"]);
+        ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini", "soloPdf"]);
     assert.deepStrictEqual(EsportazioneCorreggo.VOCI_TESTO, ["simboloCensura", "livelloBollini"]);
     assert.strictEqual(EsportazioneCorreggo.PROPAGAZIONE_KIT_PROXY, undefined);
     assert.strictEqual(EsportazioneCorreggo.ESPORTA_SOLO_PILOTA, undefined);
@@ -801,7 +802,8 @@ test("IST-462: i bollini si controllano prima di svuotare il volantino gia' espo
 
     assert.ok(livello > 0, "manca la lettura della voce livelloBollini");
     assert.ok(livello < controllo && controllo < blocco && blocco < svuota, "il controllo va prima dello svuotamento");
-    assert.match(ESPORTAZIONE, /if \(livelloBollini != null\) \{/);
+    //IST-611: con soloPdf nessun box parte, e i bollini non si legano.
+    assert.match(ESPORTAZIONE, /if \(livelloBollini != null && !soloPdf\) \{/);
     assert.match(ESPORTAZIONE, /if \(bollini\.errori\.length > 0\) \{\s*hideLoading\(\);\s*messaggioUtente\("Code FIP-24[^;]*\);\s*return;\s*\}\s*aliasDeiBox = bollini\.perBox;/);
 });
 
@@ -998,11 +1000,21 @@ test("TASK-d0adc1d8: il popup mostra versione, PDF e link, con Copia link e Chiu
     assert.ok(corpo.includes("\"Versione: \" + versione"));
     assert.ok(corpo.includes("\"PDF: \" + nomePdf"));
     assert.ok(corpo.includes(">Copia link</button>") && corpo.includes(">Chiudi</button>"));
-    assert.ok(corpo.includes("navigator.clipboard.writeText(String(link))"));
+    //IST-611: si copia solo l'indirizzo (o il testo senza <br> se non c'e').
+    assert.ok(corpo.includes("navigator.clipboard.writeText(datiLink.daCopiare)"));
     // un riquadro che si adatta al contenuto, davanti alle altre finestre: non la finestra fissa di Modali.popup
     assert.ok(corpo.includes("Modali.LIVELLO_CONFERMA") && !corpo.includes("Modali.popup("));
-    // il link su una riga coi puntini, intero nel suggerimento
-    assert.ok(corpo.includes("text-overflow: ellipsis") && corpo.includes(".attr(\"title\", String(link))"));
+    //IST-611: il link non si tronca piu': righe del testo, poi l'indirizzo per intero in righe, intero anche nel suggerimento.
+    assert.ok(corpo.includes("const datiLink = EsportazioneCorreggo.linkDelPopup(link);"));
+    assert.ok(corpo.includes("datiLink.righeMessaggio.forEach(") && corpo.includes("datiLink.righeIndirizzo.forEach("));
+    //"Link utili:" solo con un indirizzo, sotto il messaggio.
+    const messaggio = corpo.indexOf("riquadro.append(messaggio);");
+    const condizione = corpo.indexOf("if (datiLink.indirizzo != null) {");
+    const titolo = corpo.indexOf('.text("Link utili:")');
+    assert.ok(messaggio > 0 && condizione > messaggio && titolo > condizione);
+    assert.ok(!corpo.includes("Link del volantino in Correggo"));
+    assert.ok(corpo.includes('.attr("title", datiLink.indirizzo)'));
+    assert.ok(!corpo.includes("String(link)"), "il testo grezzo col <br> non si mostra ne' si copia");
     // InDesign rifiuta lo schema http: niente openExternal, e il manifest non chiede launchProcess
     assert.ok(!FICO.includes("shell.openExternal"));
     assert.strictEqual(MANIFEST.requiredPermissions.launchProcess, undefined);
@@ -1036,4 +1048,237 @@ test("TASK-d0adc1d8: la risposta in console si legge come campi nome: valore, tu
     assert.strictEqual(leggibile([1, 2]), "[1,2]");
     assert.strictEqual(leggibile(null), null);
     assert.strictEqual(leggibile(undefined), null);
+});
+
+/* ---- IST-611: pubblicazione del solo PDF ---- */
+
+test("IST-611: soloPdf vale solo per l'export Correggo e con la voce accesa", () => {
+    assert.strictEqual(EsportazioneCorreggo.SOLO_PDF, "soloPdf");
+    assert.strictEqual(EsportazioneCorreggo.soloPdf("Correggo", valoriCon(["soloPdf"])), true);
+    assert.strictEqual(EsportazioneCorreggo.soloPdf(" CORREGGO ", valoriCon(["soloPdf"])), true, "titolo senza spazi e in minuscolo");
+    assert.strictEqual(EsportazioneCorreggo.soloPdf("Correggo", valoriCon([])), false, "voce assente");
+    assert.strictEqual(EsportazioneCorreggo.soloPdf("Correggo", () => false), false, "voce spenta");
+    assert.strictEqual(EsportazioneCorreggo.soloPdf("Correggo", () => "true"), false, "solo un vero booleano");
+    assert.strictEqual(EsportazioneCorreggo.soloPdf("Export Volantino", valoriCon(["soloPdf"])), false, "altro tipo di export");
+    assert.strictEqual(EsportazioneCorreggo.soloPdf("Correggo", null), false, "senza lettore delle Impostazioni");
+});
+
+test("IST-611: nelle Impostazioni soloPdf e' gestita, si spunta e si cambia se modificabile", () => {
+    const settings = { sezioni: [{ id: "esportazioneCorreggo", voci: [
+        { id: "soloPdf", tipo: "opzioneExportCorreggo", etichetta: "Pubblica solo il PDF", valore: false, modificabile: true }] }] };
+    const voce = SchermataImpostazioni.sezioniDaMostrare(settings, () => false, {})[0].voci[0];
+    assert.deepStrictEqual([voce.id, voce.gestita, voce.modificabile, voce.testo], ["soloPdf", true, true, false]);
+    assert.ok(!EsportazioneCorreggo.VOCI_TESTO.includes("soloPdf"));
+});
+
+test("IST-611: con soloPdf la voce si legge col titolo e nessuna pagina si legge: pagine e lista vuote", () => {
+    assert.ok(ESPORTAZIONE.includes("const soloPdf = EsportazioneCorreggo.soloPdf(tipoExportObj.titolo,"), "voce letta dal titolo");
+    //Il giro delle pagine, l'unico che riempie pagsData e resultEsportazioneDato, non parte con soloPdf.
+    assert.ok(ESPORTAZIONE.includes("for (let p = 0; p < pages.length && !soloPdf; p++) {"), "giro delle pagine fermo con soloPdf");
+    assert.strictEqual((ESPORTAZIONE.match(/pagsData\.push\(/g) || []).length, 1, "pagsData si riempie solo nel giro");
+    assert.strictEqual((ESPORTAZIONE.match(/resultEsportazioneDato\.push\(/g) || []).length, 1, "la lista si riempie solo nel giro");
+    const giro = ESPORTAZIONE.indexOf("for (let p = 0; p < pages.length && !soloPdf; p++) {");
+    assert.ok(giro < ESPORTAZIONE.indexOf("pagsData.push(") && giro < ESPORTAZIONE.indexOf("resultEsportazioneDato.push("));
+    //Il pacchetto e' lo stesso, con lista e pagine vuote, e la console lo dice.
+    assert.match(ESPORTAZIONE, /if \(soloPdf\) \{\s*messaggioUtente\("Code FIP-30 Pubblicazione del solo PDF: nessun dato dei box inviato a Correggo", "info"\);\s*\}\s*let pack = \{lista:resultEsportazioneDato, pagine:pagsData\};/);
+});
+
+test("IST-611: con soloPdf non si fermano l'export i box senza primaria (FIP-19) ne' i bollini (FIP-24)", () => {
+    assert.ok(ESPORTAZIONE.includes("const listaKit = soloPdf ? null : readFile(Utility.percorsoListaKit(idKitLavorazione));"), "niente controllo delle primarie");
+    assert.ok(ESPORTAZIONE.includes("if (livelloBollini != null && !soloPdf) {"), "niente bollini");
+    //La voce si legge prima dei controlli, che stanno prima dello svuotamento.
+    const lettura = ESPORTAZIONE.indexOf("const soloPdf = EsportazioneCorreggo.soloPdf(");
+    const primarie = ESPORTAZIONE.indexOf("const listaKit = soloPdf ? null");
+    const svuota = ESPORTAZIONE.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/');
+    assert.ok(lettura > 0 && lettura < primarie && primarie < svuota);
+});
+
+test("IST-611: senza soloPdf il giro delle pagine e' quello di prima; il PDF ha sempre pagine scelte e nascoste coperte", () => {
+    //Dentro il giro le pagine scelte e le nascoste si trattano come prima, senza altri salti per soloPdf.
+    const giro = ESPORTAZIONE.indexOf("for (let p = 0; p < pages.length && !soloPdf; p++) {");
+    const nascosta = ESPORTAZIONE.indexOf("if (EsportazioneCorreggo.nascondePagina(pagineNascoste, pItem.name)) {");
+    assert.ok(giro > 0 && nascosta > giro);
+    assert.ok(!/if \(soloPdf\) \{\s*continue;/.test(ESPORTAZIONE), "nessun salto dentro il giro");
+    assert.ok(ESPORTAZIONE.includes("app.pdfExportPreferences.pageRange = EsportazioneCorreggo.pageRange(pagineScelte);"));
+    assert.ok(ESPORTAZIONE.includes("ficoProcess.copriPagineNascoste(app.activeDocument, pagineDaCoprire, percorsoSimbolo);"));
+});
+
+/* ---- IST-611: la casella "Pubblica solo il PDF" nella scheda Esporta, la stessa voce delle Impostazioni ---- */
+
+const SCHERMATA = leggiFileDelPlugin("impostazioni/schermata.js").replace(/\r/g, "");
+
+test("IST-611: la casella compare solo con l'export Correggo e la voce soloPdf dichiarata, anche spenta", () => {
+    const voce = (valore) => (idSezione, idVoce) => (idSezione === "esportazioneCorreggo" && idVoce === "soloPdf" ? valore : null);
+    assert.strictEqual(EsportazioneCorreggo.casellaSoloPdf("Correggo", voce(false)), true, "spenta: si vede");
+    assert.strictEqual(EsportazioneCorreggo.casellaSoloPdf("Correggo", voce(true)), true, "accesa: si vede");
+    assert.strictEqual(EsportazioneCorreggo.casellaSoloPdf("Correggo", voce(null)), false, "voce assente");
+    assert.strictEqual(EsportazioneCorreggo.casellaSoloPdf("Correggo", voce("si")), false, "non acceso/spento");
+    assert.strictEqual(EsportazioneCorreggo.casellaSoloPdf("Export Volantino", voce(true)), false, "altro tipo di export");
+    assert.strictEqual(EsportazioneCorreggo.casellaSoloPdf("Correggo", null), false);
+});
+
+test("IST-611: la casella sta fra le opzioni Correggo della scheda Esporta, dopo l'alias, legata alla voce", () => {
+    const opzioni = HTML.indexOf('id="opzioniExportCorreggo"');
+    const alias = HTML.indexOf('id="rigaAliasCorreggo"');
+    const riga = HTML.indexOf('id="rigaSoloPdfCorreggo"');
+    const bottone = HTML.indexOf('id="esportaButton"');
+    assert.ok(opzioni > 0 && alias > opzioni && riga > alias && bottone > riga, "dentro le opzioni Correggo, dopo l'alias");
+    assert.match(HTML, /id="rigaSoloPdfCorreggo" style="display: none;/);
+    const casella = HTML.substring(HTML.indexOf('<input type="checkbox" id="soloPdfCorreggo"'), HTML.indexOf("</label>", riga));
+    assert.ok(casella.includes('data-impostazione="esportazioneCorreggo.soloPdf"'));
+    assert.ok(casella.includes('onchange="ficoProcess.cambiaSoloPdfCorreggo()"'));
+    assert.ok(!/\schecked[\s>]/.test(casella), "il valore viene dalla voce, non dall'HTML");
+    assert.ok(casella.endsWith(">Pubblica solo il PDF"), "l'etichetta della casella");
+});
+
+/// Il testo di un membro di ficoProcess, anche async, da "    nome: " alla sua graffa di chiusura.
+function membroQualsiasi(nome) {
+    const inizio = FICO.indexOf("\n    " + nome + ": ");
+    assert.notStrictEqual(inizio, -1, nome + " non trovato: il test va aggiornato");
+    return FICO.substring(inizio + 1, FICO.indexOf("\n    },\n", inizio) + "\n    }".length);
+}
+
+/// mostraOpzioniCorreggo e i metodi della casella presi dal sorgente, con jQuery, document e Impostazioni finti.
+/// voce e' la voce soloPdf dichiarata (o null); salva(valore) risponde come Istanta.
+function schedaSoloPdf(voce, salva = async () => ({ esito: true, errore: "" })) {
+    const casella = { checked: false, disabled: false };
+    const display = {};
+    const messaggi = [];
+    const voci = voce == null ? [] : [voce];
+    const $ = (selettore) => ({
+        css: (nome, valore) => { if (nome === "display") { display[selettore] = valore; } },
+        val: () => ""
+    });
+    const documento = { getElementById: (id) => id === "soloPdfCorreggo" ? casella : null };
+    const middleware = {
+        voceImpostazione: (s, v) => (s === "esportazioneCorreggo" ? voci.find(x => x.id === v) || null : null),
+        valoreImpostazione(s, v) { const x = this.voceImpostazione(s, v); return x != null && x.valore !== undefined ? x.valore : null; },
+        async salvaImpostazione(s, v, valore) {
+            const esito = await salva(valore);
+            if (esito.esito) { this.voceImpostazione(s, v).valore = valore; }
+            return esito;
+        }
+    };
+    const corpo = ["mostraOpzioniCorreggo", "aggiornaCasellaSoloPdfCorreggo", "cambiaSoloPdfCorreggo"].map(membroQualsiasi).join(",\n");
+    const oggetto = new Function("$", "document", "pluginMiddleware", "EsportazioneCorreggo", "messaggioUtente", "return {\n" + corpo + "\n};")(
+        $, documento, middleware, EsportazioneCorreggo, (testo, stile) => messaggi.push([testo, stile]));
+    const operatore = async (acceso) => { casella.checked = acceso; await oggetto.cambiaSoloPdfCorreggo(); };
+    return { oggetto, casella, display, messaggi, voci, operatore };
+}
+
+const VOCE_SOLO_PDF = (valore = false, modificabile = true) =>
+    ({ id: "soloPdf", tipo: "opzioneExportCorreggo", etichetta: "Pubblica solo il PDF", valore: valore, modificabile: modificabile });
+
+test("IST-611: con Correggo e la voce spenta la casella compare spenta, e con lei le opzioni Correggo", () => {
+    const { oggetto, casella, display } = schedaSoloPdf(VOCE_SOLO_PDF(false));
+    oggetto.mostraOpzioniCorreggo("Correggo");
+    assert.strictEqual(display["#rigaSoloPdfCorreggo"], "flex");
+    assert.strictEqual(display["#opzioniExportCorreggo"], "flex", "anche senza Pagine, Alias e Pagine nascoste");
+    assert.strictEqual(casella.checked, false);
+    assert.strictEqual(casella.disabled, false);
+});
+
+test("IST-611: la casella riporta la voce accesa, ed e' bloccata se la voce non e' modificabile", () => {
+    const { oggetto, casella } = schedaSoloPdf(VOCE_SOLO_PDF(true, false));
+    oggetto.mostraOpzioniCorreggo("Correggo");
+    assert.strictEqual(casella.checked, true);
+    assert.strictEqual(casella.disabled, true);
+});
+
+test("IST-611: senza la voce, o con un altro tipo di export, la casella non compare", () => {
+    const senza = schedaSoloPdf(null);
+    senza.oggetto.mostraOpzioniCorreggo("Correggo");
+    assert.strictEqual(senza.display["#rigaSoloPdfCorreggo"], "none");
+    assert.strictEqual(senza.display["#opzioniExportCorreggo"], "none");
+    const altro = schedaSoloPdf(VOCE_SOLO_PDF(true));
+    altro.oggetto.mostraOpzioniCorreggo("Export Volantino");
+    assert.strictEqual(altro.display["#rigaSoloPdfCorreggo"], "none");
+});
+
+test("IST-611: l'operatore accende la casella e la voce si salva su Istanta", async () => {
+    const salvati = [];
+    const { oggetto, casella, voci, messaggi, operatore } = schedaSoloPdf(VOCE_SOLO_PDF(false), async (valore) => { salvati.push(valore); return { esito: true, errore: "" }; });
+    oggetto.mostraOpzioniCorreggo("Correggo");
+    await operatore(true);
+    assert.deepStrictEqual(salvati, [true]);
+    assert.strictEqual(voci[0].valore, true, "la voce delle Impostazioni e' accesa");
+    assert.strictEqual(casella.checked, true);
+    assert.strictEqual(casella.disabled, false);
+    assert.deepStrictEqual(messaggi, []);
+    //L'export legge la stessa voce.
+    assert.strictEqual(EsportazioneCorreggo.soloPdf("Correggo", (s, v) => voci.find(x => x.id === v).valore), true);
+});
+
+test("IST-611: se Istanta non salva, la casella torna com'era e l'operatore e' avvisato", async () => {
+    const { oggetto, casella, voci, messaggi, operatore } = schedaSoloPdf(VOCE_SOLO_PDF(false), async () => ({ esito: false, errore: "Istanta non raggiungibile" }));
+    oggetto.mostraOpzioniCorreggo("Correggo");
+    await operatore(true);
+    assert.strictEqual(casella.checked, false);
+    assert.strictEqual(voci[0].valore, false);
+    assert.strictEqual(messaggi.length, 1);
+    assert.match(messaggi[0][0], /^Code IMP-01 Impostazione Pubblica solo il PDF non salvata su Istanta: Istanta non raggiungibile/);
+    assert.strictEqual(messaggi[0][1], "error");
+});
+
+test("IST-611: un salvataggio dalla schermata Impostazioni aggiorna anche la casella della scheda Esporta", () => {
+    const cambia = SCHERMATA.substring(SCHERMATA.indexOf("async cambiaVoce(idSezione, idVoce, valore)"), SCHERMATA.indexOf("_sezionePercorsi(percorsi)"));
+    assert.ok(cambia.includes(`$('input[data-impostazione="' + idSezione + "." + idVoce + '"]').prop("checked", vale === true);`));
+    //Solo per le voci acceso/spento, dopo il salvataggio: nel finally, nel ramo della casella.
+    assert.ok(cambia.indexOf('casella.prop("checked", vale === true);') < cambia.indexOf("input[data-impostazione="));
+});
+
+/* ---- IST-611: il link di un Correggo esterno nel popup ---- */
+
+//Un esempio inventato con la forma di quello del Correggo esterno: due righe di testo e un indirizzo con un
+//percorso Windows, spazi e backslash.
+const INDIRIZZO_PROVA = "http://192.168.0.10:8080/volantini/D:\\Archivio\\Correggo Web 2.0\\volantini\\PROVA_LUNGA_20-01-27_CN_LA_1.pdf";
+const LINK_PROVA = "E' disponibile la pubblicazione su CORREGGO di PROVA_LUNGA ver. 1<br>Link per consultazione in sola lettura  :<br>" + INDIRIZZO_PROVA;
+
+test("IST-611: il messaggio si mostra per intero, a capo ai <br> e link compreso; si copia solo il link", () => {
+    const dati = EsportazioneCorreggo.linkDelPopup(LINK_PROVA);
+    assert.deepStrictEqual(dati.righeMessaggio.slice(0, 2), ["E' disponibile la pubblicazione su CORREGGO di PROVA_LUNGA ver. 1", "Link per consultazione in sola lettura :"]);
+    //Dopo le due righe di testo, il link spezzato come in "Link utili:": rimesso insieme e' il link esatto.
+    assert.deepStrictEqual(dati.righeMessaggio.slice(2), dati.righeIndirizzo);
+    assert.strictEqual(dati.righeMessaggio.slice(2).join(""), INDIRIZZO_PROVA);
+    assert.strictEqual(dati.indirizzo, INDIRIZZO_PROVA);
+    assert.strictEqual(dati.daCopiare, INDIRIZZO_PROVA);
+    assert.ok(dati.righeMessaggio.every(r => !/<br/i.test(r)));
+});
+
+test("IST-611: l'indirizzo spezzato ha righe non oltre il limite, tagliate dopo / o \\, e rimesse insieme e' identico", () => {
+    const righe = EsportazioneCorreggo.linkDelPopup(LINK_PROVA).righeIndirizzo;
+    assert.ok(righe.length > 1);
+    assert.ok(righe.every(r => r.length <= EsportazioneCorreggo.LARGHEZZA_RIGA_LINK), JSON.stringify(righe));
+    assert.strictEqual(righe.join(""), INDIRIZZO_PROVA);
+    assert.ok(righe.slice(0, -1).every(r => /[\/\\]$/.test(r)), "le righe finiscono su un separatore: " + JSON.stringify(righe));
+    //Senza separatori si taglia a larghezza fissa.
+    assert.deepStrictEqual(EsportazioneCorreggo.spezzaIndirizzo("abcdefghij", 4), ["abcd", "efgh", "ij"]);
+    assert.deepStrictEqual(EsportazioneCorreggo.spezzaIndirizzo("http://x", 40), ["http://x"]);
+});
+
+test("IST-611: <br> scritti in altri modi e righe vuote non contano", () => {
+    const dati = EsportazioneCorreggo.linkDelPopup("Riga uno<BR/>  <br />Riga due<Br>https://esempio.test/a/b.pdf");
+    assert.deepStrictEqual(dati.righeMessaggio, ["Riga uno", "Riga due", "https://esempio.test/a/b.pdf"]);
+    assert.strictEqual(dati.indirizzo, "https://esempio.test/a/b.pdf");
+});
+
+test("IST-611: un testo con l'indirizzo dopo i due punti sulla stessa riga separa le due parti", () => {
+    const dati = EsportazioneCorreggo.linkDelPopup("Link: http://esempio.test/v.pdf");
+    assert.deepStrictEqual(dati.righeMessaggio, ["Link:", "http://esempio.test/v.pdf"]);
+    assert.strictEqual(dati.daCopiare, "http://esempio.test/v.pdf");
+});
+
+test("IST-611: un link fatto del solo indirizzo resta com'e', e il messaggio e' l'indirizzo", () => {
+    const dati = EsportazioneCorreggo.linkDelPopup("http://esempio.test/volantini/42");
+    assert.deepStrictEqual(dati.righeMessaggio, ["http://esempio.test/volantini/42"]);
+    assert.strictEqual(dati.daCopiare, "http://esempio.test/volantini/42");
+    assert.deepStrictEqual(dati.righeIndirizzo, ["http://esempio.test/volantini/42"]);
+});
+
+test("IST-611: senza indirizzo si mostra e si copia il messaggio intero, senza <br> e senza Link utili", () => {
+    const dati = EsportazioneCorreggo.linkDelPopup("Pubblicazione pronta<br>chiedi il link all'agenzia");
+    assert.strictEqual(dati.indirizzo, null);
+    assert.deepStrictEqual(dati.righeIndirizzo, []);
+    assert.deepStrictEqual(dati.righeMessaggio, ["Pubblicazione pronta", "chiedi il link all'agenzia"]);
+    assert.strictEqual(dati.daCopiare, "Pubblicazione pronta\nchiedi il link all'agenzia");
 });

@@ -1688,6 +1688,10 @@ namespace IstantaLib
         public bool cambioSoloPerLavorazione { get; set; } = false;
         /// Se una lavorazione senza meta propri eredita la foto scelta in una lavorazione passata.
         public bool ereditaFotoDalPassato { get; set; } = true;
+        /// TASK-eada749a: se la foto indicata dal tracciato non e' in archivio la referenza esce
+        /// senza foto, invece di ripiegare sulla foto scelta in archivio per l'articolo.
+        /// Senza la chiave (false) il ripiego resta, come prima.
+        public bool nonUsareFallback { get; set; } = false;
     }
 
     public class AgenziaCustomPlugin_CanaleGrafica

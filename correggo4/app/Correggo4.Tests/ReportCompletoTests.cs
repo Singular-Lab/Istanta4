@@ -67,21 +67,86 @@ public class ReportCompletoTests
         Assert.Contains("chiediCorrezioni(p, pronto);", rc);
         Assert.Contains("mandaPdf(p, aspetta, stampaInRiquadro);", rc);
         // lo stesso report di ESPORTA PDF: preview in coda e correzioni
-        string manda = Funzione(js, "function mandaPdf(p, aspetta, senzaMotore)");
+        string manda = Funzione(js, "function mandaPdf(p, aspetta, ripiego)");
         Assert.Contains("anteprima: function (n) { return rpAnteprima(p, n); },", manda);
         Assert.Contains("correzioni: oc.correzioni,", manda);
     }
 
+    /// TASK-d127ca4e: senza motore REPORT COMPLETO va diritto alla stampa del browser; per ogni altro
+    /// motivo (il 29/12 il report troppo pesante) prima dice il motivo e offre APRI LA STAMPA. Non
+    /// quando la richiesta e' stata interrotta. ESPORTA PDF non ha ripiego: il report aperto ha STAMPA.
     [Fact]
-    public void Senza_motore_dei_PDF_si_apre_la_stampa_del_browser()
+    public void Se_il_server_non_fa_il_PDF_si_dice_il_motivo_e_si_offre_la_stampa()
     {
         string js = Timone();
-        Assert.Contains("if (senzaMotore && documento && e && e.codice === 'motore_mancante') { senzaMotore(documento); return; }",
-                        Funzione(js, "function mandaPdf(p, aspetta, senzaMotore)"));
+        string manda = Funzione(js, "function mandaPdf(p, aspetta, ripiego)");
+        Assert.Contains("if (ripiego && documento && !(e && e.codice === 'annullato')) {", manda);
+        Assert.Contains("if (e && e.codice === 'motore_mancante') { ripiego(documento); return; }", manda);
+        Assert.Contains("messaggio('Report completo', motivo + ' Puoi salvarlo dalla stampa del browser scegliendo «Salva come PDF».',", manda);
+        Assert.Contains("'APRI LA STAMPA', function () { ripiego(documento); });", manda);
+        Assert.Contains("messaggio('Esporta PDF', motivo + ' Puoi sempre usare STAMPA e scegliere «Salva come PDF».');", manda);
+        // il rimando a STAMPA che arriva dal server non si ripete due volte
+        Assert.Contains(".replace(/\\s*Usa STAMPA e scegli «Salva come PDF»\\.?\\s*$/, '');", manda);
+        Assert.Contains("mandaPdf(p, aspetta, null);", Funzione(js, "function esportaPdf()"));
         string stampa = Funzione(js, "function stampaInRiquadro(documento)");
         Assert.Contains("document.createElement('iframe')", stampa);
         Assert.Contains("f.contentWindow.print();", stampa);
         Assert.DoesNotContain("window.open", stampa);
+    }
+
+    /// TASK-d127ca4e: le immagini piu' larghe di 1600 pixel entrano nel PDF ridotte a 1600, in JPEG
+    /// 0,8 su fondo bianco; le piu' piccole restano come sono, e se qualcosa va storto resta l'originale.
+    [Fact]
+    public void Le_immagini_del_PDF_si_riducono_a_1600_pixel()
+    {
+        string js = Timone();
+        Assert.Contains("var PDF_LARGHEZZA_MASSIMA = 1600;", js);
+        Assert.Contains("var PDF_QUALITA_JPEG = 0.8;", js);
+        string riduci = Funzione(js, "function riduciPerIlPdf(dataUrl)");
+        Assert.Contains("if (!w || !h || w <= PDF_LARGHEZZA_MASSIMA) { risolvi(dataUrl); return; }", riduci);
+        Assert.Contains("Math.round(h * PDF_LARGHEZZA_MASSIMA / w)", riduci);
+        Assert.Contains("g.fillStyle = '#fff';", riduci);
+        Assert.Contains("tela.toDataURL('image/jpeg', PDF_QUALITA_JPEG)", riduci);
+        Assert.Contains("img.onerror = function () { risolvi(dataUrl); };", riduci);
+        Assert.Contains("return dato ? riduciPerIlPdf(dato) : null;", Funzione(js, "function foteDentro(html)"));
+    }
+
+    /// TASK-d127ca4e: il report che il server rifiuterebbe per il peso non si spedisce; il messaggio
+    /// dice quanto pesa e qual e' il massimo, e il massimo e' lo stesso della rotta.
+    [Fact]
+    public void Il_report_troppo_pesante_non_si_spedisce_e_si_dice_peso_e_massimo()
+    {
+        string js = Timone();
+        string manda = Funzione(js, "function mandaPdf(p, aspetta, ripiego)");
+        int pesa = manda.IndexOf("var peso = new Blob([corpo]).size;", StringComparison.Ordinal);
+        int controllo = manda.IndexOf("if (peso > PDF_MASSIMO_BYTE) {", StringComparison.Ordinal);
+        int invio = manda.IndexOf("return fetch(C4_BASE + 'Timone/' + ID_VOL + '/Pdf', {", StringComparison.Ordinal);
+        Assert.True(pesa > 0 && controllo > pesa && invio > controllo, "il peso si controlla prima di spedire");
+        Assert.Contains("'Il report è troppo pesante per essere trasformato in PDF dal server: pesa ' +", manda);
+        Assert.Contains("megabyte(peso) + ' MB e il massimo è ' + megabyte(PDF_MASSIMO_BYTE) + ' MB.'", manda);
+        Assert.Contains("body: corpo", manda);
+
+        Assert.Contains("var PDF_MASSIMO_BYTE = 26 * 1024 * 1024;", js);
+        Assert.Equal(26L * 1024 * 1024, TimonePdfController.MassimoCorpo);
+        Assert.Contains("return (n / (1024 * 1024)).toFixed(1).replace(/\\.0$/, '').replace('.', ',');",
+                        Funzione(js, "function megabyte(n)"));
+    }
+
+    /// TASK-d127ca4e: le schede dei box si chiedono al massimo 6 alla volta; le altre aspettano in
+    /// fila e partono quando una torna, riuscita o no.
+    [Fact]
+    public void Le_schede_dei_box_si_chiedono_al_massimo_6_alla_volta()
+    {
+        string js = Timone();
+        Assert.Contains("var SCHEDE_INSIEME = 6;", js);
+        Assert.Contains("chiediSchedaInFila(C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(k) + '/Scheda')",
+                        Funzione(js, "function chiediSchedaBox(idElemento, poi)"));
+        string prossima = Funzione(js, "function prossimaScheda()");
+        Assert.Contains("if (schedeInViaggio >= SCHEDE_INSIEME || !schedeInFila.length) return;", prossima);
+        Assert.Contains("chiedi(r.via).then(function (j) { libera(); r.risolvi(j); },", prossima);
+        Assert.Contains("function (e) { libera(); r.rifiuta(e); });", prossima);
+        // nessun'altra strada chiede la scheda senza passare dalla fila
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(js, @"'/Scheda'\)"));
     }
 
     [Theory]
