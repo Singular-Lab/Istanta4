@@ -52,8 +52,8 @@ test('all\'anteprima vanno le righe nell\'ordine, con i soli campi che servono e
         { rec: { filename: 'a.png', stato: 8, id: 7, idArticolo: 1633, tipo: 0 }, sincronizza: false }
     ];
     assert.deepStrictEqual(SyncFoto.fotoPerAnteprima(righe), [
-        { filename: 'a.jpeg', stato: 11, id: 6, idArticolo: 1633, tipo: 0, sincronizza: true },
-        { filename: 'a.png', stato: 8, id: 7, idArticolo: 1633, tipo: 0, sincronizza: false }
+        { filename: 'a.jpeg', stato: 11, id: 6, idArticolo: 1633, tipo: 0, daPostProdurre: false, sincronizza: true },
+        { filename: 'a.png', stato: 8, id: 7, idArticolo: 1633, tipo: 0, daPostProdurre: false, sincronizza: false }
     ]);
 });
 
@@ -122,5 +122,5 @@ test('TASK-c0dd1af9: all\'anteprima vanno anche 1500 foto, e un id mancante part
     }
     const foto = SyncFoto.fotoPerAnteprima(righe);
     assert.strictEqual(foto.length, 1500);
-    assert.deepStrictEqual(foto[0], { filename: '7000000_1_T1.psd', stato: 6, id: 0, idArticolo: 15000, tipo: 1, sincronizza: true });
+    assert.deepStrictEqual(foto[0], { filename: '7000000_1_T1.psd', stato: 6, id: 0, idArticolo: 15000, tipo: 1, daPostProdurre: false, sincronizza: true });
 });

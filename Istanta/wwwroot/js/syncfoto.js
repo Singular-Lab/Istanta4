@@ -1366,7 +1366,9 @@ class SyncFoto {
         let numero = (v, predefinito) => (v == null || v === "" || isNaN(Number(v))) ? predefinito : Number(v);
         return {
             filename: f.filename, stato: numero(f.stato, 0), id: numero(f.id, 0), idArticolo: numero(f.idArticolo, 0),
-            tipo: numero(f.tipo, 1)
+            tipo: numero(f.tipo, 1),
+            //TASK-2c8e7046: il server decide se un grezzo invariato lascia in uso la sua post produzione.
+            daPostProdurre: f.daPostProdurre === true
         };
     }
 
