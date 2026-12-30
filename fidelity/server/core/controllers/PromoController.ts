@@ -323,7 +323,10 @@ export class PromoController extends BaseController {
       // tracciati: quelli che la richiesta non indica si prendono dalla promo salvata, mai vuoti (spec
       // ciclo-promozione-importazione, "Aggiornamento parziale della promo"). Una promo che non c'e'
       // risponde 404 prima di chiamare Istanta.
-      const dati = completaAggiornamento(data, await this.promoService.getPromoById(id));
+      const attuale = await this.promoService.getPromoById(id);
+      const dati = completaAggiornamento(data, attuale);
+      // Prima di Istanta e Correggo, che accetterebbero il nome di un'altra promo
+      await this.promoService.verificaRinomina(attuale, dati.nome);
       const dataPerIstanta: any = {
         ...(id && { guid_id: id }),
         ...(dati.nome && { nomePromo: dati.nome }),

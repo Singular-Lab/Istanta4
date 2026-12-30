@@ -5,7 +5,7 @@ import config from '../../config';
 import { AuditLogService } from '../../services/AuditLogService';
 import { ServerUtils } from '../../utils/ServerUtils';
 import { PromoController } from '../PromoController';
-import { NotFoundError } from '../../../../lib/errors';
+import { BadRequestError, NotFoundError } from '../../../../lib/errors';
 
 vi.mock('../../middleware/authMiddleware', () => ({
   authMiddleware: (_req: any, _res: any, next: any) => next(),
@@ -44,6 +44,7 @@ function createApp(istanta: Risposta, correggo: Risposta, salvata: unknown = PRO
       if (!salvata) throw new NotFoundError({ message: 'Promozione non trovata', entityType: 'Promo', entityId: 'p1' });
       return salvata;
     }),
+    verificaRinomina: vi.fn(async () => undefined),
   };
   vi.spyOn(AuditLogService, 'getInstance').mockReturnValue({ configurationChanged: vi.fn() } as any);
   vi.spyOn(ServerUtils, 'sendToFICOApi').mockImplementation(async (_req, url) =>
@@ -193,6 +194,21 @@ describe('PUT /api/promo/:id', () => {
     const corpo = vi.mocked(ServerUtils.sendToFICOApi).mock.calls[0][3] as Record<string, unknown>;
     expect(corpo.nomePromo).toBe('A2641 bis');
     expect(corpo.context).toEqual(nuovo);
+  });
+
+  it('un nome già usato da un\'altra promo risponde 400 col motivo, senza chiamare Istanta né Correggo', async () => {
+    const ripristina = correggoAttivo('http://127.0.0.1:61991');
+    const { app, promoService } = createApp(istantaOk, { data: { esito: true, error_detail: '' }, status: 200 });
+    promoService.verificaRinomina.mockRejectedValue(new BadRequestError({ message: 'Esiste già la promo "A2642"' }));
+
+    const res = await request(app).put('/api/promo/p1').send({ nome: 'A2642' });
+    ripristina();
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('Esiste già la promo "A2642"');
+    expect(promoService.verificaRinomina).toHaveBeenCalledWith(PROMO_SALVATA, 'A2642');
+    expect(ServerUtils.sendToFICOApi).not.toHaveBeenCalled();
+    expect(promoService.updatePromo).not.toHaveBeenCalled();
   });
 
   it('una promo che non esiste risponde 404 senza chiamare Istanta', async () => {

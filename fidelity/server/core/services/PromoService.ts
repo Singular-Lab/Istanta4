@@ -64,6 +64,9 @@ const COLONNE_RISPOSTA_PROMO: (keyof PromoAttributes)[] = [
 /** Stati che la vista "Promozioni in corso" non mostra: le eliminate invece si', come sempre. */
 const STATI_FUORI_DA_IN_CORSO = [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA];
 
+/** Nome della promo per i confronti: maiuscole e spazi ai lati non contano. */
+const chiaveNome = (nome: string): string => String(nome ?? '').trim().toLowerCase();
+
 /** Vero se l'id e' una GDO esistente. Un testo che non e' un uuid non si cerca: PostgreSQL darebbe un errore di sintassi. */
 async function esisteGdo(idGdo: string): Promise<boolean> {
   if (typeof idGdo !== 'string' || !eUuid(idGdo)) return false;
@@ -324,13 +327,12 @@ export class PromoService implements IPromoService {
    * l'MD5 del file. L'impronta la calcola PostgreSQL, cosi' i file non escono dal database.
    */
   async verificaArchivio(nomi: string[]): Promise<VerificaArchivioDTO[]> {
-    const chiave = (nome: string) => String(nome ?? '').trim().toLowerCase();
     const richiesti = [...new Set(nomi)];
     try {
       const promo = (await this.promoRepository.findAllWithOptions({
         where: sequelize.where(
           sequelize.fn('lower', sequelize.fn('trim', sequelize.col('nome_promo'))),
-          { [Op.in]: [...new Set(richiesti.map(chiave))] }
+          { [Op.in]: [...new Set(richiesti.map(chiaveNome))] }
         ),
         attributes: ['id_promo', 'nome_promo', 'stato', 'validita_dal', 'validita_al'],
         order: [['validita_dal', 'ASC']],
@@ -363,9 +365,9 @@ export class PromoService implements IPromoService {
             istanta: istanta.get(t.id_tracciati) ?? { stato: 'inviato', errore: null, tentativi: 0 },
           })),
         };
-        perNome.set(chiave(p.nome_promo), [...(perNome.get(chiave(p.nome_promo)) ?? []), voce]);
+        perNome.set(chiaveNome(p.nome_promo), [...(perNome.get(chiaveNome(p.nome_promo)) ?? []), voce]);
       }
-      return richiesti.map(nome => ({ nome, promo: perNome.get(chiave(nome)) ?? [] }));
+      return richiesti.map(nome => ({ nome, promo: perNome.get(chiaveNome(nome)) ?? [] }));
     } catch (error) {
       throw wrapDatabaseError(new Error("Errore durante la verifica dell'archivio"), {
         message: "Errore durante la verifica dell'archivio",
@@ -1367,6 +1369,32 @@ export class PromoService implements IPromoService {
         details: { error, idPromo }
       });
     }
+  }
+
+  /**
+   * Correggo riconosce un volantino da nome della promo, canale e area: due promo omonime si
+   * sovrascrivono anche con date diverse, quindi qui le date non contano. Se il nome non cambia non
+   * si controlla: una promo gia' omonima di un'altra resta modificabile negli altri dati.
+   */
+  async verificaRinomina(promo: Pick<PromoResponseDTO, 'id' | 'nome'>, nome: string): Promise<void> {
+    if (chiaveNome(nome) === chiaveNome(promo.nome)) return;
+    const [omonima] = (await this.promoRepository.findAllWithOptions({
+      where: {
+        [Op.and]: [sequelize.where(
+          sequelize.fn('lower', sequelize.fn('trim', sequelize.col('nome_promo'))),
+          chiaveNome(nome)
+        )],
+        id_promo: { [Op.ne]: promo.id },
+        stato: { [Op.ne]: STATO_PROMO.ELIMINATA },
+      },
+      attributes: ['nome_promo', 'validita_dal', 'validita_al'],
+      limit: 1,
+    })).map(normalizePromoModel);
+    if (!omonima) return;
+    const giorno = (data: Date | string) => dayjs(data).format('DD/MM/YYYY');
+    throw new BadRequestError({
+      message: `Esiste già la promo "${omonima.nome_promo}", valida dal ${giorno(omonima.validita_dal)} al ${giorno(omonima.validita_al)}: scegli un altro nome`,
+    });
   }
 
   async updatePromo(id: string, data: Partial<UpdatePromoDTO>): Promise<PromoResponseDTO> {

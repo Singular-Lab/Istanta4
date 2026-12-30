@@ -90,6 +90,64 @@ describe('PromoService.inizioNuovaLavorazione: promo duplicate', () => {
   });
 });
 
+describe('PromoService.verificaRinomina', () => {
+  const ALTRA = { ...ESISTENTE, id_promo: 'altra', stato: STATO_PROMO.IN_LAVORAZIONE };
+  const PROMO = { id: 'p1', nome: 'A2620_SC_14-09-26' };
+
+  type Filtro = {
+    [Op.and]: Array<{ logic: string }>;
+    id_promo: { [Op.ne]: string };
+    stato: { [Op.ne]: STATO_PROMO };
+  };
+
+  // Applica nome, promo esclusa e stato come farebbe il database: lower(trim(nome_promo)) = valore
+  function servizioCon(esistenti: Array<typeof ALTRA>) {
+    const findAllWithOptions = vi.fn(async ({ where }: { where: Filtro }) => esistenti.filter((p) =>
+      p.nome_promo.trim().toLowerCase() === where[Op.and][0].logic
+      && p.id_promo !== where.id_promo[Op.ne]
+      && p.stato !== where.stato[Op.ne]
+    ));
+    const service = new PromoService({} as never, {} as never, { findAllWithOptions } as never, {} as never, {} as never);
+    return { service, findAllWithOptions };
+  }
+
+  it('rifiuta il nome di un\'altra promo, maiuscole e spazi a parte, e ne indica le date', async () => {
+    const { service } = servizioCon([ALTRA]);
+
+    const rinomina = service.verificaRinomina(PROMO, ' a2619_sc_04-09-26 ');
+
+    await expect(rinomina).rejects.toBeInstanceOf(BadRequestError);
+    await expect(rinomina).rejects.toThrow(
+      'Esiste già la promo "A2619_SC_04-09-26", valida dal 04/09/2026 al 13/09/2026: scegli un altro nome'
+    );
+  });
+
+  it('accetta un nome che nessuna promo usa', async () => {
+    const { service } = servizioCon([ALTRA]);
+
+    await expect(service.verificaRinomina(PROMO, 'A2619_SC_04-09-26_LAZIO')).resolves.toBeUndefined();
+  });
+
+  it('accetta il nome di una promo eliminata', async () => {
+    const { service } = servizioCon([{ ...ALTRA, stato: STATO_PROMO.ELIMINATA }]);
+
+    await expect(service.verificaRinomina(PROMO, ALTRA.nome_promo)).resolves.toBeUndefined();
+  });
+
+  it('non si confronta con se stessa', async () => {
+    const { service } = servizioCon([{ ...ALTRA, id_promo: PROMO.id }]);
+
+    await expect(service.verificaRinomina(PROMO, ALTRA.nome_promo)).resolves.toBeUndefined();
+  });
+
+  it('una promo già omonima di un\'altra si salva se il nome non cambia', async () => {
+    const { service, findAllWithOptions } = servizioCon([ALTRA]);
+
+    await expect(service.verificaRinomina({ id: 'p1', nome: ALTRA.nome_promo }, ALTRA.nome_promo)).resolves.toBeUndefined();
+    expect(findAllWithOptions).not.toHaveBeenCalled();
+  });
+});
+
 describe('isStessaPromo', () => {
   it('confronta le date per giorno, senza badare all\'ora', () => {
     expect(isStessaPromo(ESISTENTE, { ...ESISTENTE, validita_dal: new Date(2026, 8, 4, 10, 30) })).toBe(true);
