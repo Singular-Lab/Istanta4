@@ -113,7 +113,7 @@ if (configurazioneCliente.errore != null) {
 }
 const customAgenzia = configurazioneCliente.customAgenzia;
 registroAvvio.passo("Configurazione del cliente caricata", configurazioneCliente.percorsoCustom + ", Istanta " +
-    (configurazioneCliente.ipconfig != null ? (configurazioneCliente.ipconfig.testMode ? configurazioneCliente.ipconfig.istantaIpTestMode : configurazioneCliente.ipconfig.istantaIp) : "?"));
+    configurazioneCliente.server.istantaIp + (configurazioneCliente.server.flag !== "" ? " (" + configurazioneCliente.server.flag + ")" : ""));
 const XMLHttpRequestClient = require('./XMLHttpRequestClient');
 const { parse, format } = require('path');
 //I20-1015: lo scaricamento delle foto, ex cmd.js. Lo usano come globale schedaFoto e
@@ -291,11 +291,15 @@ function getFiltroButtonMarkup(iconName, label) {
 }
 
 //VARIABILI GLOBALI
-const testMode = ipconfig.testMode;//false;//true;
+//TASK-cf93aa0e: il server e' quello attivo dell'ipconfig (ConfigurazioneCliente.serverAttivo):
+//l'unico con active a true dell'elenco "server", o nel formato di prima quello scelto da testMode.
+//testMode vale solo per la copia di sviluppo (flag "local"): lo staging resta controllato.
+const serverDiRiferimento = configurazioneCliente.server;
+const testMode = serverDiRiferimento.testMode;
 const noCache = true;
 // IP
-const olimpoIp = testMode?ipconfig.olimpoIpTestMode:ipconfig.olimpoIp;
-const istantaIp = testMode?ipconfig.istantaIpTestMode:ipconfig.istantaIp;//"istanta.istantademo.it/pac/"//"192.168.178.172/doc/";
+const olimpoIp = serverDiRiferimento.olimpoIp;
+const istantaIp = serverDiRiferimento.istantaIp;
 
 ficoProcess.successScaricamentoFicoDataCallback=function (){
 
@@ -309,9 +313,10 @@ ficoProcess.successScaricamentoFicoDataCallback=function (){
 setVersionePlugin();
 /// Scrive la versione in fondo al pannello, leggendola da manifest.json.
 ///
-/// Il suffisso "(testmode)" non e' un dettaglio estetico: e' l'unico segno visibile che
-/// quella copia del Plugin sta parlando con la macchina di sviluppo invece che col server
-/// del cliente. Chi non lo nota lavora per ore contro i dati sbagliati.
+/// Il suffisso fra parentesi non e' un dettaglio estetico: e' l'unico segno visibile che
+/// quella copia del Plugin non sta parlando col server di produzione del cliente. Chi non lo
+/// nota lavora per ore contro i dati sbagliati. E' il flag del server attivo dell'ipconfig
+/// (TASK-cf93aa0e): "staging", "local", nulla in produzione; "testmode" nel formato di prima.
 ///
 /// Si chiama da sola, alla riga sopra la propria definizione.
 ///
@@ -321,7 +326,7 @@ setVersionePlugin();
 function setVersionePlugin() {
     //leggiamo la versione da manifest.json version
     var versione = manifesto.version;
-    $("#versionePlugin").text("Istanta v. " + versione + (testMode ? " - (testmode)" : ""));
+    $("#versionePlugin").text("Istanta v. " + versione + (serverDiRiferimento.flag !== "" ? " - (" + serverDiRiferimento.flag + ")" : ""));
 }
 
 /// I20-987: il Plugin installato deve essere quello pubblicato per il cliente.
