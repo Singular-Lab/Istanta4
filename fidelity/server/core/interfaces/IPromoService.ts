@@ -7,6 +7,8 @@ export interface IPromoService {
   createPromo(data: Partial<CreatePromoDTO>): Promise<PromoResponseDTO>;
   getPromoById(id: string): Promise<PromoResponseDTO>;
   updatePromo(id: string, data: Partial<UpdatePromoDTO>): Promise<PromoResponseDTO>;
+  /** Rifiuta con BadRequestError un nome nuovo gia' usato da un'altra promo non eliminata. */
+  verificaRinomina(promo: Pick<PromoResponseDTO, 'id' | 'nome'>, nome: string): Promise<void>;
   deletePromo(id: string): Promise<boolean>;
   getAllPromo(): Promise<PromoResponseDTO[]>;
   /** Promo della vista "Promozioni in corso", dalla piu' recente: GET /api/promo/in-corso. */

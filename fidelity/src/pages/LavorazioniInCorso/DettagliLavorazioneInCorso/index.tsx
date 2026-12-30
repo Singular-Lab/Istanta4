@@ -3,7 +3,7 @@ import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Dropzone from "@/components/Base/Dropzone";
 import ElencoDati from "@/components/Base/ElencoDati";
-import { FormCheck, FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormErrore, FormField, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { CampoData } from "@/components/Base/Data";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
@@ -222,6 +222,9 @@ function Main() {
   const idPromo = useParams<{ idPromo: string }>().idPromo ?? null;
   const [files, setFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  // Nome della promo nel caricamento dei tracciati: null finché l'operatore non lo cambia
+  const [nomePromo, setNomePromo] = useState<string | null>(null);
+  const [erroreNomePromo, setErroreNomePromo] = useState("");
 
   // Modalità contesto
   const [useSharedContext, setUseSharedContext] = useState<boolean>(true);
@@ -521,8 +524,14 @@ function Main() {
     });
   };
 
+  const azzeraNomePromo = () => {
+    setNomePromo(null);
+    setErroreNomePromo("");
+  };
+
   const handleRemoveFile = () => {
     setFiles([]);
+    azzeraNomePromo();
     setSelectedFileIndex(0);
     setFileContexts([]);
 
@@ -560,6 +569,7 @@ function Main() {
 
   const handleRemoveSingleFile = (index: number) => {
     setFiles((prev) => prev.filter((_, i) => i !== index));
+    if (files.length === 1) azzeraNomePromo();
 
     if (!useSharedContext) {
       setFileContexts((prev) => prev.filter((_, i) => i !== index));
@@ -767,6 +777,30 @@ function Main() {
     mutationKey: ["uploadTracciato"],
   });
 
+  const mostraAvvisiPromo = (avvisi?: string[]) => {
+    if (!avvisi?.length) return;
+    showNotification(
+      { titolo: "Promozione aggiornata con avvisi", dettaglio: avvisi.join(" ") },
+      { variant: "warning", duration: 10000 }
+    );
+  };
+
+  const rinominaPromoMutation = useMutation({
+    mutationFn: (nome: string) =>
+      ServerCall.put<PromoResponseDTO & { avvisi?: string[] }>(`/promo/${idPromo}`, { nome }),
+    onSuccess: async (result, nome) => {
+      showNotification({ titolo: `Promozione rinominata in "${nome}"` }, { variant: "success" });
+      mostraAvvisiPromo(result?.avvisi);
+      // Subito, non a fine caricamento: se il tracciato poi non passa, la pagina mostra comunque il nome nuovo
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["promo", idPromo] }),
+        queryClient.invalidateQueries({ queryKey: ["lavorazioniInCorso"] }),
+      ]);
+      azzeraNomePromo();
+    },
+    onError: (error) => setErroreNomePromo(error.message),
+  });
+
   const updatePromoMutation = useMutation({
     mutationFn: async (data: UpdatePromoDTO & { id: string }) => {
       if (!idPromo) throw new Error("idPromo is null");
@@ -778,15 +812,7 @@ function Main() {
     },
     onSuccess: async (result) => {
       showNotification({ titolo: "Lavorazione aggiornata con successo" }, { variant: "success" });
-      if (result?.avvisi?.length) {
-        showNotification(
-          {
-            titolo: "Promozione aggiornata con avvisi",
-            dettaglio: result.avvisi.join(" "),
-          },
-          { variant: "warning", duration: 10000 }
-        );
-      }
+      mostraAvvisiPromo(result?.avvisi);
       setIsEditing(false);
       setEditFormData({} as UpdatePromoDTO & { id: string });
       await refreshContent();
@@ -1032,8 +1058,10 @@ function Main() {
       const isValid = useSharedContext
         ? validateSharedContext()
         : validateFileContexts();
+      const nomeNuovo = nomePromo?.trim();
+      setErroreNomePromo(nomeNuovo === "" ? "Il nome della promozione è obbligatorio" : "");
 
-      if (!isValid) {
+      if (!isValid || nomeNuovo === "") {
         showNotification(
           {
             titolo: "Compila i campi obbligatori",
@@ -1045,6 +1073,15 @@ function Main() {
       }
 
       setIsUploading(true);
+      if (nomeNuovo && nomeNuovo !== currentPromoData?.nome) {
+        try {
+          await rinominaPromoMutation.mutateAsync(nomeNuovo);
+        } catch {
+          // Il motivo è sotto il campo: nessun tracciato parte, file e configurazione restano
+          setIsUploading(false);
+          return;
+        }
+      }
       await handleUploadTracciato.mutateAsync(files);
     }
   };
@@ -1385,6 +1422,7 @@ function Main() {
                         etichetta={`Rimuovi ${f.name}`}
                         variante="danger"
                         misura="sm"
+                        disabled={rinominaPromoMutation.isPending}
                         onClick={() => handleRemoveSingleFile(idx)}
                       />
                     </div>
@@ -1398,6 +1436,7 @@ function Main() {
                     <Button
                       variant="outline-danger"
                       size="xs"
+                      disabled={rinominaPromoMutation.isPending}
                       onClick={handleRemoveFile}
                     >
                       <Lucide icon="Trash2" aria-hidden="true" className="mr-1 h-3 w-3" />
@@ -1409,10 +1448,30 @@ function Main() {
                 {/* Stato caricamento o configurazione contesto */}
                 {isUploading ? (
                   <div className="flex justify-center py-4">
-                    <Spinner mostraEtichetta etichetta="Caricamento dei tracciati..." />
+                    <Spinner
+                      mostraEtichetta
+                      etichetta={rinominaPromoMutation.isPending ? "Rinomina della promozione..." : "Caricamento dei tracciati..."}
+                    />
                   </div>
                 ) : (
                   <div className="space-y-3">
+                    {hasPermission("promo.modifica") && currentPromoData && (
+                      <FormField
+                        etichetta="Nome della promozione"
+                        obbligatorio
+                        aiuto="Cambialo se un'altra promozione ha lo stesso nome: vale per tutta la promozione, non solo per questi file."
+                        errore={erroreNomePromo}
+                      >
+                        <FormInput
+                          value={nomePromo ?? currentPromoData.nome}
+                          onChange={(e) => {
+                            setNomePromo(e.target.value);
+                            setErroreNomePromo("");
+                          }}
+                          className="w-full text-sm"
+                        />
+                      </FormField>
+                    )}
                     <Suspense fallback={<Skeleton className="w-full h-32" />}>
                       {contextLavorazioneQuery.isLoading ? (
                         <div className="rounded-control border border-slate-200 bg-slate-50 p-3">
