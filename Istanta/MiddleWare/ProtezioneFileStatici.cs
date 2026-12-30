@@ -99,9 +99,19 @@ namespace Istanta.MiddleWare
             return next(context);
         }
 
-        /// <summary>Senza sessione Istanta il file non esce: 400 no_login, come LoginMiddleWare.</summary>
+        /// <summary>Senza sessione Istanta il file non esce: 400 no_login, come LoginMiddleWare.
+        /// TASK-f7eb1dd8: salvo lo zip di un pacchetto foto chiesto con il suo link firmato
+        /// (LinkFirmatoPacchetti), che si apre anche senza login.</summary>
         public static async Task ControllaSessione(HttpContext context, RequestDelegate next)
         {
+            var linkFirmati = context.RequestServices.GetService<Istanta.Utility.LinkFirmatoPacchetti>();
+            if (linkFirmati != null && linkFirmati.ConsenteSenzaSessione(
+                    context.Request.Path.Value, context.Request.Query[Istanta.Utility.LinkFirmatoPacchetti.ParametroFirma].ToString()))
+            {
+                await next(context);
+                return;
+            }
+
             await LoginMiddleWare.CaricaSessioneAsync(context);
             if (SessionIstantaObject.GetSession(context) == "no session")
             {

@@ -181,6 +181,15 @@ builder.Services.Configure<PathExternal>(
 builder.Services.Configure<SyncOptions>(
     builder.Configuration.GetSection("sync_options"));
 
+//TASK-f7eb1dd8: i link firmati degli zip dei pacchetti foto, validi quanto la conservazione dei
+//pacchetti, con la chiave nella cartella delle estrazioni. Vedi Utility/LinkFirmatoPacchetti.cs.
+builder.Services.AddSingleton(sp =>
+{
+    var sync = sp.GetRequiredService<IOptions<SyncOptions>>().Value;
+    return Istanta.Utility.LinkFirmatoPacchetti.DaCartella(
+        sync.extractPath, Istanta.Utility.PuliziaEstrazioni.Mesi(sync.mesiConservazioneEstrazioni));
+});
+
 builder.Services.Configure<FicoConfig>(
     builder.Configuration.GetSection("fico"));
 

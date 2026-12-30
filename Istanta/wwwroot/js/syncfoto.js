@@ -716,46 +716,17 @@ class SyncFoto {
     filtraPerStato() {
 
         var filtroVal = $("#cmbFiltroStato").val();
-
-        var statiFilters = {
-            stato0: [],
-            stato1: ["6"],
-            stato2: ["7", "11"],
-            stato3: ["8"],
-            stato4: ["9", "10"],
-            stato5: ["6","7","11"]
-        };
-
-
-        var stati_da_filtrare = statiFilters["stato" + filtroVal];
         let _count = 0;
 
+        //TASK-f7eb1dd8: la regola e' in passaFiltroStato, la stessa del registro.
         $("#tblResult").find(".status_circle").each(function () {
-
-            if (stati_da_filtrare.length <= 0) {
-                //Nessun filtro
+            if (SyncFoto.passaFiltroStato($(this).attr("stato"), $(this).attr("dpp"), filtroVal)) {
                 $(this).closest("tr").css("display", "revert");
                 _count++;
-                //console.log("1. faccio vedere");
             }
             else {
-                var myStatoVal = $(this).attr("stato");
-                let dpp = $(this).attr("dpp").toLowerCase()=="true";
-                let filtroDPP = filtroVal == "5" ? dpp : true;
-
-                if (
-                    (stati_da_filtrare.filter(f => f == myStatoVal).length > 0 && filtroVal != "5") ||
-                    (filtroVal == "5" && filtroDPP ) ) {
-                    $(this).closest("tr").css("display", "revert");
-                    _count++;
-                    //console.log("2. faccio vedere");
-                }
-                else {
-                    $(this).closest("tr").css("display", "none");
-                    //console.log("nascondo");
-                }
+                $(this).closest("tr").css("display", "none");
             }
-
         });
 
         $("#countResult").find("h6").text("File trovati: " + _count);
@@ -889,24 +860,8 @@ class SyncFoto {
 
         if (confirm("Confermi download del file ?"))
         {
-            Call.do("SyncFoto", "downloadPacchettoFoto", "PUT", objReq, this, function (result, sender) { 
-
-
-                    showLoading("Download in corso...");
-                    sender.downloadFile(result.url, result.fileName, (p) => {
-                        if (p.lengthComputable) {
-                            console.log(`Download: ${p.percent}% (${p.loaded}/${p.total})`);
-                            showLoading(`Download al ${p.percent}%`);
-                        } else {
-                            console.log(`Scaricati ${p.loaded} byte`);
-                        }
-
-                        if (p.percent >= 100) {
-                            hideLoading();
-                        }
-                    });
-
-
+            Call.do("SyncFoto", "downloadPacchettoFoto", "PUT", objReq, this, function (result, sender) {
+                SyncFoto.scaricaPacchetto(sender, result);
             }, function (err) {
                 hideLoading();
                 alert(SyncFoto.messaggioDownloadNonRiuscito(err));
@@ -1217,27 +1172,15 @@ class SyncFoto {
         let _container = _body.find(".containerRecords");
         let counter = 0;
 
-        var statiFilters = {
-            stato0: [],
-            stato1: ["6"],
-            stato2: ["7", "11"],
-            stato3: ["8"],
-            stato4: ["9", "10"],
-            stato5: ["6", "7", "11"]
-        };
-
-
         _container.find(".recordFileSync").each(function () {
             let _rec = $(this);//.find(".recordFileSync");
             let _nomeFileRec = _rec.find(".nomeFileLabel").text().toLowerCase();
-            let _statoSync = _rec.attr("stato");
-            let _dpp = _rec.attr("dpp");
 
+            //TASK-f7eb1dd8: lo stato con passaFiltroStato, come nel report della scansione. Prima
+            //"Ancora da post produrre" prendeva tutti gli stati 6, 7 e 11 qualunque fosse il dpp.
             if (
                 (txtFilter == "" || _nomeFileRec.indexOf(txtFilter) >= 0) &&
-                (statoFilter == 0 || _statoSync == statoFilter ||
-                    (_dpp == "true" && statoFilter == 5) ||
-                    statiFilters["stato" + statoFilter].includes(_statoSync))
+                SyncFoto.passaFiltroStato(_rec.attr("stato"), _rec.attr("dpp"), statoFilter)
             ) {
                 //Match
                 _rec.css("display", "flex");
@@ -1290,19 +1233,7 @@ class SyncFoto {
         Call.do("SyncFoto", "downloadPacchettoFoto", "PUT", objReq, this, function (result, sender) {
 
             if (confirm("Confermi download del file " + result.fileName + "?")) {
-                showLoading("Download in corso...");
-                sender.downloadFile(result.url, result.fileName, (p) => {
-                    if (p.lengthComputable) {
-                        //console.log(`Download: ${p.percent}% (${p.loaded}/${p.total})`);
-                        showLoading(`Download al ${p.percent}%`);
-                    } else {
-                        console.log(`Scaricati ${p.loaded} byte`);
-                    }
-
-                    if (p.percent >= 100) {
-                        hideLoading();
-                    }
-                });
+                SyncFoto.scaricaPacchetto(sender, result);
             }
             else {
                 alert("Download annullato!");
@@ -1315,6 +1246,113 @@ class SyncFoto {
         });
 
 
+    }
+
+    /// TASK-f7eb1dd8: se una foto passa il filtro per stato, nel report della scansione e nel registro.
+    /// - 0 Tutti: sempre;
+    /// - 1-4 (nuove, cambiate, inalterate, non corrispondenti): gli stati della loro lista;
+    /// - 5 Ancora da post produrre: solo le foto che la scansione ha segnalato da post produrre (dpp),
+    ///   qualunque sia lo stato. La regola sta nella scansione (EsitoPostProduzione): un grezzo nuovo o
+    ///   cambiato, o senza post produzione in archivio; non un jpg invariato con il suo psd.
+    /// Prima il registro confrontava anche il numero del filtro con lo stato ("1" prendeva le
+    /// sincronizzate, stato 1) e con il 5 prendeva tutti i 6, 7 e 11.
+    static passaFiltroStato(stato, dpp, filtro) {
+        const f = String(filtro == null ? "0" : filtro);
+        if (f === "0") {
+            return true;
+        }
+        if (f === "5") {
+            return String(dpp).toLowerCase() === "true";
+        }
+        const stati = SyncFoto.STATI_DEL_FILTRO[f];
+        return stati != null && stati.includes(String(stato));
+    }
+
+    /// TASK-f7eb1dd8: scarica lo zip preparato da SyncFoto/downloadPacchettoFoto, dal report della
+    /// scansione e dal registro, e mostra il suo link firmato, che si apre anche senza login (per
+    /// chi scarica le foto da post produrre). Un download non riuscito ora lo dice: prima la
+    /// promessa rifiutata non la guardava nessuno e non succedeva niente.
+    static scaricaPacchetto(sender, result) {
+        SyncFoto.mostraLinkPacchetto(result.url);
+        showLoading("Download in corso...");
+        return Promise.resolve(sender.downloadFile(result.url, result.fileName, (p) => {
+            if (p.lengthComputable) {
+                showLoading(`Download al ${p.percent}%`);
+            } else {
+                console.log(`Scaricati ${p.loaded} byte`);
+            }
+
+            if (p.percent >= 100) {
+                hideLoading();
+            }
+        })).catch((err) => {
+            hideLoading();
+            console.error("Download dello zip non riuscito", err);
+            alert("Download non riuscito. Puoi riprovare con il link del pacchetto.");
+        });
+    }
+
+    /// Il link da dare a chi scarica: assoluto, con la firma.
+    static linkAssoluto(url, base) {
+        return new URL(url, base).href;
+    }
+
+    /// Il riquadro con il link del pacchetto e il pulsante per copiarlo, in basso a destra, uguale
+    /// nella pagina del sync e nel registro. Creato qui: la pagina non ammette script in linea.
+    static mostraLinkPacchetto(url) {
+        if (typeof document === "undefined" || url == null) {
+            return;
+        }
+        const link = SyncFoto.linkAssoluto(url, window.location.href);
+
+        let box = document.getElementById("boxLinkPacchetto");
+        if (box == null) {
+            box = document.createElement("div");
+            box.id = "boxLinkPacchetto";
+            box.className = "alert alert-info shadow";
+            box.style.cssText = "position:fixed;right:1rem;bottom:1rem;z-index:2000;max-width:640px;width:90%;";
+
+            const titolo = document.createElement("div");
+            titolo.className = "d-flex justify-content-between align-items-center mb-1";
+            const testo = document.createElement("strong");
+            testo.textContent = "Link del pacchetto (si apre anche senza accesso, per un periodo limitato)";
+            const chiudi = document.createElement("button");
+            chiudi.type = "button";
+            chiudi.className = "btn-close";
+            chiudi.setAttribute("aria-label", "Chiudi");
+            chiudi.addEventListener("click", () => box.remove());
+            titolo.append(testo, chiudi);
+
+            const riga = document.createElement("div");
+            riga.className = "input-group input-group-sm";
+            const campo = document.createElement("input");
+            campo.id = "linkPacchetto";
+            campo.type = "text";
+            campo.readOnly = true;
+            campo.className = "form-control";
+            const copia = document.createElement("button");
+            copia.type = "button";
+            copia.className = "btn btn-primary";
+            copia.textContent = "Copia link";
+            copia.addEventListener("click", async () => {
+                campo.select();
+                try {
+                    await navigator.clipboard.writeText(campo.value);
+                    copia.textContent = "Copiato";
+                } catch {
+                    document.execCommand("copy");
+                    copia.textContent = "Copiato";
+                }
+            });
+            riga.append(campo, copia);
+
+            box.append(titolo, riga);
+            document.body.appendChild(box);
+        }
+
+        document.getElementById("linkPacchetto").value = link;
+        const pulsante = box.querySelector(".btn-primary");
+        if (pulsante) { pulsante.textContent = "Copia link"; }
     }
 
     /// Il messaggio per un download dal registro che il server non ha preparato. La pulizia
@@ -1437,6 +1475,14 @@ class SyncFoto {
 
 //TASK-10858197: dove il browser ricorda se la colonna "Dopo il sync" si vede.
 SyncFoto.CHIAVE_DOPO_SYNC = "syncfoto.colonnaDopoSync";
+
+//TASK-f7eb1dd8: gli stati di ogni filtro (1-4); il 5 guarda solo il dpp. Vedi passaFiltroStato.
+SyncFoto.STATI_DEL_FILTRO = {
+    "1": ["6"],
+    "2": ["7", "11"],
+    "3": ["8"],
+    "4": ["9", "10"]
+};
 
 //Pulizia estrazioni: in Node si esporta per i test (tests/istanta-web). Nella pagina module
 //non esiste e questa riga non fa nulla.

@@ -64,6 +64,19 @@ public class PuliziaEstrazioniTests : IDisposable
     }
 
     [Fact]
+    public void La_chiave_dei_link_firmati_dei_pacchetti_resta_anche_se_vecchia()
+    {
+        string chiave = File(LinkFirmatoPacchetti.NomeFileChiave, Adesso.AddDays(-400));
+        string zip = File("vecchio.zip", Adesso.AddDays(-40));
+
+        var esito = PuliziaEstrazioni.Elimina(cartella, Scadenza());
+
+        Assert.True(System.IO.File.Exists(chiave));
+        Assert.False(System.IO.File.Exists(zip));
+        Assert.Equal(1, esito.Eliminate);
+    }
+
+    [Fact]
     public void Un_pacchetto_di_ieri_con_foto_del_2019_resta()
     {
         string recente = Pacchetto("13_10_2026_18_00_00_ccc", Adesso.AddDays(-1), new DateTime(2019, 5, 2, 0, 0, 0, DateTimeKind.Utc));
