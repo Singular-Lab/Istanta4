@@ -444,37 +444,52 @@ const EsportazioneCorreggo = {
     ///     righeIndirizzo (in UXP un testo senza spazi non va a capo da solo e uscirebbe dal popup);
     ///   - indirizzo: l'indirizzo per intero, o null se il messaggio non ne ha uno;
     ///   - righeIndirizzo: l'indirizzo spezzato in righe di al massimo LARGHEZZA_RIGA_LINK caratteri, tagliate di
-    ///     preferenza dopo / o \; rimesse insieme danno l'indirizzo esatto. Vuoto senza indirizzo. Il popup le
-    ///     mostra sotto "Link utili:";
-    ///   - daCopiare: cosa copia "Copia link": l'indirizzo, o senza indirizzo il messaggio intero (righe a capo).
+    ///     preferenza dopo / o \; rimesse insieme danno l'indirizzo esatto. Vuoto senza indirizzo;
+    ///   - TASK-70aa4679: indirizzi: tutti gli indirizzi del messaggio, nell'ordine, ognuno { indirizzo, righe } con le
+    ///     righe come righeIndirizzo. Un indirizzo va dall'http alla fine della riga o all'http seguente, cosi' gli
+    ///     spazi di un percorso Windows restano dentro. Il popup li mostra sotto "Link utili:", ognuno col suo
+    ///     "Copia". indirizzo e righeIndirizzo sono quelli del primo;
+    ///   - daCopiare: cosa copia "Copia tutto" (TASK-70aa4679): il messaggio intero, una riga per ogni <br>, senza i
+    ///     <br>, con gli spazi ripetuti del testo ridotti a uno e ogni indirizzo intero com'e' arrivato.
     /// Pura.
     linkDelPopup(testo, larghezza = this.LARGHEZZA_RIGA_LINK) {
         const pezzi = String(testo == null ? "" : testo).split(/<br\s*\/?>/i).map(r => r.trim()).filter(r => r !== "");
         const righeMessaggio = [];
         const righeTesto = [];
-        let indirizzo = null;
-        let righeIndirizzo = [];
+        const indirizzi = [];
         for (const pezzo of pezzi) {
-            const inizio = indirizzo == null ? pezzo.search(/https?:\/\//i) : -1;
-            if (inizio < 0) {
+            const inizi = [];
+            const cerca = /https?:\/\//ig;
+            let trovato;
+            while ((trovato = cerca.exec(pezzo)) !== null) {
+                inizi.push(trovato.index);
+            }
+            if (inizi.length === 0) {
                 const riga = pezzo.replace(/\s+/g, " ");
                 righeMessaggio.push(riga);
                 righeTesto.push(riga);
                 continue;
             }
-            const prima = pezzo.substring(0, inizio).replace(/\s+/g, " ").trim();
+            const prima = pezzo.substring(0, inizi[0]).replace(/\s+/g, " ").trim();
             if (prima !== "") {
                 righeMessaggio.push(prima);
             }
-            indirizzo = pezzo.substring(inizio).trim();
-            righeIndirizzo = this.spezzaIndirizzo(indirizzo, larghezza);
-            righeIndirizzo.forEach(r => righeMessaggio.push(r));
+            const diQuestaRiga = [];
+            inizi.forEach((inizio, i) => {
+                const indirizzo = pezzo.substring(inizio, i + 1 < inizi.length ? inizi[i + 1] : pezzo.length).trim();
+                const righe = this.spezzaIndirizzo(indirizzo, larghezza);
+                indirizzi.push({ indirizzo: indirizzo, righe: righe });
+                diQuestaRiga.push(indirizzo);
+                righe.forEach(r => righeMessaggio.push(r));
+            });
+            righeTesto.push((prima !== "" ? prima + " " : "") + diQuestaRiga.join(" "));
         }
         return {
             righeMessaggio: righeMessaggio,
-            indirizzo: indirizzo,
-            righeIndirizzo: righeIndirizzo,
-            daCopiare: indirizzo != null ? indirizzo : righeTesto.join("\n")
+            indirizzi: indirizzi,
+            indirizzo: indirizzi.length > 0 ? indirizzi[0].indirizzo : null,
+            righeIndirizzo: indirizzi.length > 0 ? indirizzi[0].righe : [],
+            daCopiare: righeTesto.join("\n")
         };
     },
 
