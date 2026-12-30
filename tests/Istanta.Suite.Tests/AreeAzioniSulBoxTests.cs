@@ -68,7 +68,11 @@ public class AreeAzioniSulBoxTests : IDisposable
 
         Assert.Equal(new[] { "A", "A-" }, azioni.Single(a => a.Titolo == "Forza sconto piccolo").Aree);
         Assert.Empty(azioni.Single(a => a.Titolo == "Rimuovi forzatura sconto piccolo").Aree);
+        // IST-678: anche le tre azioni della riga del reparto in descrizione valgono solo in A e A-.
+        var soloInAeAMeno = new[] { "Forza sconto piccolo", "Forza reparto in descrizione", "Togli reparto dalla descrizione", "Rimuovi forzatura reparto" };
+        Assert.All(azioni.Where(a => soloInAeAMeno.Contains(a.Titolo)), a => Assert.Equal(new[] { "A", "A-" }, a.Aree));
+        Assert.Equal(soloInAeAMeno.Length, azioni.Count(a => soloInAeAMeno.Contains(a.Titolo)));
         // Nessun'altra azione di Coop Firenze e' limitata per area.
-        Assert.All(azioni.Where(a => a.Titolo != "Forza sconto piccolo"), a => Assert.Empty(a.Aree));
+        Assert.All(azioni.Where(a => !soloInAeAMeno.Contains(a.Titolo)), a => Assert.Empty(a.Aree));
     }
 }
