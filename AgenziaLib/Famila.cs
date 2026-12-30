@@ -12,44 +12,21 @@ using Newtonsoft.Json.Linq;
 
 namespace AgenziaLib
 {
+    /// <summary>
+    /// Famila e Famila Market (Etruria Retail), dalla "Guida volantino Etruria Retail".
+    ///
+    /// La divisione dei compiti:
+    /// - l'importazione interpreta la lista e scrive sul record i campi d'appoggio (FamilaRegole): la
+    ///   nota che vale per il canale, i testi normalizzati, i controlli a parola intera, la linea, i
+    ///   punti da scalare, la data del weekend;
+    /// - le etichette ref (SourceEtichetteRef) leggono quei campi con gli operatori dell'engine, e il
+    ///   CssFramework assegna il box nell'ordine della guida; "Cambia meccanica in" del Plugin scrive
+    ///   meccanica_forzata e il secondo livello la fa vincere;
+    /// - l'esportazione compone i testi del box che il record ha davvero (codiceBox), senza
+    ///   ricalcolarlo.
+    /// </summary>
     public class Famila : IAgenzia
     {
-        // ================================================================
-        // Codici settori/reparti "no food" — TODO FAMILA: verificare i valori
-        // (in Coopfi: settori 62,64,66,68 ; reparti 01..12 esclusi alcuni)
-        // ================================================================
-        private readonly string[] settori_no_food = new string[] { /* TODO FAMILA */ };
-        private readonly string[] reparti_no_food = new string[] { /* TODO FAMILA */ };
-
-        // ================================================================
-        // Box "commerciali" di competenza dello script: sono gli unici valori
-        // che GetCodiceBoxFamila sa produrre e quindi gli unici che lo script
-        // è autorizzato a sovrascrivere sul record.
-        // Qualunque altro valore già presente (separatori, box strutturali o
-        // di servizio impostati a monte) viene lasciato intatto: non lo
-        // decide la meccanica commerciale.
-        // ================================================================
-        private static readonly HashSet<string> _boxGestiti = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "BOX_STD",
-            "BOX_FID",
-            "BOX_ETRURIA",
-            "BOX_SOTTOCOSTO"
-        };
-
-        // Canali Famila: mappa NOME esteso -> SIGLA (come da ACPV).
-        // Serve per normalizzare il valore della colonna "canale" (che può
-        // arrivare come nome esteso o già come sigla) verso la sigla del Canale.
-        // private static readonly Dictionary<string, string> _canaleNomeToSigla =
-        //     new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        // {
-        //     { "A&O Urbano",            "AeOU" },
-        //     { "A&O Firenze",           "AeOF" },
-        //     { "Bottega Firenze Selex", "BFS"  },
-        //     { "Famila Firenze",        "FAMS" },
-        //     { "Famila Market Firenze", "FAMM" },
-        // };
-
         public string importaTracciato(List<Dictionary<string, object>> tracciato, Dictionary<string, string> formRequest, List<FicoContextField> context, List<FicoContextField> contextPromo, string pathACPV, string pathOrdinamentoLista, string pathMeccaniche, string pathTraduttoreAC)
         {
             ImportResult impResult = new ImportResult();
@@ -58,61 +35,27 @@ namespace AgenziaLib
 
             try
             {
-                // ============================================================
-                // BLOCCO 1 — Caricamento configurazione ACPV (aree/canali)
-                // (strutturale, comune a tutti i clienti)
-                // ============================================================
+                // Aree e canali: area unica (FAMILA), un canale per insegna. La colonna "canale" porta
+                // il nome del canale come nell'ACPV.
                 DbACPV areeDB = JObject.Parse(File.ReadAllText(pathACPV)).ToObject<DbACPV>();
-                string label = formRequest.ContainsKey("idLabel") ? formRequest["idLabel"] : "";
-                //string guidIdAreaRequest = formRequest.ContainsKey("guidIdArea") ? formRequest["guidIdArea"] : "";
+                string label = formRequest != null && formRequest.ContainsKey("idLabel") ? formRequest["idLabel"] : "";
 
-                // ============================================================
-                // BLOCCO 2 — Area (Famila: UNICA area)
-                //   Nessun mapping label->area: si usa l'area indicata da
-                //   guidIdArea se presente, altrimenti l'unica area del DB.
-                // ============================================================
-                Area areaFamila = areeDB.aree.FirstOrDefault();//!string.IsNullOrEmpty(guidIdAreaRequest)
-                    // ? areeDB.aree.FirstOrDefault(a => a.guidID == guidIdAreaRequest)
-                    // : areeDB.aree.FirstOrDefault();
+                Area areaFamila = areeDB.aree.FirstOrDefault();
                 if (areaFamila == null)
                     throw new Exception("Area Famila non trovata nel DB ACPV");
 
-                // ============================================================
-                // BLOCCO 3 — Arricchimento descrizioni da EAN (API ISTANTA BUSINESS)
-                //   OMESSO per Famila (scelta esplicita).
-                // ============================================================
-
-                // ============================================================
-                // BLOCCO 4 — Ciclo sui record: filtri e canale
-                // ============================================================
                 for (int i = 0; i < tracciato.Count; i++)
                 {
                     Dictionary<string, object> dictObj = tracciato[i];
 
-                    // (Blocco 4a: nessun filtro di esclusione per Famila.)
-
-                    // ----- 4c: canale del record, letto dalla colonna "canale" -----
-                    //   Il valore può arrivare come NOME esteso o già come SIGLA:
-                    //   lo normalizzo sempre a sigla prima di cercare il Canale.
-                    //   Canali (5): A&O Urbano=AeOU, A&O Firenze=AeOF,
-                    //   Bottega Firenze Selex=BFS, Famila Firenze=FAMS, Famila Market Firenze=FAMM.
-                    //   (Area unica: sigla "TO")
-                    string valCanale = dictObj.ContainsKey("canale") ? dictObj["canale"].ToString().Trim() : "";
-                    //string siglaCanale = _canaleNomeToSigla.ContainsKey(valCanale) ? _canaleNomeToSigla[valCanale] : valCanale;
-                    Canale cItem = areeDB.canali.FirstOrDefault(c => c.nome == valCanale);// siglaCanale);
+                    string valCanale = Campo(dictObj, "canale");
+                    Canale cItem = areeDB.canali.FirstOrDefault(c => c.nome == valCanale)
+                                   ?? areeDB.canali.FirstOrDefault(c => string.Equals(c.sigla, valCanale, StringComparison.OrdinalIgnoreCase));
                     if (cItem == null)
                         continue; // canale non riconosciuto -> record saltato
 
-                    dictObj["is_linea"] = "";
-                    //Compongo il codice ref unendo la colonna gia vlaorizzata + diff
-                    dictObj[GLOBAL_VARIABLES_FICO.keyRefCodice] = dictObj[GLOBAL_VARIABLES_FICO.keyRefCodice].ToString() + "-" + dictObj["diff"].ToString();
+                    PreparaRecord(dictObj, cItem.sigla, label);
 
-                    // ============================================================
-                    // BLOCCO 5 — Costruzione del Tracciato (area unica x canale)
-                    //   Famila: ogni record è a sé -> nessuna dedup, nessun merge,
-                    //   niente foto, niente normalizzazione sconto.
-                    // ============================================================
-                    string codice_area = cItem.sigla + areaFamila.sigla;
                     Tracciato tracciato_item = result.FirstOrDefault(t => t.Canale == cItem.sigla && t.Area == areaFamila.sigla);
                     if (tracciato_item == null)
                     {
@@ -121,35 +64,25 @@ namespace AgenziaLib
                         tracciato_item.Canale = cItem.sigla;
                         tracciato_item.guidArea = areaFamila.guidID;
                         tracciato_item.guidCanale = cItem.guidID;
+                        tracciato_item.NomeEsportazione = cItem.sigla + areaFamila.sigla;
 
-                        // NomeEsportazione: in COOP è "". Qui default siglaCanale+"TO"
-                        // (modificabile se serve un nome diverso).
-                        tracciato_item.NomeEsportazione = codice_area;
-
-                        // Date della promo dalle colonne inizio_promo / fine_promo.
-                        if (dictObj.ContainsKey("inizio_promo") && !string.IsNullOrEmpty(dictObj["inizio_promo"].ToString()))
-                            tracciato_item.DataDa = DateTime.Parse(dictObj["inizio_promo"].ToString());
-                        if (dictObj.ContainsKey("fine_promo") && !string.IsNullOrEmpty(dictObj["fine_promo"].ToString()))
-                            tracciato_item.DataA = DateTime.Parse(dictObj["fine_promo"].ToString());
-
-                        // DescrizioneIniziativa / Iniziativa / Tipo: in COOP marcati "Inutile" -> omessi.
+                        if (DateTime.TryParse(Campo(dictObj, FamilaRegole.ColInizioPromo), out DateTime da))
+                            tracciato_item.DataDa = da;
+                        if (DateTime.TryParse(Campo(dictObj, "fine_promo"), out DateTime a))
+                            tracciato_item.DataA = a;
 
                         result.Add(tracciato_item);
                     }
 
-                    // Ogni record viene semplicemente accodato alla lista del suo canale.
                     tracciato_item.Records.Add(dictObj);
                 }
 
-                // ============================================================
-                // BLOCCO 6 — Elaborazione per singola lista (raggruppamento)
-                // ============================================================
                 for (int i = 0; i < result.Count; i++)
                 {
                     Tracciato tItem = result[i];
 
                     FicoRuntimeKit kit = new FicoRuntimeKit();
-                    kit.context = contextPromo.Concat(context)
+                    kit.context = (contextPromo ?? new List<FicoContextField>()).Concat(context ?? new List<FicoContextField>())
                                               .GroupBy(g => g.nome_field)
                                               .Select(g => g.Last())
                                               .ToList();
@@ -157,8 +90,6 @@ namespace AgenziaLib
                     kit.guidCanale = tItem.guidCanale;
 
                     string siglaAreaKit = areeDB.aree.FirstOrDefault(a => a.guidID == tItem.guidArea)?.sigla ?? "";
-
-                    // suggerimentoAIPerDescrizioneGruppo = false (Famila non usa l'API)
                     tItem.Records = elaboraTracciatiRecords_do(tItem.Records, kit, siglaAreaKit, false);
                 }
             }
@@ -168,8 +99,8 @@ namespace AgenziaLib
                 errors += ex.Message;
             }
 
-            //Lo stato in volantino core, deciso sul tipo_offerta finale di ogni record: fuori
-            //le referenze "SS". Il tipo_offerta resta com'e'.
+            // Lo stato in volantino core: fuori le referenze "SS" e quelle con la nota "fuori volantino"
+            // che vale per il loro canale.
             foreach (Tracciato tLista in result)
             {
                 foreach (Dictionary<string, object> rec in tLista.Records ?? new List<Dictionary<string, object>>())
@@ -183,43 +114,107 @@ namespace AgenziaLib
             return JsonConvert.SerializeObject(impResult);
         }
 
+        /// <summary>
+        /// I campi d'appoggio di un record della lista, per il suo canale e per la lista importata
+        /// (label). Tutti i campi letti dalle etichette ref si scrivono sempre, anche vuoti: una regola
+        /// su un campo che manca salta l'intero insieme di regole.
+        /// </summary>
+        internal static void PreparaRecord(Dictionary<string, object> rec, string siglaCanale, string label)
+        {
+            // Codice referenza = Codice della lista + "-" + Diff.: la stessa referenza con due varianti
+            // resta due righe. Il Codice da solo serve al raggruppamento.
+            string codice = Campo(rec, GLOBAL_VARIABLES_FICO.keyRefCodice);
+            string variante = Campo(rec, FamilaRegole.ColVariante);
+            if (variante == "") variante = Campo(rec, "diff");
+            if (!rec.ContainsKey(FamilaRegole.CampoCodiceOfferta))
+            {
+                rec[FamilaRegole.CampoCodiceOfferta] = codice;
+                if (variante != "")
+                    rec[GLOBAL_VARIABLES_FICO.keyRefCodice] = codice + "-" + variante;
+            }
+
+            // La colonna "Ds. Gruppo" dell'addestramento si chiama descrizione_gruppo, che per il core e'
+            // il contenitore delle descrizioni di gruppo: si sposta in ds_gruppo.
+            if (rec.TryGetValue(GLOBAL_VARIABLES_FICO.keyDescrizioneGruppo, out object dsGruppo) && !(dsGruppo is Dictionary<string, object>) && !(dsGruppo is JObject))
+            {
+                rec[FamilaRegole.CampoDsGruppoMerceologico] = dsGruppo?.ToString() ?? "";
+                rec.Remove(GLOBAL_VARIABLES_FICO.keyDescrizioneGruppo);
+            }
+
+            string descrizione = Campo(rec, "Descrizioni.Descrizione1");
+            string nota = Campo(rec, FamilaRegole.ColNote);
+            string notaCanale = FamilaRegole.NotaValePerCanale(nota, siglaCanale) ? FamilaRegole.Normalizza(nota) : "";
+            string azionePubblico = Campo(rec, FamilaRegole.ColAzionePubblico);
+
+            if (!rec.ContainsKey(FamilaRegole.CampoDescrizioneLista))
+                rec[FamilaRegole.CampoDescrizioneLista] = descrizione;
+            rec[FamilaRegole.CampoCanaleSigla] = siglaCanale ?? "";
+            rec[FamilaRegole.CampoListaLabel] = label ?? "";
+            rec[FamilaRegole.CampoSprint] = string.Equals(label, FamilaRegole.LabelSprint, StringComparison.OrdinalIgnoreCase) ? "x" : "";
+            rec[FamilaRegole.CampoNotaCanale] = notaCanale;
+            rec[FamilaRegole.CampoDesPromo2] = FamilaRegole.Normalizza(Campo(rec, FamilaRegole.ColDesPromo2));
+            rec[FamilaRegole.CampoSelexDescrizione] = FamilaRegole.DescrizioneSelex(descrizione) ? "x" : "";
+            rec[FamilaRegole.CampoSaperDescrizione] = FamilaRegole.DescrizioneSaperDiSapori(descrizione) ? "x" : "";
+            rec[FamilaRegole.CampoConSconto] = FamilaRegole.ConSconto(azionePubblico) ? "x" : "";
+            rec[FamilaRegole.CampoBancoTaglio] = FamilaRegole.BancoTaglio(Campo(rec, FamilaRegole.ColUnitaVendita), Campo(rec, FamilaRegole.ColDsArea)) ? "x" : "";
+
+            // BOX_LINEA: nome e percentuale dalla nota; la percentuale, se la nota non ce l'ha, e'
+            // quella di Azione Pubblico.
+            bool linea = FamilaRegole.NotaLinea(notaCanale);
+            rec[FamilaRegole.CampoLineaNota] = linea ? "x" : "";
+            if (linea)
+            {
+                if (!rec.ContainsKey(FamilaRegole.CampoLineaNome))
+                    rec[FamilaRegole.CampoLineaNome] = FamilaRegole.NomeLinea(nota);
+                if (!rec.ContainsKey(FamilaRegole.CampoLineaPercentuale))
+                {
+                    int? perc = FamilaRegole.PercentualeIntera(nota) ?? FamilaRegole.PercentualeIntera(azionePubblico);
+                    rec[FamilaRegole.CampoLineaPercentuale] = perc?.ToString(CultureInfo.InvariantCulture) ?? "";
+                }
+            }
+
+            // BOX_PUNTI: "scalando 100 punti €6.99".
+            var punti = FamilaRegole.PuntiDaScalare(notaCanale);
+            if (punti != null && !rec.ContainsKey(FamilaRegole.CampoPuntiScalare))
+            {
+                rec[FamilaRegole.CampoPuntiScalare] = punti.Value.punti;
+                rec[FamilaRegole.CampoPrezzoPunti] = FamilaRegole.Prezzo(punti.Value.prezzo);
+            }
+
+            // BOX_WEEKEND: "DAL <giorno> <mese>" dalla data d'inizio.
+            if (!rec.ContainsKey(FamilaRegole.CampoDataWeekend))
+                rec[FamilaRegole.CampoDataWeekend] = FamilaRegole.DataWeekend(Campo(rec, FamilaRegole.ColInizioPromo));
+
+            // Il formato proposto dal Peso, nella quarta descrizione se e' vuota: lo convalida l'operatore.
+            string grammatura = FamilaRegole.GrammaturaProposta(
+                rec.TryGetValue(GLOBAL_VARIABLES.keyDescrPeso, out object peso) ? peso : null,
+                Campo(rec, GLOBAL_VARIABLES.keyDescrUm), Campo(rec, FamilaRegole.ColUnitaVendita), Campo(rec, FamilaRegole.ColArea));
+            rec[FamilaRegole.CampoGrammaturaProposta] = grammatura;
+            if (grammatura != "" && Campo(rec, "Descrizioni.Descrizione4") == "")
+                rec["Descrizioni.Descrizione4"] = grammatura;
+        }
+
         // ================================================================
-        // Helper (NON parte di IAgenzia) richiamato da importaTracciato.
-        // Raggruppa i record in gruppi/linee secondo le regole di business.
-        // TODO FAMILA: da declinare in una fase successiva.
+        // Raggruppamento: stesso Codice della lista (senza Diff.) e stesso Pubblico Offerta. Le
+        // varianti dello stesso prodotto allo stesso prezzo fanno un gruppo; il raggruppamento e' gia'
+        // ristretto alla lista di un canale.
         // ================================================================
         private List<Dictionary<string, object>> elaboraTracciatiRecords_do(List<Dictionary<string, object>> records, FicoRuntimeKit kit, string siglaAreaKit = "", bool suggerimentoAIPerDescrizioneGruppo = false)
         {
-            // ============================================================
-            // Raggruppamento Famila.
-            //   Vanno nello stesso gruppo tutte le righe che hanno,
-            //   contemporaneamente, gli stessi:
-            //     - tipo_offerta   (col Z)
-            //     - codice_reparto (col K) - reparto
-            //     - codice_settore (col M) - settore
-            //     - prezzo_promo   (col T)
-            //   (Il raggruppamento è già ristretto al singolo canale, perché
-            //    questo metodo viene chiamato per ogni lista/canale.)
-            // ============================================================
-
             var gruppi = records.GroupBy(r => new
             {
-                tipoOfferta   = r.ContainsKey("tipo_offerta")   ? r["tipo_offerta"].ToString()   : "",
-                codiceReparto = r.ContainsKey("reparto") ? r["reparto"].ToString() : "",
-                codiceSettore = r.ContainsKey("settore") ? r["settore"].ToString() : "",
-                prezzoPromo   = r.ContainsKey("prezzo_promo")   ? r["prezzo_promo"].ToDecimal()  : 0m
+                codice = CodiceOfferta(r),
+                prezzoPromo = FamilaRegole.Numero(r.TryGetValue(FamilaRegole.ColPrezzoPromo, out object p) ? p : null) ?? 0m
             });
 
             foreach (var g in gruppi)
             {
                 List<Dictionary<string, object>> membri = g.ToList();
 
-                // codice_gruppo = concatenazione ordinata dei codici referenza del gruppo
-                // (confermato). Un gruppo con una sola riga ottiene quindi il proprio
-                // singolo codice referenza.
+                // codice_gruppo = codici referenza del gruppo, ordinati e uniti.
                 string codiceGruppo = string.Join(",", membri
-                    .Select(m => m[GLOBAL_VARIABLES_FICO.keyRefCodice].ToString())
-                    .OrderBy(c => c));
+                    .Select(m => Campo(m, GLOBAL_VARIABLES_FICO.keyRefCodice))
+                    .OrderBy(c => c, StringComparer.Ordinal));
 
                 foreach (var m in membri)
                 {
@@ -230,62 +225,39 @@ namespace AgenziaLib
                     }
                     else
                     {
-                        //Se invece il codice gruppo è definito significa che è gia stato deciso e quindi qui va fatta la sovrascrittura del sotto gruppo che per Famila eredita sempre preciso da gruppo
+                        // Codice gruppo gia' deciso: il sotto gruppo lo eredita.
                         m[GLOBAL_VARIABLES_FICO.keySottoGruppo] = m[GLOBAL_VARIABLES_FICO.keyCodiceGruppo];
                     }
                 }
             }
 
-            // TODO FAMILA (linea): da esaminare. Eventuale marcatura is_linea = "x"
-            //   sui gruppi che soddisfano un criterio ancora da definire.
-            //   Per ora nessuna linea: tutti i record restano con is_linea = ""
-            //   (già impostato in importaTracciato).
-
             return records;
         }
 
-        // ================================================================
-        // Determina il "box" (meccanica di impaginazione) di una referenza.
-        //   PN                         -> BOX_STD
-        //   FN                         -> BOX_FID
-        //   note contiene "etruria"    -> BOX_ETRURIA
-        //   nome_evento contiene "sottocosto" -> BOX_SOTTOCOSTO
-        // Precedenza (confermata): gli eventi speciali (sottocosto, etruria)
-        //   hanno priorità sul tipo_offerta. Fallback: BOX_STD.
-        // ================================================================
-        private string GetCodiceBoxFamila(Dictionary<string, object> recItem)
+        /// Il Codice della lista senza Diff.: il campo dell'importazione o, per le liste importate
+        /// prima, il codice referenza fino all'ultimo "-".
+        private static string CodiceOfferta(Dictionary<string, object> rec)
         {
-            string tipoOfferta = recItem.ContainsKey("tipo_offerta") ? recItem["tipo_offerta"].ToString() : "";
-            string note        = recItem.ContainsKey("note") && recItem["note"] != null ? recItem["note"].ToString().ToLower() : "";
-            string nomeEvento  = recItem.ContainsKey("nome_evento") && recItem["nome_evento"] != null ? recItem["nome_evento"].ToString().ToLower() : "";
-
-            if (nomeEvento.Contains("sottocosto")) return "BOX_SOTTOCOSTO";
-            if (note.Contains("etruria"))          return "BOX_ETRURIA";
-            if (tipoOfferta == "FN")               return "BOX_FID";
-
-            // "PN" o qualsiasi altro caso non riconosciuto -> standard.
-            return "BOX_STD";
+            string codice = Campo(rec, FamilaRegole.CampoCodiceOfferta);
+            if (codice != "") return codice;
+            string refCodice = Campo(rec, GLOBAL_VARIABLES_FICO.keyRefCodice);
+            int i = refCodice.LastIndexOf('-');
+            return i > 0 ? refCodice.Substring(0, i) : refCodice;
         }
 
         // ================================================================
-        // Helper — lettura difensiva di un campo del record.
-        // Restituisce "" se la chiave manca o il valore è null.
+        // Helper — lettura difensiva di un campo del record ("" se manca o e' null).
         // ================================================================
         private static string Campo(Dictionary<string, object> recItem, string chiave)
         {
-            return (recItem.ContainsKey(chiave) && recItem[chiave] != null)
+            return (recItem != null && recItem.ContainsKey(chiave) && recItem[chiave] != null)
                 ? recItem[chiave].ToString().Trim()
                 : "";
         }
 
         // ================================================================
-        // Helper — aggiunta di un logo/bollo alla lista del record.
-        //   - cerca la sigla nel DB; se non c'è, non fa nulla (nessuna eccezione)
-        //   - aggiunge sempre un Clone(), mai l'istanza del DB, altrimenti
-        //     record diversi condividerebbero lo stesso oggetto
-        //   - evita i doppioni (in COOP logo_ecologico usciva due volte perché
-        //     era ripetuto nell'array dei flag e non c'era deduplica)
-        // Restituisce true se il logo è stato effettivamente aggiunto.
+        // Helper — aggiunta di un logo/bollo alla lista del record: sigla assente nel DB -> niente,
+        // sempre un Clone(), niente doppioni.
         // ================================================================
         private static bool AggiungiLogo(List<LogoBollo> lista, DbLoghiBolli db, string sigla)
         {
@@ -304,58 +276,24 @@ namespace AgenziaLib
         }
 
         // ================================================================
-        // Helper — lettura di una descrizione (1..4).
-        //   Le descrizioni arrivano in DUE forme: annidate in
-        //   "descrizione_gruppo" per i record di gruppo, piatte su recItem
-        //   altrimenti. Va usato questo helper OVUNQUE servano le descrizioni
-        //   (composizione testi e regole loghi), altrimenti sui gruppi si
-        //   legge vuoto.
-        //   NB: non fa Trim() — il blocco descrizioni si basa sugli spazi
-        //   iniziali per la separazione.
+        // Helper — lettura di una descrizione (1..4): annidata in "descrizione_gruppo" per i record di
+        // gruppo, piatta altrimenti. Non fa Trim(): gli spazi iniziali separano i pezzi.
         // ================================================================
         private static string LeggiDescrizione(Dictionary<string, object> recItem, int n)
         {
             string chiave = $"Descrizioni.Descrizione{n}";
 
-            if (recItem.ContainsKey("descrizione_gruppo") && recItem["descrizione_gruppo"] is Dictionary<string, object> dg)
+            if (recItem.ContainsKey(GLOBAL_VARIABLES_FICO.keyDescrizioneGruppo) && recItem[GLOBAL_VARIABLES_FICO.keyDescrizioneGruppo] is Dictionary<string, object> dg)
                 return (dg.ContainsKey(chiave) && dg[chiave] != null) ? dg[chiave].ToString() : "";
 
             return (recItem.ContainsKey(chiave) && recItem[chiave] != null) ? recItem[chiave].ToString() : "";
         }
 
-        // ================================================================
-        // Helper — normalizzazione di un testo per la ricerca di parole chiave.
-        //   - minuscolo (ricerche sempre case-insensitive)
-        //   - marcatori di a capo (<br>, $br, newline) -> spazio, altrimenti
-        //     "PROSCIUTTO<br>DOP" non risulterebbe circondato da spazi
-        //   - imbottitura con uno spazio davanti e dietro, così cercando
-        //     " dop " si intercetta anche una parola a inizio o fine stringa
-        // ================================================================
-        private static string NormalizzaPerRicerca(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return " ";
-
-            string t = s.ToLower()
-                        .Replace("<br>", " ")
-                        .Replace("$br", " ")
-                        .Replace("\r", " ")
-                        .Replace("\n", " ")
-                        .Replace("\t", " ");
-
-            // Spazi multipli -> uno solo, così "30  mesi" equivale a "30 mesi".
-            while (t.Contains("  "))
-                t = t.Replace("  ", " ");
-
-            return " " + t + " ";
-        }
-
         public TracciatoResultKit esportaVolantino(List<FicoContextField> promoContext, List<FicoContextField> tracciatoContext, List<ArticoloInKit> tracciato, FicoRuntimeKit kit, string pathNamingConvention, string pathACPV, string pathTipiDiExport, string pathOrdinamentoLista, string pathMeccaniche, string pathLoghiBolli, string pathMappaStili, FicoCombinazioneKitReadMode readMode)
         {
-            // Cultura it-IT (formattazione decimale di prezzi/sconti).
             CultureInfo culture = new CultureInfo("it-IT");
             CultureInfo.CurrentCulture = culture;
 
-            // Risultato: un'unica lista di export (struttura come COOP).
             TracciatoResultKit result = new TracciatoResultKit();
             TracciatoKit tracciato_da_esportare = new TracciatoKit();
             result.liste = new List<TracciatoKit>() { tracciato_da_esportare };
@@ -366,49 +304,14 @@ namespace AgenziaLib
 
             try
             {
-                // ========================================================
-                // BLOCCO 1 — Caricamento configurazioni
-                //   TODO FAMILA: decidere quali file servono davvero.
-                //   In COOP: ordinamento, ACPV, loghi/bolli, tipi export,
-                //   naming convention.
-                // ========================================================
                 DbACPV areeDB = JObject.Parse(File.ReadAllText(pathACPV)).ToObject<DbACPV>();
-
-                // DB loghi/bolli: la ricerca avviene sempre per campo "sigla".
                 DbLoghiBolli loghibolliDB = JObject.Parse(File.ReadAllText(pathLoghiBolli)).ToObject<DbLoghiBolli>();
-
-                // Tipi di export e naming convention: servono al BLOCCO 2 per comporre
-                // i nomi file che il plug-in si aspetta di trovare sul record.
-                // pathOrdinamentoLista non serve in esportazione.
                 DbTipoDiExport tipiExportDB = JObject.Parse(File.ReadAllText(pathTipiDiExport)).ToObject<DbTipoDiExport>();
                 FicoNamingConvention ncDB = JObject.Parse(File.ReadAllText(pathNamingConvention)).ToObject<FicoNamingConvention>();
 
-                // NIENTE prefisso di cartella sugli stili di paragrafo.
-                // Qui c'era la convenzione di Coop, arrivata copiando Coopfi.cs: per le aree
-                // diverse da "A" anteponeva "<sigla>." al nome dello stile, perche' nei
-                // documenti di Coop ogni area ha un suo gruppo di stili di paragrafo.
-                // Famila non funziona cosi': ha una sola area, "TOS" (Toscana), e nei suoi
-                // documenti gli stili stanno tutti nella radice. Il plugin (utility.js,
-                // parseStile) interpreta il punto come "gruppo.stile", quindi il nome
-                // "TOS.SCONTO" veniva cercato in un gruppo TOS inesistente: parseStile
-                // restituiva null e la preanalisi segnalava un mismatch di stile su ogni box
-                // con txt_sconto. Il prefisso per giunta era applicato a uno solo dei dieci
-                // campi compilati, quindi gli stili sarebbero finiti meta' nel gruppo e meta'
-                // nella radice. Se un domani Famila avesse piu' aree con i rispettivi gruppi,
-                // il prefisso va rimesso su TUTTI gli stili di paragrafo, non su uno.
+                // Gli stili stanno tutti nella radice del documento: nessun prefisso di gruppo.
 
-                // Chiave del campo "codice box" sul record: è il valore che l'impaginazione
-                // usa per scegliere il box. NON basta calcolare la meccanica in una locale:
-                // va riscritta qui sopra, altrimenti stili e box divergono.
-                string key_codiceBox = Edro21Context.Meta.keyCodiceBox;
-
-                // ========================================================
-                // BLOCCO 2 — Nomi file di export (naming convention)
-                //   Si incrociano i tipi di export richiesti dal kit con quelli
-                //   configurati per il cliente. Il nome vero NON si compone qui:
-                //   la combinazione di Famila include il codice referenza, quindi
-                //   cambia record per record e si decodifica nel BLOCCO 4c.
-                // ========================================================
+                // Nomi file di export: il nome si decodifica record per record (contiene il codice).
                 List<TipoDiExport> tipiExportDelKit = new List<TipoDiExport>();
                 foreach (TipoDiExportInKit tItemInKit in kit.tipiDiExportInKit)
                 {
@@ -417,25 +320,18 @@ namespace AgenziaLib
                         tipiExportDelKit.Add(tItem);
                 }
 
-                // Interprete che accumula i "compiled field" (testi con tag di
-                // stile per InDesign) di ciascun record.
                 CompiledFieldInterpreter interprete = new CompiledFieldInterpreter();
 
-                // Cache delle foto secondarie per gruppo: lo stesso codice_gruppo
-                // ricorre su più record, quindi si ricalcola solo quando cambia.
                 string curr_group_processed = null;
                 List<FotoElementoGruppo> _cacheFotoSecondarie = new List<FotoElementoGruppo>();
 
-                // ========================================================
-                // BLOCCO 3 — Ciclo sui record
-                // ========================================================
                 for (int i = 0; i < tracciato.Count; i++)
                 {
                     ArticoloInKit artInKit = tracciato[i];
                     Dictionary<string, object> recItem = artInKit.recordInTracciato;
 
-                    // ----- Blocco 3a: esclusione dei fuori volantino -----
-                    // Il campo core, o tipo_offerta = "SS" per le liste importate prima del campo.
+                    // Esclusione dei fuori volantino: il campo core, o la regola precedente (tipo_offerta
+                    // "SS", nota "fuori volantino") per le liste importate prima del campo.
                     if (!StatoVolantino.InVolantino(recItem, RegolaPrecedenteInVolantino))
                     {
                         // Il "Fuori vol" del Plugin li prende da qui: sono esattamente gli esclusi.
@@ -443,122 +339,24 @@ namespace AgenziaLib
                         continue;
                     }
 
-                    // Blocco 3b: nessun gate -> tutti i record vengono impaginati.
+                    // Il box e' quello che l'impaginazione ha gia' assegnato (etichette ref + livelli del
+                    // CssFramework, o la meccanica forzata dall'operatore): qui non si ricalcola.
+                    string codiceBox = Campo(recItem, GLOBAL_VARIABLES_FICO.codiceBox);
+                    if (codiceBox == "") codiceBox = "BOX_STD";
 
-                    // ====================================================
-                    // BLOCCO 4 — Regole di impaginazione (compiled fields)
-                    //   Si costruiscono i campi formattati (prezzo_promo, sconto,
-                    //   descrizione, prezzo al kg, loghi, punti...) tramite
-                    //   interprete.assignCompiledField(nome, stile, valore),
-                    //   RAMIFICANDO per meccanica (Famila ha meccaniche diverse).
-                    //   TODO FAMILA: definire l'elenco delle meccaniche e, per
-                    //   ciascuna, i campi da comporre. Da fare insieme.
-                    // ====================================================
-                    // Determinazione del box (meccanica) di impaginazione:
-                    string codiceBox = GetCodiceBoxFamila(recItem);
-
-                    // Riscrittura sul record: è QUESTO il valore letto dall'impaginazione.
-                    // Senza di essa il box resta quello impostato a monte (tipicamente
-                    // BOX_STD) mentre gli stili qui sotto seguono la meccanica calcolata,
-                    // producendo box STD con grafica FID/ETRURIA/SOTTOCOSTO.
-                    //
-                    // Guardia: si sovrascrive solo se il record non ha ancora un box
-                    // oppure ne ha uno di competenza dello script (_boxGestiti). Un box
-                    // strutturale/di servizio impostato a monte non lo decide la meccanica
-                    // commerciale, quindi resta com'è; in quel caso si riallinea la locale
-                    // così anche gli stili seguono il box realmente impaginato.
-                    string boxPreesistente = (recItem.ContainsKey(key_codiceBox) && recItem[key_codiceBox] != null)
-                        ? recItem[key_codiceBox].ToString().Trim()
-                        : "";
-
-                    if (boxPreesistente == "" || _boxGestiti.Contains(boxPreesistente))
-                    {
-                        recItem[key_codiceBox] = codiceBox;
-                    }
-                    else
-                    {
-                        codiceBox = boxPreesistente;
-                    }
-
-                    // ====================================================
-                    // BLOCCO 4b — Loghi e bolli
-                    //   I loghi NON sono compiled field: non hanno stili né tag.
-                    //   Si accumulano in una lista e finiscono in un unico campo
-                    //   del record, da cui l'impaginazione li piazza come immagini.
-                    //   Usare sempre AggiungiLogo(...): gestisce sigla assente,
-                    //   Clone() e deduplica.
-                    //
-                    //   Regole Famila, tutte nuove (nessuna ereditata da COOP).
-                    //   NB: a differenza di COOP, Famila NON ha colonne-flag sul
-                    //   tracciato (il classico logo_xxx = "x"): tutti i loghi sono
-                    //   dedotti da altri campi o dal testo delle descrizioni.
-                    // ====================================================
+                    // Loghi e bolli, nell'ordine della pila della guida.
                     List<LogoBollo> _bolliloghi = new List<LogoBollo>();
-
-                    // ----- 4b.1 Regole su campi del record -----
-
-                    // LOGO SURGELATI -> codice_reparto uguale a "50".
-                    //   Confronto su stringa, come già fa il resto del file per
-                    //   i reparti 44/46/48/52/54.
-                    if (Campo(recItem, "codice_reparto") == "50")
-                        AggiungiLogo(_bolliloghi, loghibolliDB, "Logo_Surgelati");
-
-                    // ----- 4b.2 Regole derivate dal testo delle descrizioni -----
-
-                    // Descrizioni normalizzate per la ricerca (minuscolo, a capo ->
-                    // spazio, imbottite di spazi). Lette con l'helper: gestisce i gruppi.
-                    string descr1Ric = NormalizzaPerRicerca(LeggiDescrizione(recItem, 1));
-                    string descr2Ric = NormalizzaPerRicerca(LeggiDescrizione(recItem, 2));
-                    string descr3Ric = NormalizzaPerRicerca(LeggiDescrizione(recItem, 3));
-
-                    // LOGO DOP -> Descrizione1 contiene " dop " (isolata da spazi,
-                    //   per non pescare "doppia"/"doppio"/"dopo") oppure la variante
-                    //   puntata "d.o.p.", che invece si cerca libera perché i punti
-                    //   la rendono già inequivocabile.
-                    if (descr1Ric.Contains(" dop ") || descr1Ric.Contains("d.o.p."))
-                        AggiungiLogo(_bolliloghi, loghibolliDB, "Logo_Dop");
-
-                    // LOGO SELEX -> Descrizione1 contiene "selex".
-                    //   Ricerca libera: è un marchio, non ha parole che lo contengono.
-                    if (descr1Ric.Contains("selex"))
-                        AggiungiLogo(_bolliloghi, loghibolliDB, "Logo_Selex");
-
-                    // BOLLO 30 MESI PARMIGIANO -> Descrizione1 contiene
-                    //   "30 mesi" (anche con più spazi, già compressi) o "30mesi".
-                    if (descr1Ric.Contains("30 mesi") || descr1Ric.Contains("30mesi"))
-                        AggiungiLogo(_bolliloghi, loghibolliDB, "Bollo_30mesi_parmigiano");
-
-                    // BOLLO ZERO ALCOL -> Descrizione1 contiene "alcohol free".
-                    if (descr1Ric.Contains("alcohol free"))
-                        AggiungiLogo(_bolliloghi, loghibolliDB, "Bollo_0Alcol_verde");
-
-                    // LOGO SENZA GLUTINE -> Descrizione1 contiene una delle tre
-                    //   varianti: "s/g", "senza glutine", "s.glutine".
-                    if (descr1Ric.Contains("s/g") ||
-                        descr1Ric.Contains("senza glutine") ||
-                        descr1Ric.Contains("s.glutine"))
-                        AggiungiLogo(_bolliloghi, loghibolliDB, "Logo_SenzaGlutine");
-
-                    // TODO FAMILA: regole successive.
-
-                    // Consegna della lista al record (campo letto dall'impaginazione).
+                    string descrizioneLista = Campo(recItem, FamilaRegole.CampoDescrizioneLista);
+                    if (descrizioneLista == "") descrizioneLista = LeggiDescrizione(recItem, 1);
+                    string notaCanale = recItem.ContainsKey(FamilaRegole.CampoNotaCanale)
+                        ? Campo(recItem, FamilaRegole.CampoNotaCanale)
+                        : Campo(recItem, FamilaRegole.ColNote);
+                    foreach (string sigla in FamilaRegole.Loghi(descrizioneLista, notaCanale, Campo(recItem, FamilaRegole.ColArea), codiceBox))
+                        AggiungiLogo(_bolliloghi, loghibolliDB, sigla);
                     recItem[GLOBAL_VARIABLES.keyFotoExtraAuto] = _bolliloghi;
 
-                    // ====================================================
-                    // BLOCCO 4c — Foto secondarie di gruppo
-                    //   Stessa architettura dei loghi: una lista in un campo del
-                    //   record, che l'impaginazione consuma.
-                    //
-                    //   REGOLA FAMILA: se il gruppo è composto da DUE elementi
-                    //   escono entrambe le foto (primaria + secondaria); in tutti
-                    //   gli altri casi esce solo la primaria, quindi la lista
-                    //   delle secondarie resta vuota.
-                    //   La condizione è verificata qui esplicitamente e non
-                    //   delegata a getFotoSecondarieDelGruppo, così la regola
-                    //   resta leggibile e indipendente da cosa fa l'helper.
-                    // ====================================================
+                    // Foto secondarie: escono solo nei gruppi di due referenze.
                     string codiceGruppoRec = Campo(recItem, GLOBAL_VARIABLES_FICO.keyCodiceGruppo);
-
                     if (codiceGruppoRec != curr_group_processed)
                     {
                         List<Dictionary<string, object>> membriGruppo = tracciato
@@ -572,228 +370,16 @@ namespace AgenziaLib
 
                         curr_group_processed = codiceGruppoRec;
                     }
-
-                    // Copia della lista (non l'istanza in cache): i record del gruppo
-                    // non devono condividere lo stesso oggetto.
                     recItem[GLOBAL_VARIABLES_FICO.keyMembriGruppoFoto] = new List<FotoElementoGruppo>(_cacheFotoSecondarie);
 
-                    // ====================================================
-                    // BLOCCO 4a — Stili per meccanica (box)
-                    //   Convenzione: il 2° parametro di assignCompiledField è lo
-                    //   stile di PARAGRAFO; i tag <STILE>…</STILE> dentro il valore
-                    //   sono stili di CARATTERE.
-                    //   I nomi base (senza suffisso) valgono per BOX_STD e per
-                    //   qualsiasi box non riconosciuto.
-                    // ====================================================
-                    string stileParagPrezzoPromo  = "PREZZO_PROMO";      // paragrafo
-                    string stileCarPrezzoContinuo = "PREZZO_CONTINUO";   // carattere
-                    string stileCarPrezzoKgl      = "PREZZO_PROMO_KGL";  // carattere
-                    string stileParagSconto       = "SCONTO";            // paragrafo
-                    string suffissoDescr          = "";                  // suffisso stili di carattere delle descrizioni
-
-                    switch (codiceBox)
-                    {
-                        case "BOX_FID":
-                            stileParagPrezzoPromo  = "PREZZO_PROMO_FID";
-                            stileCarPrezzoContinuo = "PREZZO_CONTINUO_FID";
-                            // prezzo_promo_kgl, txt_sconto e descrizioni: stili base.
-                            break;
-
-                        case "BOX_ETRURIA":
-                            stileParagPrezzoPromo  = "PREZZO_PROMO_ETRURIA";
-                            stileCarPrezzoContinuo = "PREZZO_CONTINUO_ETRURIA";
-                            stileCarPrezzoKgl      = "PREZZO_PROMO_KGL_ETRURIA";
-                            suffissoDescr          = "_ETRURIA";
-                            // txt_sconto: stile base.
-                            break;
-
-                        case "BOX_SOTTOCOSTO":
-                            stileParagPrezzoPromo  = "PREZZO_PROMO_SC";
-                            stileCarPrezzoContinuo = "PREZZO_CONTINUO_SC";
-                            stileCarPrezzoKgl      = "PREZZO_PROMO_KGL_SC";
-                            stileParagSconto       = "SCONTO_SC";
-                            suffissoDescr          = "_SC";
-                            break;
-                    }
-
-                    switch (codiceBox)
-                    {
-                        case "BOX_STD":
-                        case "BOX_FID":        // FID: stessa gestione di STD, cambia solo la grafica
-                        case "BOX_ETRURIA":    // ETRURIA: come STD, ma prezzo_promo è "<val> €"
-                        case "BOX_SOTTOCOSTO": // SOTTOCOSTO: come STD, ma txt_sconto è "-<val>%"
-                        default:
-                            {
-                                // ----- prezzo_promo (stile di paragrafo: stileParagPrezzoPromo) -----
-                                //   BOX_STD / BOX_FID: "€ <val>"   |   BOX_ETRURIA: "<val> €"
-                                decimal prezzoPromo = recItem.ContainsKey("prezzo_promo") ? recItem["prezzo_promo"].ToDecimal() : 0m;
-                                string prezzoPromoStr = (codiceBox == "BOX_ETRURIA")
-                                    ? $"{MathExt.DecimalRoundToString(prezzoPromo)} €"
-                                    : $"€ {MathExt.DecimalRoundToString(prezzoPromo)}";
-                                interprete.assignCompiledField("prezzo_promo", stileParagPrezzoPromo, prezzoPromoStr);
-
-                                // ----- prezzo_promo_kgl (stile di carattere: stileCarPrezzoKgl) -----
-                                //   NON esce se um == "PZ" oppure codice_reparto ∈ {44, 46, 48}.
-                                string um = recItem.ContainsKey(GLOBAL_VARIABLES.keyDescrUm) && recItem[GLOBAL_VARIABLES.keyDescrUm] != null
-                                    ? recItem[GLOBAL_VARIABLES.keyDescrUm].ToString() : "";
-                                string codiceReparto = recItem.ContainsKey("codice_reparto") && recItem["codice_reparto"] != null
-                                    ? recItem["codice_reparto"].ToString() : "";
-                                string umRp = recItem.ContainsKey("um_rp") && recItem["um_rp"] != null
-                                    ? recItem["um_rp"].ToString() : "";
-
-                                bool kglNonEsce = (um == "PZ") || codiceReparto == "44" || codiceReparto == "46" || codiceReparto == "48";
-                                if (!kglNonEsce)
-                                {
-                                    if (umRp != "PZ")
-                                    {
-                                        if (codiceReparto == "52" || codiceReparto == "54")
-                                        {
-                                            // Reparto 52/54: prezzo espresso ALL'ETTO.
-                                            //   - prezzo_promo = prezzo_promo / 10 (ri-assegno, formato per box)
-                                            //   - prezzo_promo_kgl = "al kg € <prezzo_promo_kgl>"
-                                            decimal prezzoPromoEtto = prezzoPromo / 10m;
-                                            string prezzoPromoEttoStr = (codiceBox == "BOX_ETRURIA")
-                                                ? $"{MathExt.DecimalRoundToString(prezzoPromoEtto)} €"
-                                                : $"€ {MathExt.DecimalRoundToString(prezzoPromoEtto)}";
-                                            interprete.assignCompiledField("prezzo_promo", stileParagPrezzoPromo, prezzoPromoEttoStr);
-
-                                            decimal prezzoKglEtto = recItem.ContainsKey("prezzo_promo_kgl") ? recItem["prezzo_promo_kgl"].ToDecimal() : 0m;
-                                            interprete.assignCompiledField("prezzo_promo_kgl", "", $"<{stileCarPrezzoKgl}>al kg € {MathExt.DecimalRoundToString(prezzoKglEtto)}</{stileCarPrezzoKgl}>");
-                                        }
-                                        else
-                                        {
-                                            // Prodotto sfuso: solo "al <um>" (minuscolo), senza prezzo.
-                                            interprete.assignCompiledField("prezzo_promo_kgl", "", $"<{stileCarPrezzoKgl}>al {um.ToLower()}</{stileCarPrezzoKgl}>");
-                                        }
-                                    }
-                                    else
-                                    {
-                                        // "al <um> € <valore>" (minuscolo), valore dalla colonna prezzo_promo_kgl.
-                                        decimal prezzoKgl = recItem.ContainsKey("prezzo_promo_kgl") ? recItem["prezzo_promo_kgl"].ToDecimal() : 0m;
-                                        interprete.assignCompiledField("prezzo_promo_kgl", "", $"<{stileCarPrezzoKgl}>al {um.ToLower()} € {MathExt.DecimalRoundToString(prezzoKgl)}</{stileCarPrezzoKgl}>");
-                                    }
-                                }
-                                // else: il campo non viene mostrato.
-
-                                // ----- box_sconto / txt_sconto / prezzo_continuo -----
-                                //   La % di sconto sta nel testo di azione_pubblico.
-                                //   - Se azione_pubblico contiene una "%": box_sconto è visibile,
-                                //     txt_sconto (label interna al box_sconto) prende la % estratta
-                                //     (intero arrotondato per difetto, senza "-"), e prezzo_continuo esce.
-                                //   - Altrimenti: box_sconto (con dentro txt_sconto) e prezzo_continuo
-                                //     non si vedono.
-                                string azionePubblico = recItem.ContainsKey("azione_pubblico") && recItem["azione_pubblico"] != null
-                                    ? recItem["azione_pubblico"].ToString() : "";
-                                bool scontoInAzionePubblico = azionePubblico.Contains("%");
-
-                                if (scontoInAzionePubblico)
-                                {
-                                    // txt_sconto: % estratta da azione_pubblico, intero floor, senza "-".
-                                    var mSconto = System.Text.RegularExpressions.Regex.Match(azionePubblico, @"(\d+(?:[.,]\d+)?)\s*%");
-                                    if (mSconto.Success)
-                                    {
-                                        decimal scontoDec = decimal.Parse(mSconto.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
-                                        int scontoInt = (int)Math.Floor(scontoDec);
-                                        // BOX_SOTTOCOSTO: sconto con "-" davanti; altrimenti senza segno.
-                                        string segnoSconto = (codiceBox == "BOX_SOTTOCOSTO") ? "-" : "";
-                                        interprete.assignCompiledField("txt_sconto", stileParagSconto, $"{segnoSconto}{scontoInt}%");
-                                    }
-
-                                    // prezzo_continuo: "invece di € X".
-                                    decimal prezzoContinuo = recItem.ContainsKey("prezzo_continuo") ? recItem["prezzo_continuo"].ToDecimal() : 0m;
-                                    if (prezzoContinuo >= 0 && prezzoContinuo != prezzoPromo)
-                                    {
-                                        interprete.assignCompiledField("prezzo_continuo", "", $"<{stileCarPrezzoContinuo}>invece di € {MathExt.DecimalRoundToString(prezzoContinuo)}</{stileCarPrezzoContinuo}>");
-                                    }
-                                    else
-                                    {
-                                        interprete.removeCompiledField("prezzo_continuo");
-                                    }
-                                    // box_sconto resta visibile (non viene rimosso).
-                                }
-                                else
-                                {
-                                    // Nessuna "%" in azione_pubblico: box_sconto (con txt_sconto) e
-                                    // prezzo_continuo non si vedono.
-                                    interprete.removeCompiledField("box_sconto");
-                                    interprete.removeCompiledField("prezzo_continuo");
-                                }
-
-                                // ----- descrizione (Descrizione1..4 con i rispettivi stili) -----
-                                //   FAMILA: ordine di uscita 1,2,3,4 (in COOP è 1,2,4,3:
-                                //   Descrizione3 e Descrizione4 risultano invertite rispetto a COOP).
-                                //   <br>/$br -> a capo; spazio di separazione;
-                                //   ciascuna avvolta nel proprio stile DI CARATTERE.
-                                //   (Rimosse le diciture dei box non presenti in Famila:
-                                //    MAX_PEZZI, DESCRIZIONE_PREZZO_SP, prefisso LINEA.)
-                                //   suffissoDescr: "" per STD/FID, "_ETRURIA" o "_SC".
-                                string stileDescr1 = "DESCRIZIONE_TITOLO" + suffissoDescr;
-                                string stileDescr2 = "DESCRIZIONE_BRAND" + suffissoDescr;
-                                string stileDescr3 = "DESCRIZIONE_TIPO" + suffissoDescr;
-                                string stileDescr4 = "DESCRIZIONE_GRAMMATURA" + suffissoDescr;
-                                string stileParagDescr = "";
-
-                                string Descrizione1 = LeggiDescrizione(recItem, 1);
-                                string Descrizione2 = LeggiDescrizione(recItem, 2);
-                                string Descrizione3 = LeggiDescrizione(recItem, 3);
-                                string Descrizione4 = LeggiDescrizione(recItem, 4);
-
-                                // <br> e $br -> a capo
-                                Descrizione1 = Descrizione1.Replace("<br>", "\n").Replace("$br", "\n");
-                                Descrizione2 = Descrizione2.Replace("<br>", "\n");
-                                Descrizione3 = Descrizione3.Replace("<br>", "\n");
-                                Descrizione4 = Descrizione4.Replace("<br>", "\n");
-
-                                // Spazio di separazione (come COOP)
-                                if (Descrizione2 != "")
-                                {
-                                    Descrizione2 = Descrizione2.Replace("$br", "\n");
-                                    Descrizione2 = ((!Descrizione2.StartsWith(" ") && !Descrizione2.StartsWith("\n") && !Descrizione2.StartsWith(Environment.NewLine)) ? " " : "") + Descrizione2;
-                                }
-                                if (Descrizione3 != "")
-                                {
-                                    Descrizione3 = Descrizione3.Replace("$br", "\n");
-                                    Descrizione3 = ((!Descrizione3.StartsWith(" ") && !Descrizione3.StartsWith("\n") && !Descrizione3.StartsWith(Environment.NewLine)) ? " " : "") + Descrizione3;
-                                }
-                                if (Descrizione4 != "")
-                                {
-                                    Descrizione4 = Descrizione4.Replace("$br", "\n");
-                                    Descrizione4 = ((!Descrizione4.StartsWith(" ") && !Descrizione4.StartsWith("\n") && !Descrizione4.StartsWith(Environment.NewLine)) ? " " : "") + Descrizione4;
-                                }
-
-                                // Composizione con gli stili di carattere (ordine 1, 2, 3, 4)
-                                //   NB: rispetto a COOP (1,2,4,3) le posizioni 3 e 4 sono invertite.
-                                //   Il contenuto resta legato al proprio stile: Descrizione3 esce
-                                //   sempre con DESCRIZIONE_TIPO e Descrizione4 con DESCRIZIONE_GRAMMATURA.
-                                string descrizione = "";
-                                if (Descrizione1 != "") descrizione  = $"<{stileDescr1}>{Descrizione1}</{stileDescr1}>";
-                                if (Descrizione2 != "") descrizione += $"<{stileDescr2}>{Descrizione2}</{stileDescr2}>";
-                                if (Descrizione3 != "") descrizione += $"<{stileDescr3}>{Descrizione3}</{stileDescr3}>";
-                                if (Descrizione4 != "") descrizione += $"<{stileDescr4}>{Descrizione4}</{stileDescr4}>";
-
-                                // stileParagDescr = stile di PARAGRAFO del campo "descrizione"
-                                //   ("" = nessuno stile di paragrafo forzato; contano solo
-                                //    gli stili di carattere dei tag qui sopra).
-                                interprete.assignCompiledField("descrizione", stileParagDescr, descrizione);
-                            }
-                            break;
-                    }
-
-                    // Estrazione e salvataggio dei compiled field sul record,
-                    // poi reset dell'interprete per il record successivo.
+                    // Testi del box.
+                    CompilaCampi(interprete, recItem, codiceBox);
                     var fields = interprete.getFields();
                     recItem["compiledFields"] = fields.compiledFields;
                     recItem["deletedFields"] = fields.deletedFields;
                     interprete.clearInterpreter();
 
-
-                    // ====================================================
-                    // BLOCCO 4c — Nomi file di export per questo record
-                    //   Il plug-in legge recordInTracciato["Kit.Names"] per sapere
-                    //   come chiamare il PDF di ciascun tipo di export. Se manca,
-                    //   l'esportazione muore su names.find(...) senza spiegazioni:
-                    //   il controllo di sicurezza nel plug-in e' commentato.
-                    // ====================================================
+                    // Nomi file di export per questo record (il Plug-in li legge da Kit.Names).
                     List<IstantaLib.ArticoloInKitExportName> _names = new List<IstantaLib.ArticoloInKitExportName>();
                     foreach (TipoDiExport tItem in tipiExportDelKit)
                     {
@@ -809,9 +395,6 @@ namespace AgenziaLib
                     result.liste[0].Records.Add(tracciato[i]);
                 }
 
-                // ========================================================
-                // BLOCCO 5 — Chiusura
-                // ========================================================
                 if (counter <= 0)
                 {
                     result.errors += "Nessun articolo della lista corrisponde ai requisiti di esportazione.";
@@ -825,6 +408,349 @@ namespace AgenziaLib
             }
 
             return result;
+        }
+
+        // ================================================================
+        // Testi dei box, per meccanica, dalla guida (capitoli 4 e 5).
+        // ================================================================
+
+        private static readonly HashSet<string> MeccanicheEtruria = new HashSet<string>
+        {
+            "BOX_ETRURIA_ESCLUSIVI", "BOX_ETRURIA_ESCLUSIVI_EVID", "BOX_ETRURIA_FRESCHISSIMI"
+        };
+
+        /// Le meccaniche con l'etichetta "OFFERTA" quando non c'e' sconto.
+        private static readonly HashSet<string> MeccanicheOfferta = new HashSet<string>
+        {
+            "BOX_STD", "BOX_SELEX", "BOX_SELEX_SAPER", "BOX_CONVENIENZA", "BOX_EVIDENZA_FRESCHISSIMI"
+        };
+
+        /// Le meccaniche in cui uno sconto in Azione Pubblico da' bollino e prezzo precedente.
+        private static readonly HashSet<string> MeccanicheConBollino = new HashSet<string>
+        {
+            "BOX_STD", "BOX_FID", "BOX_SELEX", "BOX_SELEX_SAPER", "BOX_LINEA", "BOX_CONVENIENZA",
+            "BOX_EVIDENZA_FRESCHISSIMI", "BOX_ETRURIA_ESCLUSIVI", "BOX_EXTRA_RISPARMIO",
+            "BOX_SOTTOCOSTO", "BOX_WEEKEND"
+        };
+
+        /// Il suffisso degli stili della meccanica (tabelle degli stili della guida).
+        internal static string SuffissoStili(string codiceBox)
+        {
+            switch (codiceBox)
+            {
+                case "BOX_FID":
+                case "BOX_PUNTI": return "_FID";
+                case "BOX_CONVENIENZA": return "_CONVENIENZA";
+                case "BOX_EVIDENZA_FRESCHISSIMI": return "_EVIDENZA";
+                case "BOX_ETRURIA_ESCLUSIVI": return "_ETRURIA";
+                case "BOX_ETRURIA_ESCLUSIVI_EVID": return "_ETRURIA_EVID";
+                case "BOX_ETRURIA_FRESCHISSIMI": return "_ETRURIA_FRESC";
+                case "BOX_EXTRA_RISPARMIO": return "_ER";
+                case "BOX_SOTTOCOSTO": return "_SC";
+                case "BOX_WEEKEND": return "_WEEKEND";
+                case "BOX_JOLLY": return "_JOLLY";
+                case "BOX_SPRINT": return "_SPRINT";
+                default: return "";
+            }
+        }
+
+        private static string Euro(decimal valore, bool etruria) =>
+            etruria ? FamilaRegole.Prezzo(valore) + "€" : "€ " + FamilaRegole.Prezzo(valore);
+
+        private static string Car(string stile, string testo) => $"<{stile}>{testo}</{stile}>";
+
+        private static decimal? NumeroCampo(Dictionary<string, object> rec, string chiave) =>
+            FamilaRegole.Numero(rec.TryGetValue(chiave, out object v) ? v : null);
+
+        /// <summary>
+        /// I campi compilati del record per il suo box. Ogni etichetta che la meccanica non usa, o che
+        /// resterebbe senza dato, si toglie: un pezzo vuoto toglie tutta la sua etichetta.
+        /// </summary>
+        internal static void CompilaCampi(CompiledFieldInterpreter interprete, Dictionary<string, object> rec, string codiceBox)
+        {
+            string suf = SuffissoStili(codiceBox);
+            bool etruria = MeccanicheEtruria.Contains(codiceBox);
+            bool senzaPrezzo = codiceBox == "BOX_JOLLY" || codiceBox == "BOX_SPRINT";
+            bool fid = codiceBox == "BOX_FID" || codiceBox == "BOX_PUNTI";
+            bool bancoTaglio = FamilaRegole.BancoTaglio(Campo(rec, FamilaRegole.ColUnitaVendita), Campo(rec, FamilaRegole.ColDsArea));
+            decimal divisore = bancoTaglio ? 10m : 1m;
+
+            decimal? promo = NumeroCampo(rec, FamilaRegole.ColPrezzoPromo);
+            decimal? continuo = NumeroCampo(rec, FamilaRegole.ColPrezzoContinuo);
+            int? sconto = FamilaRegole.PercentualeIntera(Campo(rec, FamilaRegole.ColAzionePubblico));
+            if (codiceBox == "BOX_LINEA")
+            {
+                int? percLinea = FamilaRegole.Numero(Campo(rec, FamilaRegole.CampoLineaPercentuale)) is decimal pl ? (int?)(int)pl : null;
+                sconto = sconto ?? percLinea;
+            }
+
+            // Stili.
+            string stilePrezzoPromo = "PREZZO_PROMO" + suf;
+            string stileContinuo = "PREZZO_CONTINUO" + suf;
+            string stileKgl = fid ? "PREZZO_PROMO_KGL" : "PREZZO_PROMO_KGL" + suf;
+            string stileSconto;
+            switch (codiceBox)
+            {
+                case "BOX_CONVENIENZA": stileSconto = "SCONTO_CONVENIENZA"; break;
+                case "BOX_EVIDENZA_FRESCHISSIMI": stileSconto = "SCONTO_EVIDENZA"; break;
+                case "BOX_SOTTOCOSTO": stileSconto = "SCONTO_SC"; break;
+                case "BOX_WEEKEND": stileSconto = "SCONTO_WEEKEND"; break;
+                case "BOX_EXTRA_RISPARMIO": stileSconto = "SCONTO_ER"; break;
+                default: stileSconto = "SCONTO"; break;
+            }
+            string sufDescr = fid ? "" : suf;
+
+            // Nelle meccaniche con il prezzo barrato il prezzo precedente sta nel gruppo
+            // gruppo_prezzo_continuo, e l'etichetta che si toglie e' quella.
+            bool barrato = codiceBox == "BOX_WEEKEND" || codiceBox == "BOX_EXTRA_RISPARMIO";
+            string etichettaContinuo = barrato ? "gruppo_prezzo_continuo" : "prezzo_continuo";
+            string etichettaSconto = codiceBox == "BOX_SOTTOCOSTO" ? "txt_sconto" : "box_sconto";
+
+            // ----- Prezzo promo -----
+            if (senzaPrezzo || promo == null)
+            {
+                interprete.removeCompiledField("prezzo_promo");
+                if (senzaPrezzo) interprete.removeCompiledField("gruppo_prezzo");
+            }
+            else
+            {
+                interprete.assignCompiledField("prezzo_promo", stilePrezzoPromo, Euro(promo.Value / divisore, etruria));
+            }
+
+            // ----- Bollino e prezzo precedente: vanno sempre insieme -----
+            bool conBollino = !senzaPrezzo && promo != null && sconto != null && MeccanicheConBollino.Contains(codiceBox);
+            bool continuoValido = continuo != null && continuo.Value > 0 && continuo.Value != promo;
+            if (conBollino && continuoValido)
+            {
+                string segno = (codiceBox == "BOX_SOTTOCOSTO" || barrato) ? "-" : "";
+                interprete.assignCompiledField("txt_sconto", stileSconto, segno + sconto.Value + "%");
+
+                decimal precedente = continuo.Value / divisore;
+                string testoContinuo = barrato
+                    ? Euro(precedente, false)
+                    : etruria ? "anzichè " + Euro(precedente, true) : "invece di " + Euro(precedente, false);
+                interprete.assignCompiledField("prezzo_continuo", "", Car(stileContinuo, testoContinuo));
+            }
+            else
+            {
+                interprete.removeCompiledField(etichettaSconto);
+                interprete.removeCompiledField("txt_sconto");
+                interprete.removeCompiledField(etichettaContinuo);
+                interprete.removeCompiledField("prezzo_continuo");
+            }
+            bool scontoUscito = conBollino && continuoValido;
+
+            // ----- OFFERTA / RISERVATO + carta -----
+            if (!(MeccanicheOfferta.Contains(codiceBox) && !scontoUscito))
+                interprete.removeCompiledField("offerta");
+            if (!fid)
+            {
+                interprete.removeCompiledField("riservato");
+                interprete.removeCompiledField("carta");
+            }
+
+            // ----- Prezzo al kg / lt -----
+            string kgl = senzaPrezzo ? "" : TestoKgl(rec, promo, bancoTaglio);
+            if (kgl == "")
+                interprete.removeCompiledField("prezzo_promo_kgl");
+            else
+                interprete.assignCompiledField("prezzo_promo_kgl", "", Car(stileKgl, kgl));
+
+            // ----- Descrizione: titolo, brand, tipo e formato, il formato sull'ultima riga -----
+            string descrizione = ComponiDescrizione(rec, sufDescr);
+            if (codiceBox == "BOX_ETRURIA_FRESCHISSIMI" && bancoTaglio)
+                descrizione += Car("DESCRIZIONE_ETTO_ETRURIA_FRESC", "\nPrezzo all'etto");
+            interprete.assignCompiledField("descrizione", "", descrizione);
+
+            // ----- Pezzi propri della meccanica -----
+            switch (codiceBox)
+            {
+                case "BOX_LINEA":
+                    {
+                        string nome = Campo(rec, FamilaRegole.CampoLineaNome);
+                        if (sconto == null)
+                        {
+                            interprete.removeCompiledField("testo_linea");
+                        }
+                        else
+                        {
+                            string testo = (nome != "" ? Car("DESCRIZIONE_LINEA", nome) + "\n" : "")
+                                           + Car("SCONTO_LINEA", "Sconto " + sconto.Value + "% alla cassa");
+                            interprete.assignCompiledField("testo_linea", "", testo);
+                        }
+                        interprete.assignCompiledField("esempio", "DESCRIZIONE_ESEMPIO", "Un Esempio:");
+                        break;
+                    }
+                case "BOX_SOTTOCOSTO":
+                    {
+                        string pezzi = Campo(rec, FamilaRegole.CampoPezziDisponibili);
+                        if (pezzi == "")
+                            interprete.removeCompiledField("pezzi_disponibili");
+                        else
+                            interprete.assignCompiledField("pezzi_disponibili", "N_PEZZI_SC", "n°pezzi* " + pezzi);
+                        if (scontoUscito)
+                            interprete.removeCompiledField("scritta_sottocosto");
+                        else
+                            interprete.assignCompiledField("scritta_sottocosto", "SOTTOCOSTO", "SOTTO COSTO");
+                        break;
+                    }
+                case "BOX_WEEKEND":
+                    {
+                        string data = Campo(rec, FamilaRegole.CampoDataWeekend);
+                        if (data == "")
+                            interprete.removeCompiledField("data");
+                        else
+                            interprete.assignCompiledField("data", "DATA_WEEKEND", data);
+                        interprete.assignCompiledField("testata_scritta", "TESTATA_WEEKEND", "PROMO WEEKEND");
+                        break;
+                    }
+                case "BOX_PUNTI":
+                    {
+                        string punti = Campo(rec, FamilaRegole.CampoPuntiScalare);
+                        decimal? prezzoPunti = NumeroCampo(rec, FamilaRegole.CampoPrezzoPunti);
+                        if (punti == "" || prezzoPunti == null)
+                        {
+                            foreach (string l in new[] { "oppure", "prezzo_punti", "txt_punti", "scritta_punti" })
+                                interprete.removeCompiledField(l);
+                        }
+                        else
+                        {
+                            interprete.assignCompiledField("prezzo_punti", "PREZZO_PUNTI", Euro(prezzoPunti.Value, false));
+                            interprete.assignCompiledField("txt_punti", "PUNTI", punti);
+                        }
+                        break;
+                    }
+                case "BOX_JOLLY":
+                    {
+                        string punti = Campo(rec, FamilaRegole.ColPuntiJolly);
+                        if (punti == "")
+                            interprete.removeCompiledField("txt_punti_jolly");
+                        else
+                            interprete.assignCompiledField("txt_punti_jolly", "PUNTI_JOLLY", "+" + punti);
+                        break;
+                    }
+                case "BOX_SPRINT":
+                    {
+                        string punti = Campo(rec, FamilaRegole.ColPuntiJolly);
+                        if (punti == "")
+                        {
+                            interprete.removeCompiledField("txt_punti_sprint");
+                        }
+                        else
+                        {
+                            interprete.assignCompiledField("txt_punti_sprint", "PUNTI_SPRINT", punti);
+                            bool uno = FamilaRegole.Numero(punti) == 1m;
+                            interprete.assignCompiledField("bollino", "BOLLINO_SPRINT", uno ? "PUNTO" : "PUNTI");
+                        }
+                        break;
+                    }
+                case "BOX_ETRURIA_FRESCHISSIMI":
+                    {
+                        string da = Campo(rec, FamilaRegole.CampoConsigliatoDa);
+                        if (da == "") da = Campo(rec, "Descrizioni.Extra");
+                        string negozio = Campo(rec, FamilaRegole.CampoConsigliatoNegozio);
+                        if (da == "")
+                        {
+                            interprete.removeCompiledField("testata");
+                            interprete.removeCompiledField("testata_scritta");
+                            interprete.removeCompiledField("testata_negozio");
+                        }
+                        else
+                        {
+                            interprete.assignCompiledField("testata_scritta", "TESTATA_ETRURIA", "Consigliato da " + da);
+                            if (negozio == "")
+                                interprete.removeCompiledField("testata_negozio");
+                            else
+                                interprete.assignCompiledField("testata_negozio", "TESTATA_NEGOZIO_ETRURIA", negozio);
+                        }
+                        TestoDescrittivo(interprete, rec, "TESTO_ETRURIA_FRESC");
+                        break;
+                    }
+                case "BOX_ETRURIA_ESCLUSIVI":
+                    TestoDescrittivo(interprete, rec, "TESTO_ETRURIA");
+                    break;
+                case "BOX_ETRURIA_ESCLUSIVI_EVID":
+                    TestoDescrittivo(interprete, rec, "TESTO_ETRURIA_EVID");
+                    break;
+                case "BOX_2x1":
+                    interprete.assignCompiledField("prezzo_info_pezzi", "", Car("INFO_PEZZI_NUMERO", "2") + Car("INFO_PEZZI", " PEZZI"));
+                    break;
+            }
+        }
+
+        private static void TestoDescrittivo(CompiledFieldInterpreter interprete, Dictionary<string, object> rec, string stile)
+        {
+            string testo = Campo(rec, FamilaRegole.CampoTestoDescrittivo);
+            if (testo == "")
+                interprete.removeCompiledField("testo_descrittivo");
+            else
+                interprete.assignCompiledField("testo_descrittivo", stile, testo);
+        }
+
+        /// <summary>
+        /// La riga del prezzo al kg o al litro. Vuota (l'etichetta si toglie) per i prodotti a pezzo
+        /// (Contenuto PZ), per la cura casa e persona (aree 44 e 46), e quando il prezzo non c'e' e non si
+        /// puo' ricavare: mai "€ 0,00".
+        /// - Um RP PZ e Contenuto KG o LT: "al kg € PKgLt" / "al lt € PKgLt"; senza PKgLt si ricava da
+        ///   Pubblico Offerta / Peso; con Contenuto GR o ML (errore di lista) PKgLt / 1000.
+        /// - Um RP KG al banco taglio: "Prezzo all'etto" e "al kg € …"; fuori dal banco solo "al kg".
+        /// </summary>
+        internal static string TestoKgl(Dictionary<string, object> rec, decimal? promo, bool bancoTaglio)
+        {
+            string area = Campo(rec, FamilaRegole.ColArea);
+            if (area == "44" || area == "46") return "";
+
+            string contenuto = Campo(rec, GLOBAL_VARIABLES.keyDescrUm).ToUpperInvariant();
+            string unitaVendita = Campo(rec, FamilaRegole.ColUnitaVendita).ToUpperInvariant();
+            decimal? kgl = NumeroCampo(rec, FamilaRegole.ColPrezzoKgl);
+            if (kgl != null && kgl.Value <= 0) kgl = null;
+
+            if (unitaVendita == "KG")
+            {
+                if (!bancoTaglio) return "al kg";
+                decimal? alKg = kgl ?? promo;
+                return alKg == null || alKg.Value <= 0 ? "Prezzo all'etto" : "Prezzo all'etto\nal kg " + Euro(alKg.Value, false);
+            }
+
+            string unita;
+            switch (contenuto)
+            {
+                case "KG": unita = "kg"; break;
+                case "LT": unita = "lt"; break;
+                case "GR": unita = "kg"; if (kgl != null) kgl = kgl / 1000m; break;
+                case "ML": unita = "lt"; if (kgl != null) kgl = kgl / 1000m; break;
+                default: return "";
+            }
+
+            if (kgl == null && promo != null && (contenuto == "KG" || contenuto == "LT"))
+            {
+                decimal? peso = NumeroCampo(rec, GLOBAL_VARIABLES.keyDescrPeso);
+                if (peso != null && peso.Value > 0) kgl = promo.Value / peso.Value;
+            }
+
+            if (kgl == null || Math.Round(kgl.Value, 2, MidpointRounding.AwayFromZero) <= 0) return "";
+            return "al " + unita + " " + Euro(kgl.Value, false);
+        }
+
+        /// Le quattro descrizioni con i loro stili di carattere; il formato (Descrizione4) va a capo.
+        private static string ComponiDescrizione(Dictionary<string, object> rec, string suffisso)
+        {
+            string[] stili = { "DESCRIZIONE_TITOLO", "DESCRIZIONE_BRAND", "DESCRIZIONE_TIPO", "DESCRIZIONE_GRAMMATURA" };
+            var sb = new StringBuilder();
+            for (int n = 1; n <= 4; n++)
+            {
+                string d = LeggiDescrizione(rec, n).Replace("<br>", "\n").Replace("$br", "\n");
+                if (d.Trim() == "") continue;
+                if (sb.Length > 0)
+                {
+                    if (n == 4)
+                        d = "\n" + d.TrimStart();
+                    else if (!d.StartsWith(" ") && !d.StartsWith("\n"))
+                        d = " " + d;
+                }
+                sb.Append(Car(stili[n - 1] + suffisso, d));
+            }
+            return sb.ToString();
         }
 
         public TracciatoResultKit esportaPoP(List<FicoContextField> promoContext, List<FicoContextField> tracciatoContext, List<ArticoloInKit> tracciato, FicoRuntimeKit kit, string pathNamingConvention, string pathACPV, string pathTipiDiExport, string pathOrdinamentoLista, string pathMeccaniche, string pathLoghiBolli, string pathFormati, string pathMappaStili, FicoCombinazioneKitReadMode readMode)
@@ -970,10 +896,17 @@ namespace AgenziaLib
             return (tipoOfferta?.ToString() ?? "") != "SS";
         }
 
-        /// La regola precedente al campo core, sul record: tipo_offerta, se c'e'.
+        /// La regola precedente al campo core, sul record: tipo_offerta, se c'e', e la nota
+        /// "fuori volantino" (guida, regola 0). La nota vale se e' quella del canale (note_canale,
+        /// scritta dall'importazione); per le liste importate prima si legge la nota della lista.
         internal static bool RegolaPrecedenteInVolantino(IDictionary<string, object> record)
         {
-            return InVolantinoDaTipoOfferta(record.TryGetValue("tipo_offerta", out object tipoOfferta) ? tipoOfferta : null);
+            if (!InVolantinoDaTipoOfferta(record.TryGetValue("tipo_offerta", out object tipoOfferta) ? tipoOfferta : null))
+                return false;
+            string nota = record.TryGetValue(FamilaRegole.CampoNotaCanale, out object notaCanale)
+                ? notaCanale?.ToString()
+                : (record.TryGetValue(FamilaRegole.ColNote, out object notaLista) ? notaLista?.ToString() : null);
+            return !FamilaRegole.NotaFuoriVolantino(nota);
         }
 
         public List<colonnaReportImportazione> getColonneReportImportaziones()

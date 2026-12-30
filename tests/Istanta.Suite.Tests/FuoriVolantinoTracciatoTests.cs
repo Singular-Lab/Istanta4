@@ -214,7 +214,7 @@ public class FuoriVolantinoTracciatoTests
             File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/" + cliente + "/SourceCustomPlugin.json")).TrimStart('﻿'))!;
 
     [Fact]
-    public void Coop_abilita_Fuori_vol_con_la_regola_del_tema_Edro21_senza_regole_Famila_no()
+    public void Coop_abilita_Fuori_vol_con_la_regola_del_tema_Edro21_senza_regole_Famila_con_tipo_offerta_e_nota()
     {
         var coop = Configurazione("Coopfi").fuoriVolantinoInTracciato;
         Assert.True(coop.abilitato);
@@ -229,7 +229,15 @@ public class FuoriVolantinoTracciatoTests
         var edro = Configurazione("Edro21").fuoriVolantinoInTracciato;
         Assert.True(edro.abilitato);
         Assert.Empty(edro.regole);
-        Assert.False(Configurazione("Famila").fuoriVolantinoInTracciato.abilitato);
+        //TASK-483301c2: Famila abilita Fuori vol con le due regole della guida (regola 0): tipo_offerta
+        //"SS" e la nota "fuori volantino" del canale. La rimessa corregge il campo che l'ha messa fuori.
+        var famila = Configurazione("Famila").fuoriVolantinoInTracciato;
+        Assert.True(famila.abilitato);
+        Assert.Equal(new[] { new[] { "tipo_offerta" }, new[] { "note_canale" } }, famila.regole.Select(r => r.campi.ToArray()).ToArray());
+        var ss = Assert.Single(Assert.Single(famila.regole[0].condizione).Regole);
+        Assert.Equal(("tipo_offerta", OperatoreCondizione.Equals, "SS"), (ss.Campo, ss.Operatore, ss.Value));
+        var nota = Assert.Single(Assert.Single(famila.regole[1].condizione).Regole);
+        Assert.Equal(("note_canale", OperatoreCondizione.Contains, "fuori volantino"), (nota.Campo, nota.Operatore, nota.Value));
     }
 
     //Gli stessi casi del test del Plugin (tests/plugin/fuoriVolantino.test.js), che valuta la regola
