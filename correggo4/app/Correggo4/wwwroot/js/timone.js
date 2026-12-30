@@ -1052,6 +1052,19 @@ var STILE_REPORT = `
 #tim_report .rp_prodotti .righe { columns: 2; column-gap: 22px; font-size: 10px; line-height: 1.3; }
 #tim_report .rp_prod { break-inside: avoid; page-break-inside: avoid; padding: 1px 0; }
 #tim_report .rp_prodotti .cod { font-weight: 800; margin-right: 6px; }
+/* IST-674: il numerino della casella, sulla casella DOPO (in alto a sinistra) e accanto al codice
+   nell'elenco sotto la preview, cosi' casella e righe si ritrovano */
+#tim_report .rp_ante .cs .num, #tim_report .rp_prodotti .num {
+    background: #1d5b55; color: #fff; font-weight: 800; border-radius: 6px; text-align: center;
+    line-height: 1.25; box-sizing: border-box; }
+#tim_report .rp_ante .cs .num { position: absolute; top: 1px; left: 1px; z-index: 1;
+                                font-size: 7px; min-width: 11px; padding: 0 2px; }
+#tim_report .rp_prodotti .num { display: inline-block; font-size: 8.5px; min-width: 15px;
+                                padding: 0 3px; margin-right: 5px; }
+/* IST-674 (revisione): la riga di un gruppo, tutti i codici con la virgola e poi la descrizione del
+   gruppo; la dimensione dei codici la decide rpProdottiPagina */
+#tim_report .rp_prodotti .codici { margin-right: 6px; }
+#tim_report .rp_prodotti .codici .cod { margin-right: 0; }
 #tim_report .rp_ante_velo { position: fixed; inset: 0; z-index: 5; background: rgba(15,25,30,.55);
                             display: flex; align-items: flex-start; justify-content: center; overflow: auto;
                             padding: 30px 16px; }
@@ -1096,7 +1109,7 @@ var STILE_REPORT = `
     #tim_report .rp_ante_blocco { break-before: page; page-break-before: always;
                                   break-inside: avoid; page-break-inside: avoid; }
     #tim_report .rp_ante .cs, #tim_report .rp_ante .tit, #tim_report .rp_corr, #tim_report .rp_prodotti,
-    #tim_report .rp_corr .rp_esito {
+    #tim_report .rp_corr .rp_esito, #tim_report .rp_ante .cs .num, #tim_report .rp_prodotti .num {
         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     #tim_report .rp_corr .rp_voce { break-inside: avoid; page-break-inside: avoid; }
     #tim_report .rp_foglio { max-width: none; padding: 0; }
@@ -6846,6 +6859,9 @@ function rpCostruisci(piano, opzioni) {
        Lo schema non e' il volantino nuovo: e' quello che l'Agenzia deve impaginare. */
     var RP_COLORE = { spo: '#b8860b', pag: '#1f5fd0', sta: '#6b3fa0', uni: '#6b3fa0', cam: '#6b3fa0',
                       lar: '#1d7a4f', bor: '#1d7a4f', mod: '#0f6e8c' };
+    /* IST-674: nella casella DOPO al massimo tre codici (il primario e due secondari), poi «…»: con
+       tanti codici la casella diventava un muro di numeri. Tutti i codici restano nell'elenco sotto. */
+    var RP_MAX_CODICI_CASELLA = 3;
 
     function rpAnteprima(p, numero) {
         var pagina = (p.pagine || []).filter(function (x) { return x.numero === numero; })[0];
@@ -6906,12 +6922,16 @@ function rpCostruisci(piano, opzioni) {
                 var info = rpInfoRef(v.codice, v) || {};
                 // IST-669: il primario e' chi tiene la casella, gli altri del gruppo sono i secondari
                 var secondari = gruppo.filter(function (x) { return x !== v; });
-                prodotti.push({ posizione: Number(v.posizione) || 0, voci: [v].concat(secondari) });
+                // IST-674: il numerino e' il numero della casella; senza griglia l'ordine nell'elenco
+                var numCasella = conGriglia ? (Number(v.posizione) || 0) : prodotti.length + 1;
+                prodotti.push({ posizione: Number(v.posizione) || 0, numero: numCasella, voci: [v].concat(secondari) });
+                var visibili = secondari.slice(0, RP_MAX_CODICI_CASELLA - 1);
                 nuova.push('<div class="cs" style="' + pc(q) + (colore ? 'border-color:' + colore + ';' : '') + '">' +
+                    '<span class="num">' + numCasella + '</span>' +
                     (info.foto ? '<img src="' + rpEsc(info.foto) + '" alt="">' : '') +
-                    '<span class="cod">' + rpEsc(v.codice) + secondari.map(function (x) {
+                    '<span class="cod">' + rpEsc(v.codice) + visibili.map(function (x) {
                         return ', <span class="sec">' + rpEsc(x.codice) + '</span>';
-                    }).join('') + '</span>' +
+                    }).join('') + (secondari.length > visibili.length ? ', &hellip;' : '') + '</span>' +
                     (v.prezzo ? '<span class="pz">' + rpEsc(v.prezzo) + '</span>' : '') +
                     // IST-624: gli sconti del box sotto il prezzo, uno o due (NON SOCI e SOCI)
                     rpSconti(v).map(function (t) { return '<span class="sc">' + rpEsc(t) + '</span>'; }).join('') +
@@ -6936,18 +6956,46 @@ function rpCostruisci(piano, opzioni) {
        gruppo prima il primario, che tiene la casella, col codice normale; poi i secondari col codice
        in blu, come nella casella DOPO. La descrizione e' quella del report: la scheda di Istanta per
        codice, altrimenti l'etichetta del timone, ma solo per il primario: l'etichetta e' quella del box
-       e in un gruppo darebbe ai secondari il nome del primario. Pagina senza referenze: niente elenco. */
+       e in un gruppo darebbe ai secondari il nome del primario. Pagina senza referenze: niente elenco.
+       IST-674: ogni riga ha davanti il numerino della casella, lo stesso della casella DOPO, e qui ci
+       sono tutti i codici, anche quelli che nella casella sono finiti nei «…».
+       IST-674 (revisione del 30/12: «me li metti tutti uno sotto all'altro»): una riga per CASELLA, non
+       per referenza. Un gruppo sta su una riga sola: tutti i codici con la virgola (primario normale,
+       secondari in blu) e in fondo la descrizione del gruppo, cioe' l'etichetta del box; se il box
+       non ne ha una (il server ci mette il codice) quella della scheda del primario. Oltre
+       RP_CODICI_PER_RIGA codici il carattere dei codici scende in proporzione, fino a RP_CODICI_FONT_MIN:
+       si calcola sul numero dei codici e non misurando, cosi' il PDF del server esce uguale allo schermo. */
+    var RP_CODICI_PER_RIGA = 6, RP_CODICI_FONT = 10, RP_CODICI_FONT_MIN = 7;
+
+    function rpFontCodici(quanti) {
+        if (quanti <= RP_CODICI_PER_RIGA) return RP_CODICI_FONT;
+        return Math.max(RP_CODICI_FONT_MIN, Math.floor(RP_CODICI_FONT * RP_CODICI_PER_RIGA / quanti * 10) / 10);
+    }
+
+    function rpDescrizioneGruppo(primario) {
+        var etichetta = rpPulisci(primario.etichetta);
+        if (etichetta && etichetta !== String(primario.codice || '').trim()) return etichetta;
+        return (rpInfoRef(primario.codice, primario) || {}).descrizione || etichetta;
+    }
+
     function rpProdottiPagina(prodotti, perPosizione) {
         if (!prodotti.length) return '';
         var ordinati = perPosizione
             ? prodotti.slice().sort(function (a, b) { return a.posizione - b.posizione; }) : prodotti;
         var righe = [];
         ordinati.forEach(function (c) {
-            c.voci.forEach(function (x, i) {
-                var descrizione = (rpInfoRef(x.codice, x) || {}).descrizione || (i === 0 ? rpPulisci(x.etichetta) : '');
-                righe.push('<div class="rp_prod"><span class="cod' + (i > 0 ? ' sec' : '') + '">' +
-                           rpEsc(x.codice) + '</span>' + rpEsc(descrizione || '') + '</div>');
-            });
+            var primario = c.voci[0];
+            var numero = '<div class="rp_prod"><span class="num">' + c.numero + '</span>';
+            if (c.voci.length === 1) {
+                var descrizione = (rpInfoRef(primario.codice, primario) || {}).descrizione || rpPulisci(primario.etichetta);
+                righe.push(numero + '<span class="cod">' + rpEsc(primario.codice) + '</span>' +
+                           rpEsc(descrizione || '') + '</div>');
+                return;
+            }
+            righe.push(numero + '<span class="codici" style="font-size:' + rpFontCodici(c.voci.length) + 'px">' +
+                       c.voci.map(function (x, i) {
+                           return '<span class="cod' + (i > 0 ? ' sec' : '') + '">' + rpEsc(x.codice) + '</span>';
+                       }).join(', ') + '</span>' + rpEsc(rpDescrizioneGruppo(primario) || '') + '</div>');
         });
         return '<div class="rp_prodotti"><div class="tit">PRODOTTI DELLA PAGINA</div>' +
                '<div class="righe">' + righe.join('') + '</div></div>';
