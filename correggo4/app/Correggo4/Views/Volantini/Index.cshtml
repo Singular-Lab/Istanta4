@@ -212,8 +212,11 @@ h2.sec small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
 .pdf-can .sw-c{width:8px;height:8px;border-radius:2px;background:var(--kc)}
 .pdf-can .n{margin-left:auto;font-weight:600;letter-spacing:0;text-transform:none}
 .pdf-can:hover,.pdf-can.on{color:var(--teal-700)}
+/* IST-675: la riga di un PDF e' stretta (nome, versione, TIMONE, correzioni): spazi e caratteri un
+   po' piu' piccoli, e il nome tiene sempre almeno 7 caratteri («TDM_A-» si deve leggere). Quando lo
+   spazio non basta si accorcia «v2 · 32p», non il nome; il titolo intero resta nel suggerimento. */
 .pdf{
-  display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;cursor:pointer;text-align:left;
+  display:flex;align-items:center;gap:5px;width:100%;border:0;background:none;cursor:pointer;text-align:left;
   padding:6px 6px;border-radius:6px;font-size:13px;color:var(--ink);
   text-decoration:none;   /* I20-1148: e' un link all'editor, ma deve restare com'era */
 }
@@ -224,8 +227,8 @@ h2.sec small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
   font-size:6.5px;font-weight:800;color:var(--lock);display:grid;place-items:end center;padding-bottom:3px;letter-spacing:.02em;
 }
 .pdf .fi::before{content:"";position:absolute;right:-1px;top:-1px;width:7px;height:7px;background:#fafbfb;border-left:1px solid #d5dde0;border-bottom:1px solid #d5dde0;border-radius:0 0 0 2px}
-.pdf .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
-.pdf .mt{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.pdf .nm{flex:1 0 0;min-width:7ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550;font-size:12px}
+.pdf .mt{flex:0 1 auto;min-width:0;font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pdf .st{flex:none;min-width:18px;height:18px;padding-inline:5px;border-radius:9px;font-size:10.5px;font-weight:700;display:grid;place-items:center}
 .pdf .st.a{background:var(--dot);color:#fff}
 .pdf .st.ok{background:var(--ok-bg);color:var(--ok-fg)}
@@ -240,7 +243,7 @@ h2.sec small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
    leggibile si nota, una che sparisce e torna fa venire solo il mal di testa. Con
    prefers-reduced-motion resta ferma: a chi ha detto al computer che le animazioni gli danno
    fastidio non si lampeggia in faccia lo stesso. */
-.pdf .st.tim{background:#7a1e2d;color:#fff;letter-spacing:.4px;padding-inline:7px;
+.pdf .st.tim{background:#7a1e2d;color:#fff;letter-spacing:.2px;padding-inline:5px;font-size:9.5px;
   animation:timLampeggia 1.25s ease-in-out infinite}
 @@keyframes timLampeggia{0%,100%{opacity:1}50%{opacity:.42}}
 @@media (prefers-reduced-motion: reduce){.pdf .st.tim{animation:none}}
