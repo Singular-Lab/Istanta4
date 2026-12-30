@@ -61,14 +61,16 @@ public sealed partial class ServizioTimone
             return await PianoAsync(chi, idVolantino);
         }
 
-        var g = GriglieFormato.Trova(griglia);
+        // IST-673: anche qui (metodo deprecato) solo le griglie dell'area del volantino
+        string? area = GriglieFormato.AreaDelVolantino(vol.Titolo, vol.Classificazione);
+        var g = GriglieFormato.Ammessa(griglia, area) ? GriglieFormato.Trova(griglia) : null;
         if (g == null)
             return Esito.No(400, "griglia_sconosciuta",
-                $"«{griglia}» non e' una delle griglie a sistema ({string.Join(", ", GriglieFormato.Ammesse().Select(x => x.Nome))}).");
+                $"«{griglia}» non e' una delle griglie di questo volantino ({string.Join(", ", GriglieFormato.Ammesse(area).Select(x => x.Nome))}).");
 
         if (voci.Count > g.Posti)
         {
-            var basta = GriglieFormato.PiuPiccolaCheBasta(voci.Count);
+            var basta = GriglieFormato.PiuPiccolaCheBasta(voci.Count, area);
             string consiglio = basta == null
                 ? "Nessuna griglia a sistema e' abbastanza grande: vanno prima tolte delle referenze."
                 : $"La piu' piccola che le contiene tutte e' la {basta.Nome} ({basta.Posti} posti).";

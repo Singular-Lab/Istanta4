@@ -19,17 +19,20 @@ namespace Correggo4.Tests;
 public class TimoneScambiPluginTests
 {
     private const int Lavorazione = 4321;
-    private const string Promo = "0S25_26_B";
+    // IST-673: promo e titolo senza area, cosi' le griglie sono le sette di sempre e la partenza dei
+    // quattro box e' la 2x3; l'area B si prova a parte (VolantinoAsync con area "B")
+    private const string Promo = "0S25_26";
 
     private sealed record Volantino(int Id, long Piano, long PaginaTimone, Dictionary<string, long> Box, Dictionary<string, long> Voce);
 
     /// <summary>
     /// Un volantino della lavorazione con pagina 3 e quattro box (8001-8004 in ordine di lettura, due per
-    /// riga: la griglia di partenza del timone e' la 2x3), il piano
+    /// riga: la griglia di partenza del timone e' la 2x3; con l'area B sarebbe la 2x2, IST-673), il piano
     /// del timone fotografato e salvato dal Marketing, la finestra del Marketing gia' chiusa. Le voci partono
     /// tutte nella loro casella d'origine: ogni test sposta quelle che gli servono.
     /// </summary>
-    private static async Task<Volantino> VolantinoAsync(FabbricaCorreggo app, bool finestraAperta = false)
+    private static async Task<Volantino> VolantinoAsync(FabbricaCorreggo app, bool finestraAperta = false,
+                                                        string? area = null)
     {
         using var scope = app.Services.CreateScope();
         var ctx = scope.ServiceProvider.GetRequiredService<Correggo4Context>();
@@ -44,7 +47,7 @@ public class TimoneScambiPluginTests
 
         var vol = new Volantini
         {
-            Titolo = Promo + "_TDM_B", Classificazione = Promo, Status = 1, Margini = "0,0,0,0",
+            Titolo = Promo + "_TDM" + (area == null ? "" : "_" + area), Classificazione = Promo, Status = 1, Margini = "0,0,0,0",
             IdLavorazioneIstanta = Lavorazione, UltimaPubblicazione = DateTime.UtcNow,
             DataValiditaInizio = oggi.AddDays(-2), DataValiditaFine = oggi.AddDays(12), DataScadenza = oggi.AddDays(6)
         };
@@ -253,6 +256,23 @@ public class TimoneScambiPluginTests
         await SpostaAsync(app, v, ("8001", 3), ("8003", 1));
         // la griglia che il timone mette da solo e scrive al primo SALVA
         await ModificaAsync(app, async ctx => (await ctx.TimonePagine.FirstAsync(p => p.Id == v.PaginaTimone)).Griglia = "2x3");
+
+        var scambi = Scambi(await LeggiAsync(app));
+
+        Assert.Equal(2, scambi.Count);
+        Assert.All(scambi, s => Assert.Null(s.DaSistemareAMano));
+        Assert.Equal("8003", scambi.Single(s => s.Basecode == "8001").BasecodeDestinazione);
+        Assert.Equal("8001", scambi.Single(s => s.Basecode == "8003").BasecodeDestinazione);
+    }
+
+    [Fact]
+    public async Task Nell_area_B_la_griglia_di_partenza_e_la_2x2_e_lo_scambio_e_automatico()
+    {
+        // IST-673: lo stesso volantino dell'area B; i quattro box due per due sono una 2x2, che l'area B offre
+        using var app = new FabbricaCorreggo();
+        var v = await VolantinoAsync(app, area: "B");
+        await SpostaAsync(app, v, ("8001", 3), ("8003", 1));
+        await ModificaAsync(app, async ctx => (await ctx.TimonePagine.FirstAsync(p => p.Id == v.PaginaTimone)).Griglia = "2x2");
 
         var scambi = Scambi(await LeggiAsync(app));
 

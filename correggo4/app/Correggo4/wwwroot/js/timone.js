@@ -2848,7 +2848,16 @@ var STILE_REPORT = `
     }
 
     function grigliaDi(pagina) {
-        return (piano.griglieAmmesse || []).filter(function (g) { return g.nome === pagina.griglia; })[0] || null;
+        return grigliaPerNome(pagina.griglia);
+    }
+
+    /* IST-673: una griglia per nome fra TUTTE quelle a sistema (piano.griglieTutte), non solo fra
+       quelle dell'area del volantino: una pagina salvata prima con una griglia che la sua area oggi
+       non offre deve continuare a disegnarsi. Per SCEGLIERE una griglia (finestra della scelta,
+       pagina piena, allargamenti) si usa sempre piano.griglieAmmesse. */
+    function grigliaPerNome(nome) {
+        if (!nome) return null;
+        return (piano.griglieTutte || piano.griglieAmmesse || []).filter(function (g) { return g.nome === nome; })[0] || null;
     }
 
     /* ---------- I GRUPPI, NEL BROWSER (j291) ----------
@@ -3195,9 +3204,8 @@ var STILE_REPORT = `
             serveRig = Math.max(serveRig, Math.floor(q / g.colonne) + Math.max(1, x.righe || 1));
         });
 
-        var base = (piano.griglieAmmesse || []).filter(function (x) {
-            return x.nome === pagina.grigliaBase;
-        })[0];
+        // IST-673: la griglia di base si cerca fra tutte, potrebbe essere fuori dall'elenco dell'area
+        var base = grigliaPerNome(pagina.grigliaBase);
         var pavimento = base ? base.posti : 0;
 
         var nuova = (piano.griglieAmmesse || []).filter(function (x) {
@@ -5316,9 +5324,8 @@ var STILE_REPORT = `
         /* Piu' in giu' della griglia "di base" non si scende da soli: quella e' la griglia che ha
            scelto l'utente, o quella indovinata dall'impaginato all'apertura. Si sale se serve, si
            torna fin li' e ci si ferma. */
-        var base = (piano.griglieAmmesse || []).filter(function (x) {
-            return x.nome === pagina.grigliaBase;
-        })[0];
+        // IST-673: la griglia di base si cerca fra tutte, potrebbe essere fuori dall'elenco dell'area
+        var base = grigliaPerNome(pagina.grigliaBase);
         var pavimento = base ? base.posti : 0;
 
         // le griglie che potrebbero bastare, dalla piu' piccola alla piu' grande

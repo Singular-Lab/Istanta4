@@ -222,6 +222,8 @@ public sealed partial class ServizioTimone
             return prima == null ? " (all'inizio)" : $" (dopo la pagina {prima.Numero})";
         }
 
+        // IST-673: la griglia di partenza si indovina fra quelle dell'area del volantino, come nel browser
+        string? areaGriglie = GriglieFormato.AreaDelVolantino(vol.Titolo, vol.Classificazione);
         var scambi = new List<ScambioTimone>();
         var pagineToccate = voci.Where(v => Recente(v.DataModifica) && v.IdPaginaTimone != null
                                             && paginaPerId.ContainsKey(v.IdPaginaTimone.Value))
@@ -235,7 +237,7 @@ public sealed partial class ServizioTimone
                 .Select(o => (o.Key.Posizione, R: RettangoloDi(o.Value.IdElemento)))
                 .Where(x => x.R != null).Select(x => (x.Posizione, x.R!)).ToList();
             var partenza = GrigliaDiPartenza(originiPagina.OrderBy(x => x.Posizione)
-                .Select(x => (x.Item2.X1, x.Item2.Y1, x.Item2.Larghezza, x.Item2.Altezza)).ToList());
+                .Select(x => (x.Item2.X1, x.Item2.Y1, x.Item2.Larghezza, x.Item2.Altezza)).ToList(), areaGriglie);
             bool ridisegnata = griglia != null
                 && (!string.Equals(griglia.Nome, partenza?.Nome, StringComparison.OrdinalIgnoreCase)
                     || !PaginaDisegnataComeImpaginato(griglia, originiPagina));
@@ -574,14 +576,16 @@ public sealed partial class ServizioTimone
     /// che combacia, altrimenti la piu' piccola con quelle colonne che li contiene tutti, altrimenti la piu'
     /// piccola che li contiene tutti.
     /// </summary>
-    public static Griglia? GrigliaDiPartenza(IReadOnlyList<(decimal X, decimal Y, decimal W, decimal H)> box)
+    public static Griglia? GrigliaDiPartenza(IReadOnlyList<(decimal X, decimal Y, decimal W, decimal H)> box,
+                                             string? area = null)
     {
         if (box.Count == 0) return null;
         int quante = box.Count;
         int colonne = QuanteFile(box.Select(b => (b.X, b.W)));
         int righe = QuanteFile(box.Select(b => (b.Y, b.H)));
 
-        var amm = GriglieFormato.Ammesse();
+        // IST-673: fra le griglie dell'area, come indovinaGriglia con piano.griglieAmmesse
+        var amm = GriglieFormato.Ammesse(area);
         var g = amm.FirstOrDefault(x => x.Colonne == colonne && x.Righe == righe)
              ?? amm.FirstOrDefault(x => x.Colonne == colonne && x.Posti >= quante)
              ?? amm.FirstOrDefault(x => x.Posti >= quante);
