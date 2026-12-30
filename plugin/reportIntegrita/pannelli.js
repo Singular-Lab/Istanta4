@@ -64,6 +64,10 @@ const pannelli = {
     /// con lo stesso gesto che il report usa per i duplicati. Il primo tentativo aspetta: in
     /// UXP le misure lette subito dopo aver costruito l'interfaccia non sono attendibili.
     _evidenziaRigaDelRecord(record, tentativi = 5) {
+        //IST-680: la riga sta nella pagina del record; se il report ne mostra un'altra, ci si va.
+        if (tentativi === 5 && this._sfogliaAllaPaginaDelRecord(record, "cambiato")) {
+            this._refreshConfrontoReportUi();
+        }
         setTimeout(() => {
             try {
                 const riga = this._rigaDelPayload(this._payloadIdDelRecord(record));
@@ -322,6 +326,8 @@ const pannelli = {
             state.activeTab = nextRecordType === "uscito" ? 1 : 0;
             state.pendingScrollToDuplicateInstanceId = nextInfo?.instanceId || "";
             state.pendingScrollRecordType = nextRecordType;
+            //IST-680: il duplicato dopo puo' stare in un'altra pagina.
+            this._sfogliaAllaPaginaDelRecord(next.record, nextRecordType);
             this._refreshConfrontoReportUi();
         }
 
@@ -679,16 +685,24 @@ const pannelli = {
         content.style.gap = "8px";
         content.style.padding = "8px 4px";
 
+        //IST-680: una pagina alla volta. Le righe sono solo quelle della pagina mostrata, quindi
+        //Seleziona tutte e la selezione tenuta valgono per quella pagina.
         const grouped = this._groupByPage(records);
+        const sfoglio = this._sfoglioDelPannello("cambiato", grouped);
+        const gruppiMostrati = this._gruppiDellaPagina(grouped, sfoglio);
+        const paginaCorrente = this._crContenitorePagina();
 
-        if (grouped.length === 0) {
+        if (sfoglio.attuale == null) {
             content.appendChild(this._crEmptyState("Nessun elemento cambiato"));
         } else {
-            grouped.forEach(group => {
+            content.appendChild(paginaCorrente);
+            if (gruppiMostrati.length === 0) {
+                paginaCorrente.appendChild(this._crAvvisoPaginaVuota(sfoglio));
+            }
+            gruppiMostrati.forEach(group => {
                 if (!group.items.length) return;
 
-                content.appendChild(this._crPageHeader(group.page, "cambiato"));
-                content.appendChild(this._crPageHiddenNotice(group.page, "cambiato"));
+                paginaCorrente.appendChild(this._crPageHiddenNotice(group.page, "cambiato"));
 
                 group.items.forEach(item => {
                     const payloadId = this._storeConfrontoPayload({
@@ -936,9 +950,10 @@ const pannelli = {
                     testata.appendChild(actions);
                     row.appendChild(testata);
                     row.appendChild(left);
-                    content.appendChild(row);
+                    paginaCorrente.appendChild(row);
                 });
             });
+            content.appendChild(this._crBarraPagine(sfoglio, true));
         }
 
         //IST-646: la selezione tiene solo le righe che ci sono ancora.
@@ -954,7 +969,9 @@ const pannelli = {
         if (fascia) {
             panel.appendChild(fascia);
         }
+        this._aggiungiBarraPagineInCima(panel, sfoglio);
         panel.appendChild(content);
+        this._preparaScorrimentoPagine(content, paginaCorrente, sfoglio);
         return panel;
     },
 
@@ -1208,15 +1225,21 @@ const pannelli = {
         }
         topbar.appendChild(picker);
 
+        //IST-680: una pagina alla volta, come i Cambiati. Elimina tutti resta su tutte le pagine.
         const grouped = this._groupByPage(records);
+        const sfoglio = this._sfoglioDelPannello("uscito", grouped);
+        const gruppiMostrati = this._gruppiDellaPagina(grouped, sfoglio);
+        const paginaCorrente = this._crContenitorePagina();
 
-        if (grouped.length === 0) {
+        if (sfoglio.attuale == null) {
             content.appendChild(this._crEmptyState("Nessun elemento eliminato"));
         } else {
-            grouped.forEach(group => {
+            content.appendChild(paginaCorrente);
+            if (gruppiMostrati.length === 0) {
+                paginaCorrente.appendChild(this._crAvvisoPaginaVuota(sfoglio));
+            }
+            gruppiMostrati.forEach(group => {
                 if (!group.items.length) return;
-
-                content.appendChild(this._crPageHeader(group.page, "uscito"));
 
                 group.items.forEach(item => {
 
@@ -1314,16 +1337,19 @@ const pannelli = {
 
                     row.appendChild(left);
                     row.appendChild(actions);
-                    content.appendChild(row);
+                    paginaCorrente.appendChild(row);
                 });
             });
+            content.appendChild(this._crBarraPagine(sfoglio, true));
         }
 
         //I20-1121: affiancato, gli eventi si fermano finche' l'eliminazione lavora sul documento.
         btnDeleteAll.addEventListener("click", () => this._conEventiFermi(() => this._eliminaTuttiUsciti(records)));
 
         panel.appendChild(topbar);
+        this._aggiungiBarraPagineInCima(panel, sfoglio);
         panel.appendChild(content);
+        this._preparaScorrimentoPagine(content, paginaCorrente, sfoglio);
         return panel;
     },
 
@@ -1349,20 +1375,30 @@ const pannelli = {
         content.style.gap = "8px";
         content.style.padding = "8px 4px";
 
+        //IST-680: una pagina alla volta. Una pagina compare con la sua prima riga risolta.
         const grouped = this._groupByPage(records);
-        if (grouped.length === 0) {
+        const sfoglio = this._sfoglioDelPannello("risolto", grouped);
+        const gruppiMostrati = this._gruppiDellaPagina(grouped, sfoglio);
+        const paginaCorrente = this._crContenitorePagina();
+        if (sfoglio.attuale == null) {
             content.appendChild(this._crEmptyState("Nessuna riga risolta"));
         }
         else {
-            grouped.forEach(group => {
+            content.appendChild(paginaCorrente);
+            if (gruppiMostrati.length === 0) {
+                paginaCorrente.appendChild(this._crAvvisoPaginaVuota(sfoglio));
+            }
+            gruppiMostrati.forEach(group => {
                 if (!group.items.length) return;
-                content.appendChild(this._crPageHeader(group.page, "risolto"));
-                group.items.forEach(item => content.appendChild(this._crRigaRisolta(item, group.page)));
+                group.items.forEach(item => paginaCorrente.appendChild(this._crRigaRisolta(item, group.page)));
             });
+            content.appendChild(this._crBarraPagine(sfoglio, true));
         }
 
         panel.appendChild(topbar);
+        this._aggiungiBarraPagineInCima(panel, sfoglio);
         panel.appendChild(content);
+        this._preparaScorrimentoPagine(content, paginaCorrente, sfoglio);
         return panel;
     },
 
@@ -1812,73 +1848,37 @@ const pannelli = {
         return el;
     },
 
+    /// IST-680: niente piu' intestazione "Pagina N" (c'e' la barra delle pagine): resta l'avviso
+    /// della pagina mostrata quando le impostazioni di visualizzazione ne nascondono tutte le righe.
     _refreshCambiatiPageHeaders() {
         const $content = $(this._confrontoCambiatiContent);
         const filter = this._getConfrontoVisibilityFilter();
 
-        const $headers = $content.find('[data-page-header="true"][data-record-type="cambiato"]');
+        const $notices = $content.find('[data-page-hidden-notice="true"][data-record-type="cambiato"]');
 
-        $headers.each((index, headerEl) => {
-            const pageNumber = headerEl.dataset.pageNumber;
-
-            const $header = $(headerEl);
-            const $notice = $content.find(
-                `[data-page-hidden-notice="true"][data-record-type="cambiato"][data-page-number="${pageNumber}"]`
-            ).first();
-
+        $notices.each((index, noticeEl) => {
+            const pageNumber = noticeEl.dataset.pageNumber;
             const $rows = $content.find(
                 `[data-record-type="cambiato"][data-page-number="${pageNumber}"][data-payload-id]`
             );
 
-            let totalRows = 0;
             let visibleRows = 0;
             let hiddenRows = 0;
             let shownRows = 0;
 
             $rows.each((i, rowEl) => {
-                totalRows++;
-                const payloadId = rowEl.dataset.payloadId;
-                const payload = this._getConfrontoPayload(payloadId);
-
+                const payload = this._getConfrontoPayload(rowEl.dataset.payloadId);
                 if (!payload) {
                     return;
                 }
-
-                const isHidden = !!payload.hidden;
-                if (isHidden) hiddenRows++;
+                if (payload.hidden) hiddenRows++;
                 else visibleRows++;
-
-                const isCurrentlyShown = rowEl.style.display !== "none";
-                if (isCurrentlyShown) shownRows++;
+                if (rowEl.style.display !== "none") shownRows++;
             });
 
-            if (totalRows === 0) {
-                $header.hide();
-                $notice.hide();
-                return;
-            }
-
-            let showNotice = false;
-
-            if (filter === "visible" && hiddenRows > 0 && shownRows === 0) {
-                showNotice = true;
-            }
-
-            if (filter === "hidden" && visibleRows > 0 && shownRows === 0) {
-                showNotice = true;
-            }
-
-            if (shownRows > 0 || showNotice) {
-                $header.show();
-            } else {
-                $header.hide();
-            }
-
-            if (showNotice) {
-                $notice.show();
-            } else {
-                $notice.hide();
-            }
+            const showNotice = shownRows === 0 &&
+                ((filter === "visible" && hiddenRows > 0) || (filter === "hidden" && visibleRows > 0));
+            noticeEl.style.display = showNotice ? "block" : "none";
         });
     },
 
@@ -2089,6 +2089,377 @@ const pannelli = {
         el.style.flexShrink = "0";
         el.style.backgroundColor = "#eef7e3";
         return el;
+    },
+
+    /* ---------- IST-680: il report sfogliato per pagina ---------- */
+
+    /// I colori della pagina: il verde dell'intestazione "Pagina N" di prima, schiarito. Il riquadro
+    /// in cima e l'avviso della pagina svuotata hanno lo stesso fondo e lo stesso bordo.
+    COLORI_PAGINA: { fondo: "#f5f9f1", bordo: "#d3e5c3", accento: "#8ab661", titolo: "#2f5417", testo: "#3d6b1f", sottotitolo: "#6b7d5c", spento: "#c4c4c4" },
+
+    /// Lo stato dello sfoglio di un pannello in questa sessione: la pagina mostrata e le pagine
+    /// che il pannello ha sfogliato. Vive in _confrontoReportState.sfoglio, che il ridisegno si porta
+    /// dietro e un report aperto da capo no: riaprendo, le pagine svuotate non ci sono piu'.
+    /// Per lista: le pagine della whitelist sono altre.
+    _statoSfoglio(tipo) {
+        const state = this._confrontoReportState;
+        if (state == null) {
+            return { pagina: null, viste: [] };
+        }
+        state.sfoglio = state.sfoglio || {};
+        const chiave = (state.activeList === "whitelist" ? "whitelist" : "report") + ":" + tipo;
+        state.sfoglio[chiave] = state.sfoglio[chiave] || { pagina: null, viste: [], direzione: 0 };
+        return state.sfoglio[chiave];
+    },
+
+    /// Le pagine del pannello, quella da mostrare e i suoi vicini. Ricorda le pagine viste, cosi'
+    /// una pagina svuotata resta con il suo avviso.
+    _sfoglioDelPannello(tipo, gruppi) {
+        const stato = this._statoSfoglio(tipo);
+        const pagine = reportConteggi.pagineDelPannello(gruppi, stato.viste);
+        const attuale = reportConteggi.paginaDaMostrare(pagine, stato.pagina);
+        stato.viste = pagine.map(voce => voce.pagina);
+        stato.pagina = attuale;
+        const direzione = stato.direzione || 0;
+        stato.direzione = 0;
+        return Object.assign({ tipo, pagine, attuale, direzione }, reportConteggi.posizioneFraLePagine(pagine, attuale));
+    },
+
+    _gruppiDellaPagina(gruppi, sfoglio) {
+        return (gruppi || []).filter(gruppo => sfoglio.attuale != null && String(gruppo.page) === sfoglio.attuale);
+    },
+
+    /// Le righe della pagina mostrata, in un contenitore che scivola di lato al cambio di pagina.
+    _crContenitorePagina() {
+        const el = document.createElement("div");
+        el.dataset.paginaCorrente = "true";
+        el.style.display = "flex";
+        el.style.flexDirection = "column";
+        el.style.gap = "8px";
+        el.style.minWidth = "0";
+        el.style.flexShrink = "0";
+        el.style.position = "relative";
+        el.style.left = "0px";
+        return el;
+    },
+
+    /// La barra in cima va fuori dalla parte che scorre, cosi' resta ferma.
+    _aggiungiBarraPagineInCima(panel, sfoglio) {
+        if (sfoglio != null && sfoglio.attuale != null) {
+            panel.appendChild(this._crBarraPagine(sfoglio, false));
+        }
+    },
+
+    /// Una freccia per cambiare pagina. Rotonda nel riquadro in cima, col solo simbolo e il numero
+    /// della pagina nel suggerimento; a pillola in fondo e nell'avviso, col nome della pagina.
+    /// Spenta agli estremi.
+    _crFrecciaPagina(sfoglio, pagina, avanti, testo, rotonda = false) {
+        const colori = this.COLORI_PAGINA;
+        const freccia = document.createElement("div");
+        freccia.textContent = testo;
+        freccia.dataset.frecciaPagina = avanti ? "successiva" : "precedente";
+        freccia.style.flex = "0 0 auto";
+        freccia.style.display = "flex";
+        freccia.style.alignItems = "center";
+        freccia.style.justifyContent = "center";
+        freccia.style.boxSizing = "border-box";
+        freccia.style.whiteSpace = "nowrap";
+        freccia.style.userSelect = "none";
+        freccia.style.fontWeight = "700";
+        freccia.style.backgroundColor = "#ffffff";
+        if (rotonda) {
+            freccia.style.width = "28px";
+            freccia.style.height = "28px";
+            freccia.style.borderRadius = "14px";
+            freccia.style.fontSize = "17px";
+            freccia.style.paddingBottom = "2px";
+        }
+        else {
+            freccia.style.height = "26px";
+            freccia.style.padding = "0 12px";
+            freccia.style.borderRadius = "13px";
+            freccia.style.fontSize = "12px";
+        }
+        if (pagina == null) {
+            freccia.style.border = "1px solid #e3e3e3";
+            freccia.style.color = colori.spento;
+            freccia.style.cursor = "default";
+            freccia.dataset.spenta = "true";
+            return freccia;
+        }
+        freccia.style.border = "1px solid " + colori.accento;
+        freccia.style.color = colori.testo;
+        freccia.style.cursor = "pointer";
+        Tooltip.impostaTooltip(freccia, (avanti ? "Pagina successiva: " : "Pagina precedente: ") + pagina);
+        freccia.addEventListener("click", () => this._vaiAPaginaDelReport(sfoglio.tipo, pagina, avanti ? 1 : -1));
+        return freccia;
+    },
+
+    /// La barra delle pagine. In cima, un riquadro: frecce rotonde ai lati, il titolo "Pagina 3" con
+    /// sotto quanti box restano e "2 di 11", e la tendina "Vai a pagina". In fondo, a chiusura
+    /// dell'elenco: le due pillole col nome della pagina, per andare avanti senza risalire.
+    _crBarraPagine(sfoglio, inFondo) {
+        const colori = this.COLORI_PAGINA;
+        const barra = document.createElement("div");
+        barra.dataset.barraPagine = inFondo ? "fondo" : "cima";
+        barra.style.display = "flex";
+        barra.style.alignItems = "center";
+        barra.style.gap = "10px";
+        barra.style.flexShrink = "0";
+        barra.style.boxSizing = "border-box";
+        barra.style.minWidth = "0";
+
+        if (inFondo) {
+            barra.style.justifyContent = "space-between";
+            barra.style.marginTop = "12px";
+            barra.style.padding = "12px 2px 6px 2px";
+            barra.style.borderTop = "1px solid " + colori.bordo;
+            barra.appendChild(this._crFrecciaPagina(sfoglio, sfoglio.precedente, false,
+                sfoglio.precedente != null ? "\u2039  Pagina " + sfoglio.precedente : "\u2039"));
+            const dove = document.createElement("div");
+            dove.textContent = "Pagina " + sfoglio.attuale + " \u00b7 " + sfoglio.posizione + " di " + sfoglio.totale;
+            dove.style.fontSize = "11px";
+            dove.style.color = colori.sottotitolo;
+            dove.style.whiteSpace = "nowrap";
+            dove.style.overflow = "hidden";
+            dove.style.textOverflow = "ellipsis";
+            dove.style.minWidth = "0";
+            barra.appendChild(dove);
+            barra.appendChild(this._crFrecciaPagina(sfoglio, sfoglio.successiva, true,
+                sfoglio.successiva != null ? "Pagina " + sfoglio.successiva + "  \u203a" : "\u203a"));
+            return barra;
+        }
+
+        barra.style.margin = "10px 4px 2px 4px";
+        barra.style.padding = "8px 10px";
+        barra.style.backgroundColor = colori.fondo;
+        barra.style.border = "1px solid " + colori.bordo;
+        barra.style.borderRadius = "8px";
+
+        barra.appendChild(this._crFrecciaPagina(sfoglio, sfoglio.precedente, false, "\u2039", true));
+
+        //Titolo e tendina: su un pannello stretto la tendina va a capo sotto il titolo, le frecce
+        //restano ai lati.
+        const centro = document.createElement("div");
+        centro.style.display = "flex";
+        centro.style.flexWrap = "wrap";
+        centro.style.alignItems = "center";
+        centro.style.justifyContent = "space-between";
+        centro.style.columnGap = "10px";
+        centro.style.rowGap = "6px";
+        centro.style.flex = "1 1 auto";
+        centro.style.minWidth = "0";
+
+        const intestazione = document.createElement("div");
+        intestazione.style.display = "flex";
+        intestazione.style.flexDirection = "column";
+        intestazione.style.minWidth = "0";
+        intestazione.style.flex = "1 1 120px";
+
+        const titolo = document.createElement("div");
+        titolo.textContent = "Pagina " + sfoglio.attuale;
+        titolo.dataset.titoloPagina = "true";
+        titolo.style.fontSize = "15px";
+        titolo.style.fontWeight = "700";
+        titolo.style.color = colori.titolo;
+        titolo.style.whiteSpace = "nowrap";
+        titolo.style.overflow = "hidden";
+        titolo.style.textOverflow = "ellipsis";
+        intestazione.appendChild(titolo);
+
+        const voce = sfoglio.pagine.find(v => v.pagina === sfoglio.attuale);
+        const sottotitolo = document.createElement("div");
+        sottotitolo.textContent = reportConteggi.testoSottotitoloPagina(sfoglio.tipo, voce != null ? voce.righe : 0) +
+            " \u00b7 " + sfoglio.posizione + " di " + sfoglio.totale;
+        sottotitolo.dataset.posizionePagina = "true";
+        sottotitolo.style.fontSize = "11px";
+        sottotitolo.style.color = colori.sottotitolo;
+        sottotitolo.style.whiteSpace = "nowrap";
+        sottotitolo.style.overflow = "hidden";
+        sottotitolo.style.textOverflow = "ellipsis";
+        intestazione.appendChild(sottotitolo);
+        centro.appendChild(intestazione);
+
+        //La tendina non ripete la pagina corrente, che sta nel titolo: nessuna voce scelta, e il
+        //segnaposto "Vai a pagina".
+        const picker = document.createElement("sp-picker");
+        picker.setAttribute("size", "s");
+        picker.setAttribute("placeholder", "Vai a pagina");
+        picker.dataset.tendinaPagine = "true";
+        picker.style.flex = "0 0 auto";
+        picker.style.width = "150px";
+        Tooltip.impostaTooltip(picker, "Vai alla pagina");
+        const menu = document.createElement("sp-menu");
+        menu.setAttribute("slot", "options");
+        sfoglio.pagine.forEach(voce => {
+            const item = document.createElement("sp-menu-item");
+            item.value = voce.pagina;
+            item.textContent = reportConteggi.testoVocePagina(voce);
+            menu.appendChild(item);
+        });
+        picker.appendChild(menu);
+        picker.addEventListener("change", (ev) => {
+            const scelta = ev?.target?.value;
+            if (scelta == null || String(scelta) === sfoglio.attuale) {
+                return;
+            }
+            const verso = reportConteggi.confrontaPagine(String(scelta), sfoglio.attuale) > 0 ? 1 : -1;
+            this._vaiAPaginaDelReport(sfoglio.tipo, String(scelta), verso);
+        });
+        centro.appendChild(picker);
+        barra.appendChild(centro);
+
+        barra.appendChild(this._crFrecciaPagina(sfoglio, sfoglio.successiva, true, "\u203a", true));
+        return barra;
+    },
+
+    /// La pagina mostrata non ha piu' righe: lo si dice, e si offre la pagina dopo (o prima).
+    _crAvvisoPaginaVuota(sfoglio) {
+        const colori = this.COLORI_PAGINA;
+        const testi = {
+            cambiato: "Non ci sono segnalazioni rimaste in questa pagina",
+            uscito: "Non ci sono box eliminati rimasti in questa pagina",
+            risolto: "Non ci sono righe risolte in questa pagina"
+        };
+        const avviso = document.createElement("div");
+        avviso.dataset.avvisoPaginaVuota = "true";
+        avviso.style.display = "flex";
+        avviso.style.flexDirection = "column";
+        avviso.style.alignItems = "center";
+        avviso.style.gap = "8px";
+        avviso.style.margin = "16px 8px";
+        avviso.style.padding = "22px 12px";
+        avviso.style.border = "1px dashed " + colori.accento;
+        avviso.style.borderRadius = "8px";
+        avviso.style.backgroundColor = colori.fondo;
+        avviso.style.boxSizing = "border-box";
+
+        const titolo = document.createElement("div");
+        titolo.textContent = testi[sfoglio.tipo] || testi.cambiato;
+        titolo.style.fontSize = "13px";
+        titolo.style.fontWeight = "700";
+        titolo.style.color = colori.titolo;
+        titolo.style.textAlign = "center";
+        avviso.appendChild(titolo);
+
+        const sotto = document.createElement("div");
+        sotto.textContent = "Pagina " + sfoglio.attuale;
+        sotto.style.fontSize = "11px";
+        sotto.style.color = colori.sottotitolo;
+        avviso.appendChild(sotto);
+
+        const altra = sfoglio.successiva != null ? sfoglio.successiva : sfoglio.precedente;
+        if (altra != null) {
+            const avanti = sfoglio.successiva != null;
+            avviso.appendChild(this._crFrecciaPagina(sfoglio, altra, avanti,
+                avanti ? "Vai a pagina " + altra + "  \u203a" : "\u2039  Vai a pagina " + altra));
+        }
+        return avviso;
+    },
+
+    /// L'operatore sceglie una pagina: il report la mostra dall'inizio, scivolando dal lato da cui
+    /// arriva, e InDesign va sulla stessa pagina. La selezione dei Cambiati resta alla pagina che
+    /// si lascia: il ridisegno tiene solo le righe mostrate.
+    _vaiAPaginaDelReport(tipo, pagina, direzione = 0) {
+        const stato = this._statoSfoglio(tipo);
+        if (pagina == null || stato.pagina === String(pagina)) {
+            return;
+        }
+        stato.pagina = String(pagina);
+        stato.direzione = direzione;
+        if (tipo === "cambiato") {
+            this._selezioneCambiati = [];
+        }
+        this._refreshConfrontoReportUi();
+        this._mostraPaginaInDesign(pagina);
+    },
+
+    /// Porta lo sfoglio sulla pagina della riga di un record, se non e' gia' li'. Serve a chi cerca
+    /// la riga dopo il ridisegno (duplicato successivo, riga evidenziata dopo la scheda). Restituisce
+    /// true se la pagina e' cambiata: tocca al chiamante ridisegnare.
+    _sfogliaAllaPaginaDelRecord(record, tipo) {
+        const pagina = record?.numeroPagina ?? record?.elementoMappa?.pagina ?? null;
+        if (pagina == null) {
+            return false;
+        }
+        const stato = this._statoSfoglio(tipo);
+        if (stato.pagina === String(pagina)) {
+            return false;
+        }
+        stato.pagina = String(pagina);
+        return true;
+    },
+
+    /// InDesign sulla pagina del documento con quel nome, solo se non c'e' gia': zoom e posizione
+    /// restano come sono.
+    _mostraPaginaInDesign(pagina) {
+        try {
+            const doc = app.activeDocument;
+            const finestra = app.activeWindow;
+            if (doc == null || finestra == null) {
+                return;
+            }
+            if (finestra.activePage != null && String(finestra.activePage.name) === String(pagina)) {
+                return;
+            }
+            const pag = doc.pages.itemByName(String(pagina));
+            if (pag != null && pag.isValid) {
+                finestra.activePage = pag;
+            }
+        }
+        catch (err) {
+            console.error("IST-680: pagina " + pagina + " non mostrata in InDesign:", err);
+        }
+    },
+
+    /// Il contenitore della pagina scivola di lato al cambio di pagina, e un passaggio orizzontale
+    /// sul trackpad sfoglia. Lo spostamento si fa a passi di left: in UXP l'opacita' non si ridisegna
+    /// (vedi dissolvenza.js) e le transizioni CSS non sono affidabili.
+    _preparaScorrimentoPagine(content, paginaCorrente, sfoglio) {
+        if (content == null || sfoglio == null || sfoglio.attuale == null) {
+            return;
+        }
+        if (sfoglio.direzione) {
+            const partenza = 40 * (sfoglio.direzione > 0 ? 1 : -1);
+            const passi = [1, 0.6, 0.3, 0.12, 0];
+            paginaCorrente.style.left = partenza + "px";
+            passi.forEach((quota, indice) => {
+                setTimeout(() => {
+                    try {
+                        paginaCorrente.style.left = Math.round(partenza * quota) + "px";
+                    }
+                    catch (err) {
+                        //La pagina e' gia' stata ridisegnata: niente da spostare.
+                    }
+                }, 30 * (indice + 1));
+            });
+        }
+
+        let accumulo = 0;
+        let fermoFino = 0;
+        content.addEventListener("wheel", (ev) => {
+            const dx = Number(ev?.deltaX) || 0;
+            const dy = Number(ev?.deltaY) || 0;
+            if (Math.abs(dx) <= Math.abs(dy) * 1.5) {
+                accumulo = 0;
+                return;
+            }
+            const ora = Date.now();
+            if (ora < fermoFino) {
+                return;
+            }
+            accumulo += dx;
+            if (Math.abs(accumulo) < 80) {
+                return;
+            }
+            const avanti = accumulo > 0;
+            accumulo = 0;
+            fermoFino = ora + 700;
+            const pagina = avanti ? sfoglio.successiva : sfoglio.precedente;
+            if (pagina != null) {
+                this._vaiAPaginaDelReport(sfoglio.tipo, pagina, avanti ? 1 : -1);
+            }
+        });
     },
 
     //I20-981: il codice gruppo si copia con un clic.

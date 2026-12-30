@@ -1660,7 +1660,8 @@ const ReportIntegrita = {
             },
             skipSave: true,
             activeList: state.activeList,
-            activeTab: state.activeTab
+            activeTab: state.activeTab,
+            sfoglio: state.sfoglio
         });
     },
 
@@ -2109,7 +2110,10 @@ const ReportIntegrita = {
             uiPrefs: savedWrapper.uiPrefs || uiPrefs,
             whitelist: this.leggiWhitelistIntegritaLocale(),
             pendingScrollToDuplicateInstanceId,
-            pendingScrollRecordType
+            pendingScrollRecordType,
+            //IST-680: la pagina mostrata e le pagine viste per pannello. Il ridisegno se le porta
+            //dietro; un report aperto da capo riparte dalla prima pagina.
+            sfoglio: options.sfoglio || {}
         };
 
         this.salvaWhitelistIntegritaLocale(this._confrontoReportState.whitelist);
@@ -2198,6 +2202,11 @@ const ReportIntegrita = {
         if (footer) {
             footer.innerHTML = "";
             footer.style.display = "none";
+        }
+        //IST-680: nella finestra il contenitore dell'elenco era alto il 90%, e il 10% del piede
+        //restava una fascia vuota anche col piede nascosto. Senza piede l'elenco prende tutto.
+        if (!affiancato && body.parentElement != null) {
+            body.parentElement.style.height = "100%";
         }
 
         // Store runtime per recuperare i dati reali al click dei pulsanti
@@ -3596,6 +3605,7 @@ const ReportIntegrita = {
             activeList: state.activeList,
             uiPrefs: state.uiPrefs,
             skipSave: true,
+            sfoglio: state.sfoglio,
             wrapper: {
                 createdAt: state.createdAt,
                 createdAtLabel: state.createdAtLabel,
