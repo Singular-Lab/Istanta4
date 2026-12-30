@@ -15,7 +15,9 @@
  *     danno a ogni box il suo alias in Correggo. All'export ogni bollino si lega al box che copre di piu'
  *     (assegnaBollini) e il suo testo viaggia nel box come "Correggo.Alias" dentro itemRefStringfied. Un
  *     bollino che non copre nessun box, che copre due box allo stesso modo o senza testo, e un box con piu'
- *     bollini fermano l'export prima di svuotare. Voce assente o vuota: niente bollini. Correggo.Alias c'e'
+ *     bollini fermano l'export prima di svuotare. IST-607: lo fermano anche due bollini con lo stesso testo su box
+ *     con DNA diverso; un bollino che esce in parte dal suo box no, si segnala (FIP-31) e nel Report Integrita'.
+ *     Voce assente o vuota: niente bollini. Correggo.Alias c'e'
  *     sempre nei box esportati verso Correggo, "" senza bollino (TASK-f458dc76, aliasDelBox).
  *   - soloPdf (IST-611): acceso, l'export manda il PDF con la lista dei box vuota: nessun dato delle referenze.
  *     Pagine, alias e pagine nascoste valgono come prima; i controlli sui box (primaria, bollini) non servono.
@@ -271,12 +273,18 @@ const EsportazioneCorreggo = {
     },
 
     /// IST-462: il magnetismo. Ogni bollino si lega al box della sua pagina di cui copre l'area piu' grande.
-    /// bollini da bolliniDaElementi; box [{ id, pagina, nome, bounds }], i box con DNA. Errori:
+    /// bollini da bolliniDaElementi; box [{ id, pagina, nome, dna, bounds }], i box con DNA (dna e' il codice
+    /// gruppo, o il codice; senza, vale nome). Errori:
     ///   - un bollino senza testo;
     ///   - un bollino che non copre nessun box;
     ///   - un bollino che copre due box allo stesso modo (aree uguali arrotondate al centesimo);
-    ///   - un box con piu' di un bollino.
-    /// Restituisce { perBox: { idBox: testo }, errori: [testo per l'operatore] }: con errori l'export non parte.
+    ///   - un box con piu' di un bollino;
+    ///   - IST-607: due bollini con lo stesso testo su box con DNA diverso, anche su pagine diverse. Con lo
+    ///     stesso DNA e' lo stesso prodotto ripetuto, e va bene.
+    /// IST-607: sbordano sono i bollini legati al loro box che ne escono in parte (bollinoDentroAlBox): non fermano
+    /// l'export, si segnalano all'operatore e nel Report Integrita'.
+    /// Restituisce { perBox: { idBox: testo }, errori: [testo per l'operatore], sbordano: [{ idBox, pagina, testo,
+    /// box }] }: con errori l'export non parte.
     assegnaBollini(bollini, box) {
         const errori = [];
         const legati = new Map();
@@ -308,17 +316,63 @@ const EsportazioneCorreggo = {
             if (!legati.has(scelto)) {
                 legati.set(scelto, []);
             }
-            legati.get(scelto).push(bollino.testo);
+            legati.get(scelto).push(bollino);
         }
         const perBox = {};
-        for (const [scelto, testi] of legati) {
-            if (testi.length > 1) {
-                errori.push("Pag. " + scelto.pagina + ": il box " + scelto.nome + " ha piu' bollini (" + testi.join(", ") + ")");
+        const sbordano = [];
+        const perTesto = new Map();
+        for (const [scelto, suoi] of legati) {
+            if (suoi.length > 1) {
+                errori.push("Pag. " + scelto.pagina + ": il box " + scelto.nome + " ha piu' bollini (" + suoi.map(b => b.testo).join(", ") + ")");
                 continue;
             }
-            perBox[scelto.id] = testi[0];
+            const bollino = suoi[0];
+            perBox[scelto.id] = bollino.testo;
+            if (!this.bollinoDentroAlBox(bollino.bounds, scelto.bounds)) {
+                sbordano.push({ idBox: scelto.id, pagina: String(scelto.pagina), testo: bollino.testo, box: scelto.nome });
+            }
+            if (!perTesto.has(bollino.testo)) {
+                perTesto.set(bollino.testo, []);
+            }
+            perTesto.get(bollino.testo).push(scelto);
         }
-        return { perBox: perBox, errori: errori };
+        for (const [testo, boxDelTesto] of perTesto) {
+            const dna = new Set(boxDelTesto.map(b => String(b.dna != null && b.dna !== "" ? b.dna : b.nome)));
+            if (dna.size > 1) {
+                errori.push("Il bollino «" + testo + "» e' su prodotti diversi: "
+                    + boxDelTesto.map(b => "pag. " + b.pagina + " box " + b.nome).join(", ") + ", ogni prodotto vuole il suo");
+            }
+        }
+        return { perBox: perBox, errori: errori, sbordano: sbordano };
+    },
+
+    /// IST-607: vero se il bollino [y1, x1, y2, x2] sta tutto dentro il box, al centesimo di punto come i pareggi.
+    bollinoDentroAlBox(bollino, box) {
+        const c = v => Math.round(v * 100);
+        return c(bollino[0]) >= c(box[0]) && c(bollino[1]) >= c(box[1]) && c(bollino[2]) <= c(box[2]) && c(bollino[3]) <= c(box[3]);
+    },
+
+    /// IST-607: l'origine della riga che il Report Integrita' aggiunge al box il cui bollino sborda: come i meta, non
+    /// chiede il Fix, perche' il bollino si sposta a mano.
+    ORIGINE_BOLLINO: "bollino",
+
+    /// IST-607: i bollini che sbordano, uno per riga, per l'avviso dell'export.
+    avvisoBolliniCheSbordano(sbordano) {
+        return (sbordano || []).map(s => "Pag. " + s.pagina + ": il bollino «" + s.testo + "» esce in parte dal box " + s.box).join(" · ");
+    },
+
+    /// IST-607: la riga del Report Integrita' per il box idBox, se il suo bollino sborda (sbordano da assegnaBollini);
+    /// null altrimenti.
+    differenzaBollinoCheSborda(sbordano, idBox) {
+        const sborda = (sbordano || []).find(s => String(s.idBox) === String(idBox));
+        if (sborda == null) {
+            return null;
+        }
+        return {
+            label: "Bollino Correggo",
+            difference: "il bollino «" + sborda.testo + "» esce in parte dal box: spostalo tutto dentro prima di esportare verso Correggo",
+            origine: this.ORIGINE_BOLLINO
+        };
     },
 
     /// TASK-f458dc76: l'alias che il box porta a Correggo, sempre presente. Il testo del bollino legato al box

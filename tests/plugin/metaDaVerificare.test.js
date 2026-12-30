@@ -228,13 +228,15 @@ test("la finestra conta i meta fra le differenze e il salvataggio manda il recor
 
 test("nel Report i meta fanno del record un cambiato, in un riquadro loro e senza Fix", () => {
     const flusso = sorgente("reportIntegrita/reportIntegrita.js");
-    const preAnalisi = flusso.substring(flusso.indexOf("    async preAnalisiBoxMappato(records, elementoMappa, boxGiaTrovato = null) {"), flusso.indexOf("    nomiPagineDelDocumento() {"));
+    //IST-607: la preanalisi ha anche la memoria dei bollini della pagina.
+    const preAnalisi = flusso.substring(flusso.indexOf("    async preAnalisiBoxMappato(records, elementoMappa, boxGiaTrovato = null, bolliniPerPagina = null) {"), flusso.indexOf("    nomiPagineDelDocumento() {"));
+    assert.ok(preAnalisi.length > 0, "manca preAnalisiBoxMappato");
     assert.match(preAnalisi, /var differenzeMeta = confronti\.differenzeDeiMeta\(dati\.tracciatoPrimario\);/);
     assert.match(preAnalisi, /preAnalisi\.differenze = \(preAnalisi\.differenze \|\| \[\]\)\.concat\(differenzeMeta\);/);
 
     const pannelli = sorgente("reportIntegrita/pannelli.js");
-    //Il Fix si offre solo per le segnalazioni di integrita', che non comprendono i meta.
-    assert.match(pannelli, /const segnalazioniIntegrita = tutteLeDifferenze\.filter\(d => d\?\.origine !== "confronto" && d\?\.origine !== "meta"\);/);
+    //Il Fix si offre solo per le segnalazioni di integrita', che non comprendono i meta (ne' il bollino, IST-607).
+    assert.match(pannelli, /const segnalazioniIntegrita = tutteLeDifferenze\.filter\(d => d\?\.origine !== "confronto" && d\?\.origine !== "meta" && d\?\.origine !== "bollino"\);/);
     assert.match(pannelli, /if \(segnalazioniIntegrita\.length > 0\) \{\s*actions\.appendChild\(btnFix\);/);
     assert.match(pannelli, /diffList\.appendChild\(this\._crRiquadroMeta\(differenzeMeta\)\);/);
     //Nessuna azione nuova sulla riga: il meta si risolve dalla scheda.

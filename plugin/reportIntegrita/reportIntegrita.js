@@ -38,6 +38,8 @@ const fs = require('fs');
 const NoRenderElementi = require('../noRenderElementi');
 const reportIntegritaAvvio = require('./avvio');
 const reportConfrontoCsv = require('./csv');
+//IST-607: le regole dei bollini dell'export Correggo, per la riga del bollino che sborda.
+const EsportazioneCorreggo = require('../esportazioneCorreggo');
 const reportConteggi = require('./conteggi');
 const reportConfronti = require('./sezioneConfronti');
 //I20-1221: la sezione Correggo, le correzioni di Correggo4 da approvare e applicare.
@@ -5664,7 +5666,9 @@ const ReportIntegrita = {
     ///
     /// Senza primario non si confronta niente, e nel report non e' un errore da mostrare
     /// all'operatore: il box finisce fra quelli senza analisi.
-    async preAnalisiBoxMappato(records, elementoMappa, boxGiaTrovato = null) {
+    ///
+    /// IST-607: bolliniPerPagina e' la memoria dei bollini letti nel giro del report (differenzaDelBollino).
+    async preAnalisiBoxMappato(records, elementoMappa, boxGiaTrovato = null, bolliniPerPagina = null) {
         var dati = datiPrimarioPerConfronto(records);
         if (dati == null) {
             //Nessun primario nel gruppo: senza di lui non c'e' nulla da confrontare. Nel report
@@ -5696,7 +5700,44 @@ const ReportIntegrita = {
             preAnalisi = preAnalisi || { differenze: [], errors: [] };
             preAnalisi.differenze = (preAnalisi.differenze || []).concat(differenzeMeta);
         }
+
+        //IST-607: il bollino dell'export Correggo che esce in parte dal box: una riga con origine "bollino",
+        //senza Fix, come i meta.
+        var differenzaBollino = ReportIntegrita.differenzaDelBollino(box, bolliniPerPagina);
+        if (differenzaBollino != null) {
+            preAnalisi = preAnalisi || { differenze: [], errors: [] };
+            preAnalisi.differenze = (preAnalisi.differenze || []).concat([differenzaBollino]);
+        }
         return preAnalisi;
+    },
+
+    /// IST-607: la riga "Bollino Correggo" del box se il suo bollino del livello dei bollini (voce livelloBollini
+    /// dell'Esportazione Correggo) esce in parte dal box; null senza la voce, senza bollino o col bollino tutto
+    /// dentro. Le regole sono quelle dell'export (ficoProcess.bolliniPerCorreggo sulla pagina del box). I bollini
+    /// si leggono una volta per pagina: bolliniPerPagina e' la Map del giro del report (nome pagina -> esito);
+    /// senza, come nel ricontrollo di una riga sola, si rileggono. Un errore di lettura non ferma il report.
+    differenzaDelBollino(box, bolliniPerPagina = null) {
+        try {
+            const livello = EsportazioneCorreggo.livelloDeiBollini(EsportazioneCorreggo.TITOLO_EXPORT,
+                (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+            if (livello == null || box == null || box.parentPage == null) {
+                return null;
+            }
+            const nomePagina = String(box.parentPage.name);
+            let esito = bolliniPerPagina != null ? bolliniPerPagina.get(nomePagina) : null;
+            if (esito == null) {
+                const documento = docInLavorazione != null ? docInLavorazione : app.activeDocument;
+                esito = ficoProcess.bolliniPerCorreggo(documento, livello, [nomePagina]);
+                if (bolliniPerPagina != null) {
+                    bolliniPerPagina.set(nomePagina, esito);
+                }
+            }
+            return EsportazioneCorreggo.differenzaBollinoCheSborda(esito.sbordano, box.id);
+        }
+        catch (e) {
+            console.warn("IST-607: bollini non letti per il report: " + (e && e.message ? e.message : e));
+            return null;
+        }
     },
 
     //I nomi delle pagine del documento in lavorazione, nell'ordine in cui stanno nel documento.
@@ -6238,6 +6279,9 @@ const ReportIntegrita = {
                         errori : []
                     }
 
+                    //IST-607: i bollini dell'export Correggo si leggono una volta per pagina in tutto il giro.
+                    var bolliniPerPagina = new Map();
+
                     var duplicateGroups = {};
                     for (var keyDup in mappa) {
                         var listaDup = mappa[keyDup] || [];
@@ -6316,7 +6360,7 @@ const ReportIntegrita = {
                             var resAnalisi = null;
                             if (elementoPaginaMappa != null && numeroPagina != null) {
                                 console.log("Preanalisi ref confronto per codice gruppo: " + codiceGruppo + " a pagina " + numeroPagina);
-                                resAnalisi = await ReportIntegrita.preAnalisiBoxMappato(schedaRef.records, elMappa);
+                                resAnalisi = await ReportIntegrita.preAnalisiBoxMappato(schedaRef.records, elMappa, null, bolliniPerPagina);
                             }
 
                             //Le differenze sui campi osservati diventano segnalazioni della

@@ -443,6 +443,14 @@ test('il Fix della selezione vuole almeno una segnalazione di integrita\'', () =
     assert.strictEqual(avvio.azioneMultiplaVale('fix', {}), false);
 });
 
+test('IST-607: il bollino dell\'export Correggo che sborda non chiede il Fix, ne\' da solo ne\' in selezione', () => {
+    const soloBollino = { preAnalisi: { differenze: [{ label: 'Bollino Correggo', difference: 'il bollino «H4» esce in parte dal box', origine: 'bollino' }] } };
+    const conIntegrita = { preAnalisi: { differenze: [{ label: 'Bollino Correggo', origine: 'bollino' }, { label: 'x', difference: 'contenuto' }] } };
+    assert.strictEqual(avvio.azioneMultiplaVale('fix', soloBollino), false);
+    assert.strictEqual(avvio.azioneMultiplaVale('fix', conIntegrita), true);
+    assert.strictEqual(avvio.azioneMultiplaVale('resolve', soloBollino), true);
+});
+
 test('Risolvi e whitelist della selezione valgono per ogni altra riga, le altre azioni per nessuna', () => {
     const soloOsservati = { preAnalisi: { differenze: [{ label: 'pagina', origine: 'confronto' }] } };
     assert.strictEqual(avvio.azioneMultiplaVale('resolve', soloOsservati), true);
