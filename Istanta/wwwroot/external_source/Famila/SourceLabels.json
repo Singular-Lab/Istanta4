@@ -4,6 +4,16 @@
       "Id": 1,
       "Codice": "main",
       "Nome": "Lista Origine"
+    },
+    {
+      "Id": 2,
+      "Codice": "sprint",
+      "Nome": "Lista Sprint"
+    },
+    {
+      "Id": 3,
+      "Codice": "freschissimi",
+      "Nome": "Lista Freschissimi"
     }
   ]
 }

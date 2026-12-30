@@ -67,12 +67,18 @@ test('la regola di Coop vale esattamente quando Coopfi.InVolantinoDaTema dice fu
 
 //I20-1247: anche Edro21 abilita Fuori vol, senza regole: la rimessa porta in volantino il solo campo
 //core, e tipo_volantino resta com'e' (lo usano sottocosto ed etichetta FUORIVOL).
-test('Coop abilita Fuori vol e corregge il tema; Edro21 lo abilita senza regole; Famila no', () => {
+test('Coop abilita Fuori vol e corregge il tema; Edro21 lo abilita senza regole; Famila con tipo offerta e nota', () => {
     const coop = configurazione('Coopfi');
     assert.strictEqual(coop.abilitato, true);
     assert.deepStrictEqual(coop.regole.map(r => r.campi), [['tema']]);
     assert.deepStrictEqual(configurazione('Edro21'), { abilitato: true, regole: [] });
-    assert.strictEqual(configurazione('Famila'), undefined);
+    //TASK-483301c2: Famila mette fuori volantino tipo_offerta SS e la nota "fuori volantino" del canale.
+    const famila = configurazione('Famila');
+    assert.strictEqual(famila.abilitato, true);
+    assert.deepStrictEqual(famila.regole.map(r => r.campi), [['tipo_offerta'], ['note_canale']]);
+    assert.notStrictEqual(FuoriVolantino.regolaCheVale({ tipo_offerta: 'SS', note_canale: '' }, famila.regole), null);
+    assert.notStrictEqual(FuoriVolantino.regolaCheVale({ tipo_offerta: 'PN', note_canale: 'prodotto fuori volantino market' }, famila.regole), null);
+    assert.strictEqual(FuoriVolantino.regolaCheVale({ tipo_offerta: 'PN', note_canale: 'novita' }, famila.regole), null);
 });
 
 test('una regola senza condizione non vale mai', () => {
