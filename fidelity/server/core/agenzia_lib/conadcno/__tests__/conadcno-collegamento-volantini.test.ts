@@ -88,6 +88,50 @@ describe('conadcno: pagina del collegamento esterno verso i volantini', () => {
       .toBe('/volantini/promozioni/p1?area=id-to');
   });
 
+  describe('codici come li scrive CONAD CNO', () => {
+    it('apre la promozione e il canale di 2701P e superstore', async () => {
+      const leggi = vi.fn().mockResolvedValue([riga('p1', 'P2701_VOL_07-01-27')]);
+      expect(await paginaCollegamentoVolantini({ codicePromo: '2701P', codiceCanale: 'superstore' }, GDO, leggi))
+        .toBe('/volantini/promozioni/p1?canale=id-ss');
+      expect(leggi).toHaveBeenCalledWith(GDO, 'P2701');
+    });
+
+    it.each([
+      ['2701P', 'p'],
+      ['2701p', 'p'],
+      ['2701LP', 'lp'],
+      ['2701A', 'a'],
+    ])('la promozione %s e\' solo quella con le stesse lettere', async (codicePromo, id) => {
+      const righe = [riga('lp', 'LP2701_LAZIO_07-01-27'), riga('a', 'A2701_SC_08-01-27'), riga('p', 'P2701_VOL_07-01-27')];
+      expect(await pagina({ codicePromo }, righe)).toBe(`/volantini/promozioni/${id}`);
+    });
+
+    it('un codice senza promozione si cerca come lo scrive Fidelity', async () => {
+      expect(await pagina({ codicePromo: '2701P', codiceCanale: 'superstore' })).toBe('/volantini/attivi?cerca=P2701');
+    });
+
+    it.each([
+      ['superstore', 'SS'],
+      ['super', 'CN'],
+      ['city', 'CY'],
+      ['iper', 'SC'],
+      ['petstore', 'PT'],
+      ['benessity', 'BY'],
+      ['SuperStore', 'SS'],
+    ])('il canale %s e\' %s', async (codiceCanale, codice) => {
+      const righe = ['SS', 'CN', 'CY', 'SC', 'PT', 'BY'].map(canale =>
+        riga('p1', 'P2701_VOL', { id_canale: `id-${canale}`, codice_canale: canale }));
+      expect(await pagina({ codicePromo: '2701P', codiceCanale }, righe)).toBe(`/volantini/promozioni/p1?canale=id-${codice}`);
+      expect(await pagina({ codiceCanale }, righe)).toBe(`/volantini/attivi?canale=id-${codice}`);
+    });
+
+    it.each(['ecommerce', 'parafarmacia', '9', 'constructor'])('il canale %s non filtra', async codiceCanale => {
+      const righe = [riga('p1', 'P2701_VOL')];
+      expect(await pagina({ codicePromo: '2701P', codiceCanale }, righe)).toBe('/volantini/promozioni/p1');
+      expect(await pagina({ codiceCanale }, righe)).toBe('/volantini/attivi');
+    });
+  });
+
   describe('piu\' promozioni con lo stesso codice', () => {
     it('sceglie quella con un volantino del canale e dell\'area chiesti', async () => {
       const righe = [riga('p1', 'P2620_KIT_EMILIA', EM), riga('p2', 'P2620_KIT_TOSCANA', { stato_promo: 'ARCHIVIATA' })];

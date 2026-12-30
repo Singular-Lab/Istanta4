@@ -10,8 +10,9 @@ import { codiceIniziativaConadCno } from './codice-iniziativa';
 /**
  * Collegamento esterno di CONAD CNO verso i volantini (spec gestione-metodi-accesso):
  *
- *   /api/auth/conadcno/volantini?codicePromo=P2620&codiceCanale=SS&codiceArea=TO
+ *   /api/auth/conadcno/volantini?codicePromo=2701P&codiceCanale=superstore
  *
+ * Valgono sia i codici di CONAD CNO sia quelli di Fidelity (P2701, SS); codiceArea e' facoltativo.
  * Qui solo la traduzione dei codici del cliente nella pagina da aprire; l'accesso con Microsoft
  * Entra ID e il ritorno sono in HubController. Si chiama a sessione aperta: legge soltanto le
  * promozioni con volantini pubblicati della GDO dell'utente.
@@ -32,6 +33,30 @@ export interface RigaCollegamento {
 export type LetturaCollegamento = (ambito: AmbitoGdo, codicePromo?: string) => Promise<RigaCollegamento[]>;
 
 const chiave = (testo: string | null | undefined): string => (testo ?? '').trim().toLowerCase();
+
+/**
+ * Codice canale testuale di CONAD CNO (CODICE_CANALE della sua estrazione, mai quello numerico) e
+ * codice del canale in Fidelity. Attenzione: "super" e' l'insegna Conad, non Superstore. ecommerce e
+ * parafarmacia non hanno un canale in Fidelity, quindi non filtrano.
+ */
+const CANALI_CONAD_CNO: ReadonlyMap<string, string> = new Map([
+  ['superstore', 'SS'],
+  ['super', 'CN'],
+  ['city', 'CY'],
+  ['iper', 'SC'],
+  ['petstore', 'PT'],
+  ['benessity', 'BY'],
+]);
+
+/**
+ * I codici del collegamento come li scrive Fidelity: CONAD CNO mette le cifre della promozione prima
+ * delle lettere (2701P per P2701). Un codice gia' di Fidelity, o sconosciuto, resta com'e'.
+ */
+const codiciInFidelity = ({ codicePromo, codiceCanale, codiceArea }: CodiciCollegamentoVolantini): CodiciCollegamentoVolantini => ({
+  codicePromo: codicePromo?.replace(/^(\d+)([a-z]+)$/i, '$2$1'),
+  codiceCanale: CANALI_CONAD_CNO.get(chiave(codiceCanale)) ?? codiceCanale,
+  codiceArea,
+});
 
 const leggiRighe: LetturaCollegamento = (ambito, codicePromo) => {
   const sostituzioni: Record<string, unknown> = {};
@@ -103,10 +128,11 @@ function vistaVolantini(periodo: PeriodoConsultazione, parametri: Record<string,
  * collegamento non conosce il periodo della promozione: lo si ricava qui dai volantini pubblicati.
  */
 export async function paginaCollegamentoVolantini(
-  codici: CodiciCollegamentoVolantini,
+  codiciRicevuti: CodiciCollegamentoVolantini,
   ambito: AmbitoGdo,
   leggi: LetturaCollegamento = leggiRighe
 ): Promise<string> {
+  const codici = codiciInFidelity(codiciRicevuti);
   const { codicePromo, codiceCanale, codiceArea } = codici;
   if (!codicePromo) {
     if (!codiceCanale && !codiceArea) return vistaVolantini('attivi');
