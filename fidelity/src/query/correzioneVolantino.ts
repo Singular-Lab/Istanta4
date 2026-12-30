@@ -30,6 +30,7 @@ import {
   type VolantinoDaCorreggere,
 } from "../../lib/correzioneVolantino/tipi";
 import { ServerCall } from "../../lib/server_call";
+import { rileggiSito } from "./kitWeb";
 
 /*
  * Query della correzione del volantino (spec correzione-volantino, contratto in
@@ -62,6 +63,8 @@ function useScrittura<V, R>(idKit: string, scrivi: (variabili: V) => Promise<R>)
         queryClient.invalidateQueries({ queryKey: chiaveVolantinoDaCorreggere(idKit) }),
         // Gli insight del volantino leggono gli stessi dati
         queryClient.invalidateQueries({ queryKey: ["flyerInsights", idKit] }),
+        // Il sito delle offerte resta con i dati di prima: l'avviso compare qui
+        rileggiSito(queryClient),
       ]);
     },
   });

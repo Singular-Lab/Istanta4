@@ -19,7 +19,7 @@ vi.mock('../../accessi/versionePermessi', () => ({ incrementaVersionePermessi: v
 vi.mock('../../logger', () => ({ log: { info: vi.fn() } }));
 
 import { incrementaVersionePermessi } from '../../accessi/versionePermessi';
-import { migraMenuCalendario, migraMenuPianificazione } from '../migrazioneMenuCalendario';
+import { migraMenuCalendario, migraMenuPianificazione, migraMenuSitoWeb } from '../migrazioneMenuCalendario';
 import type { RigaMenu } from '../migrazioneMenuMateriali';
 
 const STORICO: RigaMenu = {
@@ -112,5 +112,22 @@ describe('voce Pianificazione promo sul database', () => {
     expect(inserimento.replacements).toMatchObject({ titolo: 'Pianificazione promo', pathname: '/pianificazione-promo', codice_permesso: PERMESSI.KIT_RUNTIME.VISUALIZZA, ordinamento: 1 });
     const [[, registro]] = chiamate('INSERT INTO public.script_dati_eseguiti');
     expect(registro.replacements).toMatchObject({ nome: 'menu-pianificazione-promo', ripetibile: false });
+  });
+});
+
+describe('voce Sito web sul database', () => {
+  it('ha un lock e una voce nel registro suoi, e scrive nel menu il permesso di curare il sito', async () => {
+    vi.clearAllMocks();
+    query.mockImplementation(async (sql: string) => (sql.includes('FROM menu_items')
+      ? [{ ...STORICO, id_menu_item: 'voce-aree', titolo: 'Aree e Canali', pathname: '/gestione-interna/aree-e-canali' }]
+      : []));
+
+    expect(await migraMenuSitoWeb()).toEqual({ stato: 'eseguita', menu: 1, aggiornate: 0, inserite: 1 });
+
+    expect(query.mock.calls[0][1].replacements).toEqual({ lock: 'migrazione_menu_sito_web' });
+    const [[, inserimento]] = chiamate('INSERT INTO menu_items');
+    expect(inserimento.replacements).toMatchObject({ titolo: 'Sito web', pathname: '/sito-web', codice_permesso: PERMESSI.WEBPLIANT.CURA_SITO, ordinamento: 1 });
+    const [[, registro]] = chiamate('INSERT INTO public.script_dati_eseguiti');
+    expect(registro.replacements).toMatchObject({ nome: 'menu-sito-web', ripetibile: false });
   });
 });

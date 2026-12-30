@@ -35,6 +35,14 @@ describe('messaggio in tempo reale delle notifiche sui kit', () => {
       .toBe(`Mario Rossi ha creato il kit manuale "P2620 Natale, ${TITOLO}"`);
   });
 
+  it('il kit riesportato dopo essere andato sul sito web dice quale e che cosa manca', () => {
+    expect(messaggio(TIPO_ATTIVITA.RICHIESTA_WEBPLIANT, { idKit: 'k1', nome: 'Promo Prova, Volantino, Superstore Emilia' }, null)).toEqual({
+      titolo: 'Sito web da aggiornare',
+      messaggio: '"Promo Prova, Volantino, Superstore Emilia" ha dati nuovi, non ancora sul sito',
+      tipo: 'info',
+    });
+  });
+
   it('il file caricato nomina il kit con il nome leggibile', () => {
     expect(messaggio(TIPO_ATTIVITA.UPLOAD_FILE_MANUALE, { titolo: TITOLO }, { nome: 'Volantino, Superstore Emilia', promo: 'P2620 Natale' })?.messaggio)
       .toBe('Mario Rossi ha caricato un file per "P2620 Natale, Volantino, Superstore Emilia"');

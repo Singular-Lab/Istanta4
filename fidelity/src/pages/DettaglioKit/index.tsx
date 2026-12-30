@@ -12,6 +12,7 @@ import { FileItemKit, RUNTIME_KIT } from "../../../lib/types";
 import { KitProvider, KitType, useKit } from "./context/KitContext";
 import useKitLogic from "./hooks/useKitLogic";
 import SezioneKitMaschera from "./SezioneKitMaschera";
+import SezioneSitoWeb from "./SezioneSitoWeb";
 
 // Import dialogs from existing page (will be reused)
 import DeleteProcessingDialog from "../DettaglioSingolaLavorazione/dialogs/DeleteProcessingDialog";
@@ -217,6 +218,7 @@ const DettaglioKitContent: React.FC<{
       />
 
       {mostraKitMaschera && <SezioneKitMaschera idRuntime={kit.guidId} />}
+      {lavorazioneStarted && tipoLavorazione === TIPO_LAVORAZIONE.VOLANTINO && <SezioneSitoWeb idKit={kit.guidId} />}
 
       {/* Main Content */}
       {!lavorazioneStarted ? (

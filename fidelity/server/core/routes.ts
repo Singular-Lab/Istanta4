@@ -9,6 +9,7 @@ import { SuperadminDashboardController } from './controllers/SuperadminDashboard
 import { EmailController } from './controllers/EmailController';
 import { EphemeralAuthController } from './controllers/EphemeralAuthController';
 import { EVENTI_WEBHOOK } from '../../lib/enums';
+import { isRisorsaDelSito } from './realtime/classificazione';
 import { registraOsservatoreCambioDati } from './realtime/osservatoriCambioDati';
 import { ApiGdoController, ApiGdoRuntimeController, ApiGdoSchemaController } from './controllers/ApiGdoController';
 import type { ApiGdoService } from './services/ApiGdoService';
@@ -53,6 +54,9 @@ import { AnalisiPuntoVenditaController } from './controllers/AnalisiPuntoVendita
 import { ImpostazioniGdoController } from './controllers/ImpostazioniGdoController';
 import { RicercaVeloceController } from './controllers/RicercaVeloceController';
 import { NoteLineaDelTempoController } from './controllers/NoteLineaDelTempoController';
+import { EdizioneWebController } from './controllers/EdizioneWebController';
+import { SitoWebController } from './controllers/SitoWebController';
+import { RegiaController } from './controllers/RegiaController';
 import { CorrezioneVolantinoController } from './controllers/CorrezioneVolantinoController';
 import { CorrezioneVolantinoService } from './services/CorrezioneVolantinoService';
 import { caricamentiPdfVolantino } from './services/CaricamentiPdfVolantino';
@@ -106,6 +110,9 @@ import type { IAnalisiPuntoVenditaService } from './interfaces/IAnalisiPuntoVend
 import type { IImpostazioniGdoService } from './interfaces/IImpostazioniGdoService';
 import type { IRicercaVeloceService } from './interfaces/IRicercaVeloceService';
 import type { INoteLineaDelTempoService } from './interfaces/INoteLineaDelTempoService';
+import type { IEdizioneWebService } from './interfaces/IEdizioneWebService';
+import type { ISitoWebService } from './interfaces/ISitoWebService';
+import type { IRegiaService } from './interfaces/IRegiaService';
 
 import { ScoreboardService } from './services/ScoreboardService';
 import BadgeService from './services/BadgeService';
@@ -184,6 +191,9 @@ export async function createControllers(): Promise<IController[]> {
   const impostazioniGdoService = container.get<IImpostazioniGdoService>(TYPES.ImpostazioniGdoService);
   const ricercaVeloceService = container.get<IRicercaVeloceService>(TYPES.RicercaVeloceService);
   const noteLineaDelTempoService = container.get<INoteLineaDelTempoService>(TYPES.NoteLineaDelTempoService);
+  const edizioneWebService = container.get<IEdizioneWebService>(TYPES.EdizioneWebService);
+  const sitoWebService = container.get<ISitoWebService>(TYPES.SitoWebService);
+  const regiaService = container.get<IRegiaService>(TYPES.RegiaService);
   const permessiService = container.get<IPermessiService>(TYPES.PermessiService);
   const menuService = container.get<IMenuService>(TYPES.MenuService);
   const authProviderService = container.get<IAuthProviderService>(TYPES.AuthProviderService);
@@ -228,6 +238,10 @@ export async function createControllers(): Promise<IController[]> {
     new RicercaVeloceController(ricercaVeloceService),
     // '/note-linea-del-tempo': nessun altro controller usa questo prefisso
     new NoteLineaDelTempoController(noteLineaDelTempoService),
+    // '/edizioni-web/...', '/sito-web/...' e '/regia-web/...': nessun altro controller usa questi prefissi
+    new EdizioneWebController(edizioneWebService),
+    new SitoWebController(sitoWebService),
+    new RegiaController(regiaService),
 
     // Original controllers
     new WebhookController(webhookService),
@@ -273,6 +287,7 @@ export async function createControllers(): Promise<IController[]> {
 
   // I cambi di dati della GDO diventano l'evento DATI_CAMBIATI dei webhook (per chi legge i dati con le API)
   registraOsservatoreCambioDati(cambio => {
+    if (isRisorsaDelSito(cambio.risorsa)) return;
     void webhookService.scatenaEvento({
       evento: EVENTI_WEBHOOK.DATI_CAMBIATI,
       dati: { idGdo: cambio.idGdo, risorsa: cambio.risorsa, azione: cambio.azione, id: cambio.id },

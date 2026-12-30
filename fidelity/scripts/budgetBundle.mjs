@@ -6,12 +6,14 @@
 //   opzioni: --dist <cartella build>  --budget <file budget>
 //
 // Le rotte sono elenchi di moduli sorgente (chiavi del manifest di Vite, build.manifest: true):
-// a ogni rotta si aggiunge il codice statico dell'ingresso, comune a tutte le pagine.
+// a ogni rotta si aggiunge il codice statico dell'ingresso, comune a tutte le pagine dell'app. Una
+// rotta con un ingresso suo (il sito delle offerte) lo dichiara in "ingresso"; "vietati" elenca i
+// chunk che non deve importare staticamente, e trovarne uno vale come superare il budget.
 import { readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import zlib from "node:zlib"
-import { budgetDaMisure, confrontaBudget, misuraRotte } from "./budgetBundle/calcolo.mjs"
+import { budgetDaMisure, chunkVietati, confrontaBudget, misuraRotte } from "./budgetBundle/calcolo.mjs"
 
 const radice = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -55,10 +57,11 @@ function misura(file) {
   return dimensioni
 }
 
-const rotte = Object.fromEntries(Object.entries(budget.rotte).map(([nome, voce]) => [nome, voce.moduli]))
 let misure
+let vietati
 try {
-  misure = misuraRotte(manifest, rotte, misura)
+  misure = misuraRotte(manifest, budget.rotte, misura)
+  vietati = chunkVietati(manifest, budget.rotte)
 } catch (errore) {
   console.error(`[budget] ${errore instanceof Error ? errore.message : errore}`)
   process.exit(1)
@@ -70,6 +73,7 @@ if (aggiorna) {
 }
 
 const { righe, sforamenti } = confrontaBudget(misure, aggiorna ? budgetDaMisure(misure, budget) : budget)
+sforamenti.push(...vietati)
 const kib = (n) => n.toFixed(1).padStart(7)
 const percentuale = (n) => (Number.isFinite(n) ? `${n >= 0 ? "+" : ""}${(n * 100).toFixed(1)}%` : "n/d").padStart(7)
 console.log(`\n[budget] codice per rotta (KiB, tolleranza +${((budget.tolleranza ?? 0) * 100).toFixed(0)}%)`)

@@ -4,6 +4,7 @@ import { validate as isUuid } from 'uuid';
 import { HttpStatusCode, TIPO_UTENTI } from '../../../lib/enums';
 import { ForbiddenError, NotFoundError } from '../../../lib/errors';
 import "../../global.d.ts";
+import { soloDelCliente } from '../accessi/soloCliente';
 import { BaseController } from '../base/BaseController';
 import { sequelize } from '../db/SequelizeConnector';
 import { IWhatsAppService } from '../interfaces/IWhatsAppService';
@@ -128,7 +129,8 @@ export class WhatsAppController extends BaseController {
             // Senza GDO non c'e' nulla da mostrare: evita di leggere tutte le GDO
             const tutte = ammessa === '' ? [] : await this.whatsAppService.getAllGDOWhatsapp();
             // Fuori dal Superadmin si vede solo la propria GDO, come per le campagne
-            const result = ammessa === null ? tutte : tutte.filter(gdo => gdo.id === ammessa);
+            const visibili = ammessa === null ? tutte : tutte.filter(gdo => gdo.id === ammessa);
+            const result = await soloDelCliente(res, visibili, gdo => gdo.id);
             this.sendResponse(res, HttpStatusCode.OK, result);
         } catch (error: any) {
             this.handleError(res, error);

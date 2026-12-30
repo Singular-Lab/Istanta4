@@ -55,8 +55,12 @@ import {
 import { applyRoutes } from './routes';
 import { AuditLogService } from './services/AuditLogService';
 import { initializeBackgroundServices } from './services/startup';
+import { concludiPubblicazioni } from './services/sitoWeb/codaPubblicazioni';
+import { fermaLetturaVesti } from './services/sitoWeb/veste/lavoroVeste';
 import { WebpliantSsrService } from './services/WebpliantSsrService';
 import { sessionMiddleware } from './session';
+import { creaSitoPubblico } from './sitoPubblico';
+import { rimandaVecchioIndirizzo } from './sitoPubblico/vecchioIndirizzo';
 import { asyncHandler } from './utils/asyncHandler';
 import { PREFISSO_PROXY_OLIMPO } from './utils/urlOlimpo';
 import { getWhatsappQueueWorker } from './workers/WhatsappQueueWorker';
@@ -144,6 +148,16 @@ export async function createHttpApp() {
   // - development: redirect HTML routes to Vite dev server
   const clientBuildPath = path.resolve(projectRoot, 'dist/client');
   const urlRenderer = pathToFileURL(path.resolve(projectRoot, 'dist/ssr/entry-server.js')).href;
+  // Il sito delle offerte: con il sito non configurato le sue richieste proseguono fino alla SPA
+  app.use(creaSitoPubblico({
+    cartellaClient: clientBuildPath,
+    render: async dati => {
+      const renderer = await import(urlRenderer);
+      return renderer.renderSito(dati);
+    },
+  }));
+  // Con il sito in linea il vecchio volantino pubblico rimanda li'
+  app.get(PERCORSO_SSR_WEBPLIANT, rimandaVecchioIndirizzo);
   // Il volantino pubblico generato sul server legge promo e referenze a ogni pagina: limite per IP
   app.get(PERCORSO_SSR_WEBPLIANT, creaLimiteSsrWebpliant(eRenderingWebpliant));
   app.use(creaSsrWebpliant({
@@ -247,6 +261,10 @@ export async function createActualServer() {
     // Nessun nuovo invio WhatsApp durante lo spegnimento
     const whatsappWorker = getWhatsappQueueWorker();
     if (whatsappWorker.isActive()) whatsappWorker.stop();
+    // Il volantino in lettura torna subito da leggere, senza aspettare che scada la presa
+    const letturaFerma = fermaLetturaVesti();
+    // I volantini gia' pubblicati arrivano sul sito prima dello spegnimento
+    void concludiPubblicazioni();
 
     // Audit in memoria scritto subito, nel caso la chiusura HTTP si blocchi...
     const audit = AuditLogService.getInstance();
@@ -258,6 +276,8 @@ export async function createActualServer() {
 
       // ...e di nuovo a richieste concluse, attendendo le scritture su DB
       audit.forceFlush()
+        .then(() => letturaFerma)
+        .then(() => concludiPubblicazioni())
         .then(() => closeRedisClient())
         .catch(() => undefined)
         .finally(() => {

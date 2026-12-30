@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const finti = vi.hoisted(() => ({
   post: vi.fn(),
+  put: vi.fn(),
   showNotification: vi.fn(),
   revalidate: vi.fn(),
   axiosPost: vi.fn(),
@@ -15,6 +16,7 @@ const finti = vi.hoisted(() => ({
 vi.mock("../../../../lib/server_call", () => ({
   ServerCall: {
     post: finti.post,
+    put: finti.put,
     getUrl: () => "/api",
     ensureCSRFToken: vi.fn(async () => "token-csrf"),
   },
@@ -24,6 +26,7 @@ vi.mock("@/context/NotificationContext", () => ({ useNotification: () => ({ show
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn(), useRevalidator: () => ({ revalidate: finti.revalidate }) }));
 vi.mock("../context/KitContext", () => ({ useKit: () => ({ state: { accepted: [], rejected: [], rejectionReasons: {}, files: [] }, dispatch: vi.fn() }) }));
 
+import { chiaveSito } from "@/query/kitWeb";
 import useKitLogic from "./useKitLogic";
 
 const kit = { guidId: "kit-1", titolo: "Volantino" } as Parameters<typeof useKitLogic>[0]["kit"];
@@ -172,5 +175,23 @@ describe("useKitLogic: caricamento dei materiali", () => {
     expect(finti.post).not.toHaveBeenCalled();
     expect(ultimaNotifica().variant).toBe("error");
     expect(screen.getByText("pagina-1.pdf: il kit non è in lavorazione")).toBeInTheDocument();
+  });
+});
+
+describe("useKitLogic: pubblicazione", () => {
+  it("dopo la pubblicazione lo stato sul sito delle offerte si rilegge", async () => {
+    finti.put.mockResolvedValue({ id: "kit-1" });
+    const client = new QueryClient();
+    client.setQueryData(chiaveSito("stato", "kit-1"), { stato: "non-sul-sito" });
+    const { result } = renderHook(() => useKitLogic({ kit }), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+
+    await act(async () => {
+      await result.current.mutationPubblicaKitRuntime.mutateAsync();
+    });
+
+    expect(finti.put).toHaveBeenCalledWith("/pubblicaKitRuntime", { idLavorazione: "kit-1" });
+    expect(client.getQueryState(chiaveSito("stato", "kit-1"))?.isInvalidated).toBe(true);
   });
 });

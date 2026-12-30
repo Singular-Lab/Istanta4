@@ -680,8 +680,8 @@ class ServerUtils {
 
             case TIPO_ATTIVITA.RICHIESTA_WEBPLIANT:
                 return {
-                    titolo: 'Richiesta WebPliant',
-                    messaggio: `Nuova richiesta WebPliant ricevuta`,
+                    titolo: 'Sito web da aggiornare',
+                    messaggio: `"${meta?.nome || 'Un volantino'}" ha dati nuovi, non ancora sul sito`,
                     tipo: 'info'
                 };
 

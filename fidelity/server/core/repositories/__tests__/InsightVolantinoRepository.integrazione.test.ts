@@ -4,7 +4,7 @@ import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__test
 import { creaFile, creaKitRuntime, creaTipoExport, type KitDiProva } from '../../../__tests__/integrazione/dati';
 import { sequelize } from '../../db/SequelizeConnector';
 import { QueryTypes } from 'sequelize';
-import { fotoDellEan, kitNellAmbito, pdfDelKit, righeDeiBoxConEan, righeDelKit, volantiniConEan } from '../InsightVolantinoRepository';
+import { fotoDellEan, kitNellAmbito, pdfDeiKit, pdfDelKit, righeDeiBoxConEan, righeDelKit, versioniRigheDeiKit, volantiniConEan } from '../InsightVolantinoRepository';
 
 // Le letture degli insight del volantino su PostgreSQL: il kit solo nella GDO della richiesta (un
 // kit di un'altra GDO e' come uno che non esiste), il PDF del volantino in Olimpo e le referenze
@@ -259,5 +259,26 @@ describeConDatabase('InsightVolantinoRepository', () => {
       );
     });
     expect(piano.map(riga => Object.values(riga)[0]).join('\n')).toContain('idx_referenze_ean');
+  });
+
+  it('versione delle righe e PDF dei kit si leggono anche dentro una transazione, che vede le sue modifiche', async () => {
+    const kit = await creaKitRuntime();
+    await creaRiga(kit, { pag: 1, creataIl: new Date('2026-01-01T10:00:00Z') });
+    await creaFile({ nome: 'volantino.pdf', tipoExportCodice: 'VOL', idRuntime: kit.idRuntime, idOlimpoCloud: 'pdf-1', mime: 'application/pdf' });
+    const prima = await versioniRigheDeiKit([kit.idRuntime]);
+
+    const transaction = await sequelize.transaction();
+    try {
+      expect(await versioniRigheDeiKit([kit.idRuntime], transaction)).toEqual(prima);
+      await sequelize.query('DELETE FROM referenze WHERE id_runtime_kit = :id', { replacements: { id: kit.idRuntime }, transaction });
+      await sequelize.query('UPDATE files_runtime SET id_olimpo_cloud = \'pdf-2\' WHERE id_runtime = :id', { replacements: { id: kit.idRuntime }, transaction });
+      expect((await versioniRigheDeiKit([kit.idRuntime], transaction)).get(kit.idRuntime)).toBe('0');
+      expect((await pdfDeiKit([kit.idRuntime], transaction)).get(kit.idRuntime)?.idOlimpoCloud).toBe('pdf-2');
+      // Senza transazione restano i dati confermati
+      expect(await versioniRigheDeiKit([kit.idRuntime])).toEqual(prima);
+      expect((await pdfDeiKit([kit.idRuntime])).get(kit.idRuntime)?.idOlimpoCloud).toBe('pdf-1');
+    } finally {
+      await transaction.rollback();
+    }
   });
 });

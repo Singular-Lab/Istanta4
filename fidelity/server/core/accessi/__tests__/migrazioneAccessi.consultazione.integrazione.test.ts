@@ -95,6 +95,16 @@ describeConDatabase('preparazione degli accessi: schema 2 (consultazione e Agenz
     ]);
   });
 
+  it('la voce Sito web arriva nel menu senza il suo permesso, anche passando dal modello per aree', async () => {
+    await scriviSchemaAccessi(0);
+    await sequelize.query(`UPDATE menu_items SET titolo = 'Aree e Canali', pathname = '/gestione-interna/aree-e-canali' WHERE pathname = '/promozioni/nuova'`);
+
+    await preparaAccessiAllAvvio();
+
+    expect((await menuAgenzia()).map(v => v.titolo)).toContain('Sito web');
+    expect(await abilitati(TIPO_UTENTI.AGENZIA)).not.toContain(P.WEBPLIANT.CURA_SITO);
+  });
+
   it('una volta sola: ai riavvii un permesso o una voce ridati dall\'amministratore restano', async () => {
     await preparaAccessiAllAvvio();
     await scriviPermessi(TIPO_UTENTI.AGENZIA, [P.MATERIALI.VISUALIZZA]);

@@ -20,6 +20,7 @@ import ErrorPage from "@/components/ErrorPage";
 import NotFoundPage from "@/components/NotFoundPage";
 import { PERCORSI_SPOSTATI } from "../../lib/accessi/gestioneInterna";
 import { PERIODI_CONSULTAZIONE, percorsoPop, percorsoVolantini } from "../../lib/consultazione/periodi";
+import { PAGINA_ANTEPRIMA_KIT, PAGINA_SITO_WEB } from "../../lib/sitoWeb/percorsi";
 import { ID_LAYOUT_WEBPLIANT, ID_VOLANTINO_WEBPLIANT } from '../ssr/webpliant';
 
 type LoaderFunctionsModule = typeof import("./loaderFunctions");
@@ -124,6 +125,22 @@ const routes: RouteObject[] = [
     lazy: async () => {
       const { default: DettaglioAnteprimaTracciato } = await import("@/pages/DettaglioAnteprimaTracciato");
       return { Component: DettaglioAnteprimaTracciato };
+    },
+  },
+  // Il sito web delle offerte, un ambiente di lavoro a sé: fuori dal layout Echo
+  {
+    path: PAGINA_SITO_WEB,
+    lazy: async () => {
+      const { default: SitoWeb } = await import("@/pages/SitoWeb");
+      return { Component: SitoWeb };
+    },
+  },
+  // Anteprima di un kit sul sito delle offerte, full-screen: fuori dal layout Echo
+  {
+    path: PAGINA_ANTEPRIMA_KIT,
+    lazy: async () => {
+      const { default: AnteprimaSito } = await import("@/pages/AnteprimaSito");
+      return { Component: AnteprimaSito };
     },
   },
 

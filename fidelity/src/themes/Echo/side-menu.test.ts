@@ -47,6 +47,12 @@ describe("menu laterale", () => {
     expect(voce(voci, 2).subMenu![1].active).toBe(true);
   });
 
+  it("la voce resta attiva con una scheda o un filtro nell'indirizzo", () => {
+    const voci = nestedMenu([{ icon: "Globe", title: "Sito web", pathname: "/sito-web" }], { pathname: "/sito-web", search: "?scheda=stile" });
+
+    expect(voce(voci, 0).active).toBe(true);
+  });
+
   it("non apre gruppi se la pagina corrente non ne fa parte", () => {
     expect(gruppiAttivi(formatta("/home"))).toEqual([]);
   });

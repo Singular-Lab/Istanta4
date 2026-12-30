@@ -89,6 +89,12 @@ export const TYPES = {
   // Note sulla linea del tempo (Calendario promo, Pianificazione promo)
   NoteLineaDelTempoService: Symbol.for('NoteLineaDelTempoService'),
 
+  // Sito web delle offerte: edizioni dei volantini, e gestione dalla pagina Sito web
+  EdizioneWebService: Symbol.for('EdizioneWebService'),
+  SitoWebService: Symbol.for('SitoWebService'),
+  VesteService: Symbol.for('VesteService'),
+  RegiaService: Symbol.for('RegiaService'),
+
   // Catalogo dei loghi e bolli di Istanta (linee del distributore negli insight)
   CatalogoLoghiService: Symbol.for('CatalogoLoghiService'),
 

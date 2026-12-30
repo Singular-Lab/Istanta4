@@ -11,6 +11,13 @@ vi.mock('../../middleware/permissionGuard', () => ({
   permissionGuard: () => (_req: any, _res: any, next: any) => next(),
 }));
 
+// GDO del cliente dell'installazione: null senza cliente
+const finti = vi.hoisted(() => ({ cliente: null as string | null }));
+vi.mock('../../services/configPerGdo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/configPerGdo')>()),
+  idGdoCliente: async () => finti.cliente,
+}));
+
 import { sequelize } from '../../db/SequelizeConnector';
 import { UtentiGDO } from '../../models';
 import { GDOWhatsappCampagne } from '../../models/whatsapp/gdo_whatsapp_campagne';
@@ -291,6 +298,7 @@ const corpoModificaPreset = { id_preset: PRESET, nome_preset: 'Rinominato', cont
 
 describe('preset e invio di prova WhatsApp: isolamento per GDO', () => {
   afterEach(() => {
+    finti.cliente = null;
     vi.restoreAllMocks();
   });
 
@@ -315,6 +323,16 @@ describe('preset e invio di prova WhatsApp: isolamento per GDO', () => {
     const res = await request(superadmin.app).get('/api/whatsapp/get_all_gdo_whatsapp');
     expect(res.status).toBe(200);
     expect(res.body.map((gdo: any) => gdo.id)).toEqual(['gdo-A', 'gdo-B']);
+  });
+
+  it("con il cliente dell'installazione anche il Superadmin vede solo la sua GDO", async () => {
+    finti.cliente = 'gdo-B';
+    const { app } = createAppConfigurazione(true);
+
+    const res = await request(app).get('/api/whatsapp/get_all_gdo_whatsapp');
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((gdo: { id: string }) => gdo.id)).toEqual(['gdo-B']);
   });
 
   it.each([

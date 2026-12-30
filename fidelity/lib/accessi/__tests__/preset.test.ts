@@ -55,6 +55,13 @@ describe('preset', () => {
     ].sort());
   });
 
+  it('la cura del sito web non sta in nessun preset: la assegna il Superadmin a chi serve', () => {
+    for (const preset of PRESET) {
+      expect(preset.permessi, preset.nome).not.toContain(P.WEBPLIANT.CURA_SITO);
+      expect(puoAprirePagina('/sito-web', codice => preset.permessi.indexOf(codice) >= 0), preset.nome).toBe(false);
+    }
+  });
+
   it('Agenzia apre Impostazioni GDO e Workspace WebPliant, Solo visualizzazione no', () => {
     const apre = (id: IdPreset, percorso: string) =>
       puoAprirePagina(percorso, codice => presetDi(id).permessi.indexOf(codice) >= 0);

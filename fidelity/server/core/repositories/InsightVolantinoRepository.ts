@@ -1,4 +1,4 @@
-import { QueryTypes } from 'sequelize';
+import { QueryTypes, type Transaction } from 'sequelize';
 import { STATI_PROMO_CONSULTABILI } from '../../../lib/consultazione/periodi';
 import { STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../lib/enums';
 import type { PdfVolantino } from '../../../lib/insightVolantino/tipi';
@@ -46,10 +46,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const giorno = (colonna: string) => `to_char(${colonna} AT TIME ZONE :fuso, 'YYYY-MM-DD')`;
 
-async function seleziona<T extends object>(sql: string, sostituzioni: Sostituzioni = {}): Promise<T[]> {
+async function seleziona<T extends object>(sql: string, sostituzioni: Sostituzioni = {}, transaction?: Transaction): Promise<T[]> {
   return sequelize.query<T>(sql, {
     replacements: { ...SOSTITUZIONI_FISSE, ...sostituzioni },
     type: QueryTypes.SELECT,
+    ...(transaction ? { transaction } : {}),
   });
 }
 
@@ -161,7 +162,7 @@ export async function pdfDelKit(idKit: string): Promise<PdfVolantino | null> {
 }
 
 /** Il PDF del volantino di piu' kit in una sola lettura, scelto come pdfDelKit. */
-export async function pdfDeiKit(idKit: readonly string[]): Promise<Map<string, PdfVolantino>> {
+export async function pdfDeiKit(idKit: readonly string[], transaction?: Transaction): Promise<Map<string, PdfVolantino>> {
   const ids = [...new Set(idKit.filter(id => UUID.test(id)))];
   if (ids.length === 0) return new Map();
   const righe = await seleziona<{ id: string; id_olimpo_cloud: string | null; pages: number | string | null }>(
@@ -169,7 +170,8 @@ export async function pdfDeiKit(idKit: readonly string[]): Promise<Map<string, P
      FROM runtime_kit k
      ${PDF_VOLANTINO}
      WHERE k.id IN (:idKit)`,
-    { idKit: ids }
+    { idKit: ids },
+    transaction
   );
   const pdf = new Map<string, PdfVolantino>();
   for (const riga of righe) {
@@ -185,7 +187,7 @@ export async function pdfDeiKit(idKit: readonly string[]): Promise<Map<string, P
  * ultima modifica. Cambia quando una referenza nasce, sparisce o viene modificata; serve a
  * riconoscere un risultato in cache ancora valido. Un kit senza referenze vale "0".
  */
-export async function versioniRigheDeiKit(idKit: readonly string[]): Promise<Map<string, string>> {
+export async function versioniRigheDeiKit(idKit: readonly string[], transaction?: Transaction): Promise<Map<string, string>> {
   const ids = [...new Set(idKit.filter(id => UUID.test(id)))];
   if (ids.length === 0) return new Map();
   const righe = await seleziona<{ id: string; righe: number | string; ultima: string | null }>(
@@ -194,7 +196,8 @@ export async function versioniRigheDeiKit(idKit: readonly string[]): Promise<Map
      FROM referenze r
      WHERE r.id_runtime_kit IN (:idKit)
      GROUP BY r.id_runtime_kit`,
-    { idKit: ids }
+    { idKit: ids },
+    transaction
   );
   const versioni = new Map<string, string>(ids.map(id => [id.toLowerCase(), '0']));
   for (const riga of righe) versioni.set(riga.id.toLowerCase(), `${riga.righe}@${riga.ultima ?? ''}`);

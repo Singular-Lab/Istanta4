@@ -3,7 +3,14 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "setupFiles": ["<rootDir>/ambiente-e2e.ts"],
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "moduleNameMapper": {
+    "^@server_types(.*)$": "<rootDir>/../server_types$1",
+    "^@enums(.*)$": "<rootDir>/../enums$1",
+    "^@lib/(.*)$": "<rootDir>/../lib/$1",
+    "^src/(.*)$": "<rootDir>/../src/$1"
   }
 }

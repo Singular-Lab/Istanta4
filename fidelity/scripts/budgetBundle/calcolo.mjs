@@ -3,32 +3,48 @@
 // con un manifest finto. Lo usa scripts/budgetBundle.mjs dopo la build.
 
 /**
- * @typedef {{ file: string, src?: string, isEntry?: boolean, isDynamicEntry?: boolean,
+ * @typedef {{ file: string, name?: string, src?: string, isEntry?: boolean, isDynamicEntry?: boolean,
  *   imports?: string[], dynamicImports?: string[], css?: string[] }} VoceManifest
  * @typedef {Record<string, VoceManifest>} Manifest
  * @typedef {{ gzip: number, brotli: number }} Dimensioni
  * @typedef {{ js: Dimensioni, css: Dimensioni }} MisuraRotta
- * @typedef {{ moduli: string[], js: Dimensioni, css: Dimensioni }} BudgetRotta
+ * @typedef {{ moduli: string[], ingresso?: string, vietati?: string[] }} Rotta moduli: percorsi
+ *   sorgente (es. "src/pages/HubLogin/index.tsx") o nomi di chunk; ingresso: chiave del manifest da cui
+ *   parte la rotta (predefinito CHIAVE_INGRESSO); vietati: chunk che non deve importare staticamente
+ * @typedef {Rotta & { js: Dimensioni, css: Dimensioni }} BudgetRotta
  * @typedef {{ unita?: string, tolleranza: number, rotte: Record<string, BudgetRotta> }} Budget
  */
 
-/** Chiave del manifest dell'HTML d'ingresso: il suo codice statico lo scarica ogni pagina. */
+/** Chiave del manifest dell'HTML d'ingresso: il suo codice statico lo scarica ogni pagina dell'app. */
 export const CHIAVE_INGRESSO = "index.html"
 
 /**
- * File JS e CSS che il browser scarica per eseguire i moduli indicati: il loro chunk e,
- * ricorsivamente, i chunk importati staticamente (gli import dinamici restano fuori, si
- * scaricano solo quando servono). Ogni rotta include sempre il codice dell'ingresso.
+ * Chiavi dei chunk indicati con la loro chiave o con il nome: un chunk condiviso da più pagine ha per
+ * chiave il suo hash, che cambia a ogni build.
  *
  * @param {Manifest} manifest
- * @param {string[]} moduli chiavi del manifest (percorsi sorgente, es. "src/pages/HubLogin/index.tsx")
- * @returns {{ js: string[], css: string[] }}
+ * @param {string} chunk
+ * @returns {string[]}
  */
-export function fileNecessari(manifest, moduli) {
+const chiaviDi = (manifest, chunk) =>
+  manifest[chunk] ? [chunk] : Object.keys(manifest).filter((chiave) => manifest[chiave].name === chunk)
+
+/**
+ * Chiavi del manifest che il browser scarica per eseguire una rotta: i chunk dell'ingresso e dei
+ * moduli e, ricorsivamente, quelli importati staticamente (gli import dinamici restano fuori, si
+ * scaricano solo quando servono).
+ *
+ * @param {Manifest} manifest
+ * @param {Rotta} rotta
+ * @returns {Set<string>}
+ */
+function chiusuraStatica(manifest, { moduli, ingresso = CHIAVE_INGRESSO }) {
   const visitati = new Set()
-  const js = new Set()
-  const css = new Set()
-  const daVisitare = [CHIAVE_INGRESSO, ...moduli]
+  const daVisitare = [ingresso]
+  for (const modulo of moduli) {
+    const chiavi = chiaviDi(manifest, modulo)
+    daVisitare.push(...(chiavi.length > 0 ? chiavi : [modulo]))
+  }
 
   while (daVisitare.length > 0) {
     const chiave = daVisitare.pop()
@@ -41,12 +57,54 @@ export function fileNecessari(manifest, moduli) {
           "a sé (import dinamico diventato statico?). Aggiorna i moduli della rotta in budget.json."
       )
     }
-    if (voce.file.endsWith(".js")) js.add(voce.file)
-    for (const fileCss of voce.css ?? []) css.add(fileCss)
     for (const importato of voce.imports ?? []) daVisitare.push(importato)
   }
 
+  return visitati
+}
+
+/**
+ * File JS e CSS che il browser scarica per eseguire una rotta.
+ *
+ * @param {Manifest} manifest
+ * @param {Rotta} rotta
+ * @returns {{ js: string[], css: string[] }}
+ */
+export function fileNecessari(manifest, rotta) {
+  const js = new Set()
+  const css = new Set()
+  for (const chiave of chiusuraStatica(manifest, rotta)) {
+    const voce = manifest[chiave]
+    if (voce.file.endsWith(".js")) js.add(voce.file)
+    for (const fileCss of voce.css ?? []) css.add(fileCss)
+  }
   return { js: [...js].sort(), css: [...css].sort() }
+}
+
+/**
+ * Chunk vietati che una rotta importa staticamente, un messaggio per ognuno. Un nome che non esiste
+ * nella build è un errore: il divieto non controllerebbe più niente.
+ *
+ * @param {Manifest} manifest
+ * @param {Record<string, Rotta>} rotte
+ * @returns {string[]}
+ */
+export function chunkVietati(manifest, rotte) {
+  const trovati = []
+  for (const [nome, rotta] of Object.entries(rotte)) {
+    if (!rotta.vietati) continue
+    const chiusura = chiusuraStatica(manifest, rotta)
+    for (const vietato of rotta.vietati) {
+      const chiavi = chiaviDi(manifest, vietato)
+      if (chiavi.length === 0) {
+        throw new Error(
+          `Il chunk vietato "${vietato}" della rotta "${nome}" non è nel manifest di Vite: aggiorna vietati in budget.json.`
+        )
+      }
+      if (chiavi.some((chiave) => chiusura.has(chiave))) trovati.push(`${nome}: importa staticamente ${vietato}`)
+    }
+  }
+  return trovati
 }
 
 /**
@@ -68,15 +126,15 @@ function somma(file, misura) {
  * Dimensioni compresse (byte) del codice necessario a ogni rotta.
  *
  * @param {Manifest} manifest
- * @param {Record<string, string[]>} rotte nome della rotta -> moduli d'ingresso della rotta
+ * @param {Record<string, Rotta>} rotte
  * @param {(file: string) => Dimensioni} misura dimensioni gzip e brotli di un file della build
  * @returns {Record<string, MisuraRotta>}
  */
 export function misuraRotte(manifest, rotte, misura) {
   /** @type {Record<string, MisuraRotta>} */
   const misure = {}
-  for (const [nome, moduli] of Object.entries(rotte)) {
-    const { js, css } = fileNecessari(manifest, moduli)
+  for (const [nome, rotta] of Object.entries(rotte)) {
+    const { js, css } = fileNecessari(manifest, rotta)
     misure[nome] = { js: somma(js, misura), css: somma(css, misura) }
   }
   return misure
@@ -146,7 +204,7 @@ export function budgetDaMisure(misure, budget) {
       gzip: Math.ceil(d.gzip / KIB),
       brotli: Math.ceil(d.brotli / KIB)
     })
-    rotte[rotta] = { moduli: limiti.moduli, js: arrotonda(misura.js), css: arrotonda(misura.css) }
+    rotte[rotta] = { ...limiti, js: arrotonda(misura.js), css: arrotonda(misura.css) }
   }
   return { ...budget, rotte }
 }

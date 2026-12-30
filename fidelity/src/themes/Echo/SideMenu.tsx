@@ -3,6 +3,7 @@ import Lucide from "@/components/Base/Lucide";
 import clsx from "clsx";
 import { MouseEvent, useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { siApreInNuovaScheda } from "../../../lib/accessi/pagine";
 import SelettoreArea from "./SelettoreArea";
 import {
   areaDellaPagina,
@@ -202,6 +203,18 @@ function SideMenu({
             >
               {contenuto}
             </button>
+          </li>
+        );
+      }
+
+      // Un ambiente a sé (il sito web): il gestionale resta aperto dov'è
+      if (voce.pathname && !voce.disabled && siApreInNuovaScheda(voce.pathname)) {
+        return (
+          <li key={chiave}>
+            <Link to={voce.pathname} target="_blank" rel="noopener noreferrer" title={suggerimento} className={classi}>
+              {contenuto}
+              <Lucide icon="ExternalLink" className="side-menu__link__external" />
+            </Link>
           </li>
         );
       }

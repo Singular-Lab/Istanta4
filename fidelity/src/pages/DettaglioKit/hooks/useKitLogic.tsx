@@ -1,4 +1,5 @@
 import { useNotification } from "@/context/NotificationContext";
+import { rileggiSito } from "@/query/kitWeb";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useCallback } from "react";
@@ -107,6 +108,8 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       showNotification({ titolo: "Kit pubblicato con successo" }, { variant: "success" });
       revalidator.revalidate();
       invalidateFilesQuery();
+      // La pubblicazione porta il volantino sul sito delle offerte
+      void rileggiSito(queryClient);
     },
     onError: (error) => {
       console.error(error);

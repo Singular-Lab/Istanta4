@@ -9,6 +9,7 @@ import { DESIGN_KIT, FileItemKit, FileItemKitLog, ImportStorico, OggettoTipiDiEx
 import config from '../config';
 import { inUrlOlimpoRelativo, urlOlimpo, urlOlimpoPubblico } from '../utils/urlOlimpo';
 import { sequelize } from '../db';
+import type { IEdizioneWebService } from '../interfaces/IEdizioneWebService';
 import { IIstantaService } from '../interfaces/IIstantaService';
 import { IKitRuntimeService } from '../interfaces/IKitRuntimeService';
 import { IWebhookService } from '../interfaces/IWebhookService';
@@ -102,7 +103,8 @@ function mapRaccoglitoreFilesToFilesData(files: any[], newRuntimeId?: string): a
 export class KitRuntimeService implements IKitRuntimeService {
   constructor(
     private readonly istantaService: IIstantaService,
-    private readonly webhookService: IWebhookService
+    private readonly webhookService: IWebhookService,
+    private readonly edizioni?: IEdizioneWebService
   ) { }
 
   /** ──────────────── Retrieval ──────────────── */
@@ -1979,6 +1981,8 @@ export class KitRuntimeService implements IKitRuntimeService {
       } catch (error) {
         log.error(`Webhook KIT_PUBBLICATO non inviato per il kit ${idLavorazione}`, error);
       }
+      // Il sito web delle offerte viene per ultimo e nessuno lo aspetta: non lancia mai
+      void this.edizioni?.dopoPubblicazione(idLavorazione, req.session.id_utente as string);
       return result;
     } catch (error) {
       if (isAppError(error)) throw error;

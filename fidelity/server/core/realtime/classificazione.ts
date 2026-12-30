@@ -52,6 +52,8 @@ const POST_CHE_NON_CAMBIANO_DATI = new RegExp(
     // sostituzione non è confermata, che avvisa; un avviso a ogni parte farebbe rileggere le pagine
     // centinaia di volte
     'correzione-volantini/caricamenti',
+    // Regia del sito delle offerte: la prova della pagina a ogni modifica, niente si salva
+    'regia-web/kit/[^/]+/prova',
   ].join('|')})(?:/|$)`,
   'i'
 );
@@ -94,6 +96,11 @@ export function risorsaDi(percorso: string): string {
   const primo = segmenti.slice(inizio).find(segmento => !SEGMENTO_ID.test(segmento) && !segmento.startsWith(':'));
   return (primo ?? 'dati').toLowerCase();
 }
+
+/** Le risorse del sito web delle offerte: interessano le pagine aperte, non chi riceve i dati con i webhook. */
+const RISORSE_DEL_SITO = new Set(['sito-web', 'edizioni-web', 'regia-web']);
+
+export const isRisorsaDelSito = (risorsa: string): boolean => RISORSE_DEL_SITO.has(risorsa);
 
 /** L'identificativo del dato, se il percorso ne ha uno: l'ultimo segmento che e' un UUID o un numero. */
 export function idDi(percorso: string): string | null {

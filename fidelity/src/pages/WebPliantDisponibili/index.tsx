@@ -5,7 +5,7 @@ import { Link, useLoaderData, useRevalidator } from "react-router-dom";
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
 import ElencoDati from "@/components/Base/ElencoDati";
-import { Popover } from "@/components/Base/Headless";
+import { Dialog, Popover } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import Sezione from "@/components/Base/Sezione";
@@ -14,9 +14,14 @@ import EmptyState from "@/components/EmptyState";
 
 // Utilities and Types
 import withSessionCheck from "@/components/SessionChecker";
+import { useIndirizziSito } from "@/query/sitoWeb";
 import { formatData } from "@/utils/format";
+import { indirizzoSulServer } from "@/utils/indirizziServer";
 import { TIPO_PAGINA } from '../../../lib/enums';
+import { nomeDelVolantino, percorsoIndirizzo, testoPeriodo } from "../../../lib/sitoWeb/percorsi";
+import type { IndirizzoWeb } from "../../../lib/sitoWeb/tipi";
 import QRCodeViewer from '../../components/Base/QRCodeViewer';
+import QrIndirizzo from "../SitoWeb/QrIndirizzo";
 
 // Interfaces for Type Safety
 interface Workspace {
@@ -188,9 +193,88 @@ const ChannelCard: React.FC<{
   );
 };
 
+const nomeIndirizzo = ({ insegna, area }: IndirizzoWeb) => `${insegna.nome}, ${area.nome}`;
+
+/** Il volantino che l'indirizzo mostra oggi, con il periodo se il suo nome non lo dice già. */
+function testoVolantino({ volantino }: IndirizzoWeb): string {
+  if (!volantino) return "Nessuna offerta valida oggi";
+  const { nome, dal, al } = volantino;
+  return nome === nomeDelVolantino(null, dal, al) ? nome : `${nome}, ${testoPeriodo(dal, al)}`;
+}
+
+/** Gli indirizzi del nuovo sito: uno per insegna e area, sempre lo stesso quando cambia il volantino. */
+function IndirizziDelSito({ indirizzi }: { indirizzi: IndirizzoWeb[] }) {
+  // Aperto e contenuto sono separati: mentre la finestra si chiude il QR non sparisce
+  const [aperto, setAperto] = useState(false);
+  const [scelto, setScelto] = useState<IndirizzoWeb | null>(null);
+
+  if (!indirizzi.length) {
+    return (
+      <EmptyState
+        compatta
+        icon="Globe"
+        title="Nessun indirizzo"
+        description="Gli indirizzi del sito nascono dalle combinazioni di canale e area attive."
+      />
+    );
+  }
+
+  return (
+    <>
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {indirizzi.map((indirizzo) => (
+          <li key={indirizzo.id} className="flex flex-col gap-4 rounded-card border border-slate-200 bg-white p-4">
+            <h2 className="title-card">{nomeIndirizzo(indirizzo)}</h2>
+            <ElencoDati
+              voci={[
+                { etichetta: "Oggi", valore: testoVolantino(indirizzo) },
+                {
+                  etichetta: "Indirizzo",
+                  valore: (
+                    <a
+                      href={indirizzo.url ?? indirizzoSulServer(percorsoIndirizzo(indirizzo.percorso))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline [overflow-wrap:anywhere]"
+                    >
+                      {indirizzo.url ?? percorsoIndirizzo(indirizzo.percorso)}
+                    </a>
+                  ),
+                },
+              ]}
+            />
+            <Button
+              type="button"
+              variant="outline-secondary"
+              size="sm"
+              className="mt-auto self-start"
+              aria-label={`Mostra il QR di ${nomeIndirizzo(indirizzo)}`}
+              onClick={() => {
+                setScelto(indirizzo);
+                setAperto(true);
+              }}
+            >
+              <Lucide icon="QrCode" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+              Mostra il QR
+            </Button>
+          </li>
+        ))}
+      </ul>
+
+      <Dialog centered open={aperto} onClose={() => setAperto(false)}>
+        <Dialog.Panel>
+          <Dialog.Title onChiudi={() => setAperto(false)}>QR di {scelto && nomeIndirizzo(scelto)}</Dialog.Title>
+          <div className="p-5">{scelto && <QrIndirizzo url={scelto.url} nome={nomeIndirizzo(scelto)} />}</div>
+        </Dialog.Panel>
+      </Dialog>
+    </>
+  );
+}
+
 function Main() {
   const [daterange, setDaterange] = useState("");
   const { allData } = useLoaderData() as { allData: ChannelItem[] };
+  const { data: sito } = useIndirizziSito();
 
   // Stato per gestire il QR code viewer
   const qrCodeDataRef = useRef<{
@@ -219,6 +303,19 @@ function Main() {
     setIsQRCodeOpen(false);
   };
 
+
+  if (sito?.fase === "in-linea") {
+    return (
+      <Pagina
+        titolo="Webpliant disponibili"
+        descrizione="Gli indirizzi del sito delle offerte, uno per insegna e area: restano gli stessi quando cambia il volantino."
+      >
+        <Sezione aria-label="Indirizzi del sito">
+          <IndirizziDelSito indirizzi={sito.indirizzi} />
+        </Sezione>
+      </Pagina>
+    );
+  }
 
   return (
     <Pagina titolo="Webpliant disponibili" descrizione="Gestione Webpliant disponibili">

@@ -1,9 +1,11 @@
 import { Request, Response } from 'express';
 import 'express-session';
 import { CATEGORIA_ATTIVITA, HttpStatusCode, TIPO_ATTIVITA } from '../../../lib/enums';
-import { ExternalApiError } from '../../../lib/errors';
+import { BusinessError, ExternalApiError, NotFoundError } from '../../../lib/errors';
 import { DataWebPliant } from '../../../lib/types';
 import { dataConsultazioneConsentita, puoConfigurareWebpliant } from '../accessi/consultazioneWebpliant';
+import { gdoDelSito } from '../accessi/gdoAnagrafica';
+import { clienteDaMostrare, soloDelCliente, stessaGdo } from '../accessi/soloCliente';
 import { BaseController } from '../base/BaseController';
 import { IGdoService } from '../interfaces/IGdoService';
 import { IWebPliantService } from '../interfaces/IWebPliantService';
@@ -13,9 +15,20 @@ import { inviaFormDataAOlimpo } from '../http/olimpo';
 import { jsonGrande } from '../middleware/jsonGrande';
 import { log } from '../logger';
 import { permissionGuard } from '../middleware/permissionGuard';
+import { Canale } from '../models/canali';
 import { GDO } from '../models/gdo';
+import { WorkspaceWebpliant } from '../models/workspace_webpliant';
+import { areeDellaGdo } from '../services/areaCanaleDelWorkspace';
+import { sitoInLinea } from '../services/sitoWeb/interruttore';
 import { ServerUtils } from '../utils/ServerUtils';
 import { urlOlimpo } from '../utils/urlOlimpo';
+
+/** Cio' che serve del dato massivo per sapere di quale GDO e' una voce. */
+interface VoceDatoMassivo {
+  idArea: string;
+  idCanale: string;
+  workspaceApplicabili: Array<{ idGDO: string }>;
+}
 
 export class WebPliantController extends BaseController {
 
@@ -45,8 +58,37 @@ export class WebPliantController extends BaseController {
     this.router.put('/getCampiDaRaggruppamento', authMiddleware, permissionGuard('webpliant.visualizza'), this.getCampiDaRaggruppamento.bind(this));
   }
 
+  /**
+   * Un'installazione con un cliente scrive solo i suoi workspace, e solo finche' il sito web delle offerte
+   * non e' in linea. Il controllo sta qui e non solo nelle pagine: il salvataggio ricrea anche una riga
+   * cancellata, e un editor rimasto aperto salverebbe ancora. La GDO del workspace e' quella salvata, non
+   * quella del corpo. Restituisce la GDO del cliente, null se per la richiesta vale tutto come senza cliente.
+   */
+  private async clienteCheScrive(req: Request, res: Response, idWorkspace: unknown): Promise<string | null> {
+    const cliente = await clienteDaMostrare(res);
+    if (!cliente) return null;
+
+    await gdoDelSito(req, res, req.body?.idGDO);
+    const salvati = idWorkspace
+      ? await WorkspaceWebpliant.findAll({ where: { id: idWorkspace as string }, attributes: ['id_gdo'], raw: true })
+      : [];
+    if (salvati.some(({ id_gdo }) => !stessaGdo(id_gdo, cliente))) {
+      throw new NotFoundError({ message: 'Workspace non trovato', entityType: 'Workspace', entityId: String(idWorkspace) });
+    }
+
+    if (await sitoInLinea(cliente)) {
+      throw new BusinessError({
+        message: 'Il nuovo sito delle offerte è in linea: i workspace WebPliant sono in sola lettura.',
+        rule: 'workspace_in_sola_lettura',
+      });
+    }
+    return cliente;
+  }
+
   private async aggiungiWorkspaceWebPliant(req: Request, res: Response): Promise<void> {
     try {
+      const cliente = await this.clienteCheScrive(req, res, req.body.idWorkspaceOrigine);
+      if (cliente) req.body.idGDO = cliente;
       if (req.body.idGDO == undefined) {
         //FIXME: da rimuovere al più presto che crea problemi enormi al funzionamento della struttura
         const gdo = (await GDO.findAll())[0];
@@ -65,6 +107,7 @@ export class WebPliantController extends BaseController {
 
   private async eliminaWorkspaceWebPliant(req: Request, res: Response): Promise<void> {
     try {
+      await this.clienteCheScrive(req, res, req.query.id);
       const result = await this.webPliantService.eliminaWorkspaceWebPliant(req.query.id as string);
       this.sendResponse(res, HttpStatusCode.OK, result);
     } catch (error) {
@@ -87,7 +130,7 @@ export class WebPliantController extends BaseController {
 
   private async getAllWorkspace(_req: Request, res: Response): Promise<void> {
     try {
-      const result = await this.webPliantService.getAllWorkspaceWebPliant();
+      const result = await soloDelCliente(res, await this.webPliantService.getAllWorkspaceWebPliant(), workspace => workspace.idGDO);
       this.sendResponse(res, HttpStatusCode.OK, result);
     } catch (error) {
       this.handleError(res, error as Error);
@@ -162,10 +205,26 @@ export class WebPliantController extends BaseController {
   private async datoMassivoPerWebPliant(_req: Request, res: Response): Promise<void> {
     try {
       const result = await this.webPliantService.getDatoMassivoPerWebPliant();
-      this.sendResponse(res, HttpStatusCode.OK, result);
+      const cliente = await clienteDaMostrare(res);
+      this.sendResponse(res, HttpStatusCode.OK, cliente ? await this.vociDelCliente(result, cliente) : result);
     } catch (error) {
       this.handleError(res, error as Error);
     }
+  }
+
+  /**
+   * Le voci non portano la GDO: e' quella dell'area, confermata dal canale. Il filtro sta qui e non nel
+   * servizio, che da' lo stesso dato anche alle promozioni in corso.
+   */
+  private async vociDelCliente(voci: VoceDatoMassivo[], cliente: string): Promise<VoceDatoMassivo[]> {
+    const [aree, canali] = await Promise.all([
+      areeDellaGdo(cliente),
+      Canale.findAll({ where: { id_gdo_canali: cliente }, attributes: ['id_canali'], raw: true }),
+    ]);
+    const idCanali = canali.map(canale => canale.id_canali);
+    return voci
+      .filter(voce => aree.includes(voce.idArea) && idCanali.includes(voce.idCanale))
+      .map(voce => ({ ...voce, workspaceApplicabili: voce.workspaceApplicabili.filter(workspace => stessaGdo(workspace.idGDO, cliente)) }));
   }
 
   private async salvaWorkspaceWebpliant(req: Request, res: Response): Promise<void> {
@@ -178,6 +237,8 @@ export class WebPliantController extends BaseController {
 
   private async salvaWorkspaceConMateriali(req: Request, res: Response): Promise<void> {
     const workspace = req.body as DataWebPliant;
+    const cliente = await this.clienteCheScrive(req, res, workspace.idWorkspace);
+    if (cliente) workspace.idGDO = cliente;
     // Spec gestione-file-caricati: i caricamenti su Olimpo portano il passaporto dell'utente (anche il
     // video, che Olimpo accetta solo con il passaporto)
     const autorizzazioneOlimpo = ServerUtils.autorizzazioneOlimpoAlBisogno(req);

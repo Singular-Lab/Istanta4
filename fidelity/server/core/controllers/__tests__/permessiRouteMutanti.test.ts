@@ -10,9 +10,9 @@ vi.mock('../../middleware/authMiddleware', () => ({
   integrationAuthMiddleware: passa,
 }));
 
-// Nessun permesso: la risposta dice quale permesso la route ha chiesto
+// Nessun permesso: la risposta dice quale permesso la route ha chiesto, o quali quando ne basta uno
 vi.mock('../../middleware/permissionGuard', () => ({
-  permissionGuard: (codice: string) => (_req: any, res: any) => res.status(403).json({ codice }),
+  permissionGuard: (codice: string | string[]) => (_req: any, res: any) => res.status(403).json({ codice }),
 }));
 
 vi.mock('../../logger', () => ({
@@ -22,13 +22,19 @@ vi.mock('../../logger', () => ({
 import { AnalisiPuntoVenditaController } from '../AnalisiPuntoVenditaController';
 import { CorrezioneVolantinoController } from '../CorrezioneVolantinoController';
 import { DisplayContextController } from '../DisplayContextController';
+import { EdizioneWebController } from '../EdizioneWebController';
 import { ImpostazioniGdoController } from '../ImpostazioniGdoController';
 import { IstantaController } from '../IstantaController';
 import { KitRuntimeController } from '../KitRuntimeController';
 import { PromoController } from '../PromoController';
 import { PuntoVenditaController } from '../PuntoVenditaController';
+import { RegiaController } from '../RegiaController';
+import { SitoWebController } from '../SitoWebController';
 import { StoriaPuntoVenditaController } from '../StoriaPuntoVenditaController';
 import type { IAnalisiPuntoVenditaService } from '../../interfaces/IAnalisiPuntoVenditaService';
+import type { IEdizioneWebService } from '../../interfaces/IEdizioneWebService';
+import type { IRegiaService } from '../../interfaces/IRegiaService';
+import type { ISitoWebService } from '../../interfaces/ISitoWebService';
 import type { IStoriaPuntoVenditaService } from '../../interfaces/IStoriaPuntoVenditaService';
 import type { IImpostazioniGdoService } from '../../interfaces/IImpostazioniGdoService';
 import type { CorrezioneVolantinoService } from '../../services/CorrezioneVolantinoService';
@@ -51,11 +57,14 @@ function createApp() {
   new AnalisiPuntoVenditaController({} as IAnalisiPuntoVenditaService, {} as IStoriaPuntoVenditaService).registerRoutes(app);
   new ImpostazioniGdoController({} as IImpostazioniGdoService).registerRoutes(app);
   new CorrezioneVolantinoController({} as CorrezioneVolantinoService, vi.fn()).registerRoutes(app);
+  new EdizioneWebController({} as IEdizioneWebService).registerRoutes(app);
+  new SitoWebController({} as ISitoWebService).registerRoutes(app);
+  new RegiaController({} as IRegiaService).registerRoutes(app);
   return app;
 }
 
 describe('permessi sulle route che modificano dati', () => {
-  const casi: Array<[string, 'get' | 'post' | 'put' | 'patch' | 'delete', string, string]> = [
+  const casi: Array<[string, 'get' | 'post' | 'put' | 'patch' | 'delete', string, string | string[]]> = [
     // Solo il Superadmin: caricare i tracciati non basta per eliminarli
     ['cancellazione di un tracciato', 'delete', '/api/tracciati/t1', 'sistema.elimina_tracciati'],
     ['salvataggio del layout del menabo', 'put', '/api/promo/p1/menabo-layout', 'promo.modifica'],
@@ -106,6 +115,21 @@ describe('permessi sulle route che modificano dati', () => {
     ['stato del caricamento del PDF', 'get', '/api/correzione-volantini/caricamenti/c1', 'sistema.correggi_volantini'],
     ['parte del PDF', 'post', '/api/correzione-volantini/caricamenti/c1/parti/0', 'sistema.correggi_volantini'],
     ['invio del PDF a Olimpo', 'post', '/api/correzione-volantini/caricamenti/c1/completa', 'sistema.correggi_volantini'],
+    // Sito web delle offerte (TASK-3e8eea81)
+    ['aggiornamento del sito da un kit', 'post', '/api/edizioni-web/kit/k1/aggiorna', 'kit_runtime.pubblica'],
+    ['aggiornamento del sito da piu\' kit', 'post', '/api/edizioni-web/aggiorna', 'kit_runtime.pubblica'],
+    ['impostazioni del sito', 'put', '/api/sito-web/impostazioni', 'impostazioni.modifica_generali'],
+    ['stile del sito', 'put', '/api/sito-web/stile', 'impostazioni.modifica_generali'],
+    ['immagine caricata per il sito', 'post', '/api/sito-web/immagini', ['webpliant.cura_sito', 'impostazioni.modifica_generali']],
+    ['indirizzo di un\'insegna e un\'area', 'put', '/api/sito-web/indirizzi/i1', 'impostazioni.modifica_generali'],
+    ['volantino sul sito', 'patch', '/api/sito-web/volantini/k1', 'webpliant.cura_sito'],
+    ['ritocchi di un volantino', 'put', '/api/sito-web/volantini/k1/ritocchi', 'webpliant.cura_sito'],
+    ['bozza della regia', 'put', '/api/regia-web/kit/k1/bozza', 'webpliant.cura_sito'],
+    ['pubblicazione della regia', 'post', '/api/regia-web/kit/k1/pubblica', 'webpliant.cura_sito'],
+    ['ripristino della regia', 'post', '/api/regia-web/kit/k1/ripristina', 'webpliant.cura_sito'],
+    ['prova della regia', 'post', '/api/regia-web/kit/k1/prova', 'webpliant.cura_sito'],
+    ['grafica scelta sulla copertina', 'post', '/api/regia-web/kit/k1/grafica', 'webpliant.cura_sito'],
+    ['nuova lettura del volantino', 'post', '/api/regia-web/kit/k1/rileggi', 'webpliant.cura_sito'],
     ['annullamento del caricamento del PDF', 'delete', '/api/correzione-volantini/caricamenti/c1', 'sistema.correggi_volantini'],
   ];
 
@@ -113,7 +137,7 @@ describe('permessi sulle route che modificano dati', () => {
     const res = await request(createApp())[metodo](url).send({});
 
     expect(res.status).toBe(403);
-    expect(res.body.codice).toBe(permesso);
+    expect(res.body.codice).toEqual(permesso);
   });
 
   // Prima aperti a ogni utente autenticato: ora ogni funzione ha il suo permesso (spec ruoli-permessi)

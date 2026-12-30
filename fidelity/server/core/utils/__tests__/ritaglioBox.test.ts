@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CacheConsultazione } from '../../services/cacheConsultazione';
 import {
-  DURATA_CACHE_RITAGLIO_SECONDI, LATO_RITAGLIO_GRANDE, LATO_RITAGLIO_PICCOLO, PESO_MASSIMO_RITAGLIO, chiaveCacheRitaglio, indirizzoRitaglio,
-  ritaglioDelBox, ritaglioRicordato, urlRitaglio, type LettoreRitaglio, type RichiestaRitaglio,
+  DURATA_CACHE_RITAGLIO_GRANDE_SECONDI, DURATA_CACHE_RITAGLIO_SECONDI, LATO_RITAGLIO_GRANDE, LATO_RITAGLIO_PICCOLO, PESO_MASSIMO_RITAGLIO,
+  PESO_MASSIMO_RITAGLIO_GRANDE, chiaveCacheRitaglio, indirizzoRitaglio, ritaglioDallaCache, ritaglioDelBox, ritaglioRicordato, urlRitaglio, type LettoreRitaglio, type RichiestaRitaglio,
 } from '../ritaglioBox';
 
 // Il box ritagliato dalla pagina del volantino: lo ritaglia Olimpo, Fidelity passa l'indirizzo dal suo proxy
@@ -179,5 +179,54 @@ describe('ritaglioRicordato', () => {
     expect(await ritaglioRicordato({ ...RICHIESTA, pagina: 0 }, 'http://olimpo', { leggi: leggiCache, scrivi: vi.fn() } as unknown as CacheConsultazione, leggi)).toBeNull();
     expect(leggiCache).not.toHaveBeenCalled();
     expect(leggi).not.toHaveBeenCalled();
+  });
+});
+
+// Il sito delle offerte chiede anche il ritaglio grande: il piccolo, senza dire il lato, resta com'era
+describe('ritaglio grande', () => {
+  const RITAGLIO = `data:image/jpeg;base64,${JPEG.toString('base64')}`;
+  const cacheFinta = () => {
+    const valori = new Map<string, unknown>();
+    const scritture: [string, number][] = [];
+    const cache: CacheConsultazione = {
+      async leggi<T>(chiave: string) { return (valori.get(chiave) ?? null) as T | null; },
+      async scrivi(chiave, valore, secondi) { valori.set(chiave, valore); scritture.push([chiave, secondi]); },
+    };
+    return { cache, scritture };
+  };
+
+  it('chiede a Olimpo il lato grande; senza lato resta 240', async () => {
+    const leggi = lettore(risposta());
+    await ritaglioDelBox(RICHIESTA, 'http://olimpo', leggi, LATO_RITAGLIO_GRANDE);
+    await ritaglioDelBox(RICHIESTA, 'http://olimpo', leggi);
+
+    expect(leggi.mock.calls.map(([indirizzo]) => new URL(indirizzo).searchParams.get('lato'))).toEqual(['1200', '240']);
+  });
+
+  it('ha un limite di peso suo', async () => {
+    const pesante = (byte: number) => lettore(risposta({ contenuto: Buffer.alloc(byte, 1) }));
+    const grande = (byte: number) => ritaglioDelBox(RICHIESTA, 'http://olimpo', pesante(byte), LATO_RITAGLIO_GRANDE);
+
+    expect(await grande(PESO_MASSIMO_RITAGLIO + 1)).not.toBeNull();
+    expect(await grande(PESO_MASSIMO_RITAGLIO_GRANDE + 1)).toBeNull();
+    expect(await ritaglioDelBox(RICHIESTA, 'http://olimpo', pesante(PESO_MASSIMO_RITAGLIO + 1))).toBeNull();
+  });
+
+  it('in cache ha un\'altra chiave e dura meno, e dice se si puo\' conservare', async () => {
+    const { cache, scritture } = cacheFinta();
+    const leggi = lettore(risposta());
+
+    expect(await ritaglioDallaCache(RICHIESTA, 'http://olimpo', cache, LATO_RITAGLIO_PICCOLO, leggi)).toEqual({ immagine: RITAGLIO, conservabile: true });
+    expect(await ritaglioDallaCache(RICHIESTA, 'http://olimpo', cache, LATO_RITAGLIO_GRANDE, leggi)).toEqual({ immagine: RITAGLIO, conservabile: true });
+    await new Promise(fatto => setTimeout(fatto, 0));
+    expect(chiaveCacheRitaglio(RICHIESTA, LATO_RITAGLIO_GRANDE)).toBe(`api-gdo:ritaglio:1200:${PDF}:3:0.1,0.2,0.3,0.25:0.707071`);
+    expect(scritture).toEqual([
+      [chiaveCacheRitaglio(RICHIESTA), DURATA_CACHE_RITAGLIO_SECONDI], [chiaveCacheRitaglio(RICHIESTA, LATO_RITAGLIO_GRANDE), DURATA_CACHE_RITAGLIO_GRANDE_SECONDI],
+    ]);
+
+    // Dalla cache, senza chiedere a Olimpo
+    expect(await ritaglioDallaCache(RICHIESTA, 'http://olimpo', cache, LATO_RITAGLIO_GRANDE, leggi)).toEqual({ immagine: RITAGLIO, conservabile: true });
+    expect(leggi).toHaveBeenCalledTimes(2);
+    expect(await ritaglioDallaCache(SENZA_PROPORZIONE, 'http://olimpo', cache, LATO_RITAGLIO_GRANDE, lettore(risposta({ conservabile: false })))).toMatchObject({ conservabile: false });
   });
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { QueryTypes, Transaction } from 'sequelize';
-import { aggiungiVoceCalendario, aggiungiVocePianificazione } from '../../../lib/accessi/menuCalendario';
+import { aggiungiVoceCalendario, aggiungiVocePianificazione, aggiungiVoceSitoWeb } from '../../../lib/accessi/menuCalendario';
 import { SCRIPT_DATI, TABELLA_SCRIPT_DATI } from '../db/migrazioni/scriptDati';
 import { sequelize } from '../db/SequelizeConnector';
 import { log } from '../logger';
@@ -117,6 +117,13 @@ const PIANIFICAZIONE: VoceDaMigrare = {
   descrizione: 'Pianificazione promo aggiunta dopo Avanzamento produzione',
 };
 
+const SITO_WEB: VoceDaMigrare = {
+  script: SCRIPT_DATI.menuSitoWeb,
+  lock: 'migrazione_menu_sito_web',
+  aggiungi: aggiungiVoceSitoWeb,
+  descrizione: 'Sito web aggiunta dopo Aree e Canali o una voce WebPliant',
+};
+
 /**
  * Aggiunge la voce 'Calendario promo' subito dopo 'Storico volantini' o, in mancanza, dopo
  * 'Volantini storico' in ogni menu salvato che ha una delle due voci, Superadmin compreso.
@@ -130,3 +137,10 @@ export const migraMenuCalendario = (fonte: FonteMenuCalendario = fonteDb(CALENDA
  */
 export const migraMenuPianificazione = (fonte: FonteMenuCalendario = fonteDb(PIANIFICAZIONE), nuovoId: () => string = () => randomUUID()) =>
   migraVoce(PIANIFICAZIONE, fonte, nuovoId);
+
+/**
+ * Aggiunge la voce 'Sito web' subito dopo 'Aree e Canali' o, in mancanza, dopo una voce WebPliant in
+ * ogni menu salvato che ne ha una, Superadmin compreso. Non concede il permesso della pagina.
+ */
+export const migraMenuSitoWeb = (fonte: FonteMenuCalendario = fonteDb(SITO_WEB), nuovoId: () => string = () => randomUUID()) =>
+  migraVoce(SITO_WEB, fonte, nuovoId);

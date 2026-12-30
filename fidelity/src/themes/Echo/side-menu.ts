@@ -71,7 +71,9 @@ const nestedMenu = (menu: ElementoMenu[], location: Location) => {
         ((location.forceActiveMenu !== undefined &&
           menuItem.pathname === location.forceActiveMenu) ||
           (location.forceActiveMenu === undefined &&
-            menuItem.pathname === location.pathname + location.search) ||
+            // Con una scheda o un filtro nell'indirizzo (?scheda=) la pagina resta quella della voce
+            (menuItem.pathname === location.pathname ||
+              menuItem.pathname === location.pathname + location.search)) ||
           (menuItem.subMenu && findActiveMenu(menuItem.subMenu, location))) &&
         !menuItem.ignore;
 

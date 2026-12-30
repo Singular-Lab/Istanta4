@@ -164,6 +164,19 @@ describe("SideMenu", () => {
     expect(contenitore.querySelector('[data-testid="percorso"]')!.textContent).toBe("/home");
   });
 
+  it("il sito web, un ambiente a sé, si apre in un'altra scheda; disattivato non si apre", () => {
+    const sito: Menu = { icon: "Globe", title: "Sito web", pathname: "/sito-web" };
+    apri("/home", [sito]);
+    expect(voceMenu("Sito web").getAttribute("href")).toBe("/sito-web");
+    expect(voceMenu("Sito web").getAttribute("target")).toBe("_blank");
+    expect(voceMenu("Sito web").querySelector(".side-menu__link__external")).not.toBeNull();
+
+    apri("/home?disattivata", [{ ...sito, disabled: true }]);
+    expect(voceMenu("Sito web").getAttribute("target")).toBeNull();
+    clic(voceMenu("Sito web"));
+    expect(percorso()).toBe("/home");
+  });
+
   it("un menu senza sezioni mostra tutte le voci senza selettore dell'area", () => {
     apri("/home");
 
@@ -405,6 +418,14 @@ describe("SideMenu ad area attiva", () => {
     expect(seleziona).toHaveBeenCalledWith("/promozioni/storico");
     expect(percorso()).toBe("/promozioni/in-corso");
     expect(vocePagina()!.textContent).toContain("Promozioni in corso");
+  });
+
+  it("con onSeleziona anche il sito web si sceglie soltanto", () => {
+    const seleziona = vi.fn();
+    apri("/home", [{ icon: "Globe", title: "Sito web", pathname: "/sito-web" }], { onSeleziona: seleziona });
+
+    clic(voceMenu("Sito web"));
+    expect(seleziona).toHaveBeenCalledWith("/sito-web");
   });
 
   it("con onSeleziona funziona anche fuori dal router e dal layout", () => {

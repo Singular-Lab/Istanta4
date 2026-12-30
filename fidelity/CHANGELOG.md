@@ -5,6 +5,7 @@ task T8 in corso (la versione in `package.json` resta 2.18.002). T1–T8 sono i 
 Fidelity del 2026-10-28. Nessun commit I20-… del periodo tocca `fidelity/`.
 
 ### Sicurezza
+- **`tar` 8.2.3** (TASK-3e8eea81): da 8.0.4, per GHSA-q6pp-gp3x-fc7h e GHSA-qxp6-2fh7-hvwj. Solo `yarn.lock`.
 - **Credenziali fuori dai log** (T1, PR #322): `registerUser` non scrive più nel log il corpo della richiesta, che conteneva la password, e il logger sostituisce con `[REDACTED]` i valori delle chiavi riservate (password, secret, token, api key, authorization, cookie, private key) in qualunque oggetto registrato.
 - **Token CSRF** (T1, PR #322): il segreto viene da `CSRF_SECRET` o, se manca, da `SESSION_SECRET`, mai più da un valore fisso nel codice; firme e token si confrontano a tempo costante. `/api/external` non è più esente in blocco: le sue route a sessione (chiavi API, statistiche, template) seguono la regola comune.
 - **Data di consultazione di WebPliant** (T1, PR #322): una data diversa da oggi vale solo per chi ha `webpliant.configura` (`server/core/accessi/consultazioneWebpliant.ts`); il pubblico vede ciò che è visibile oggi.
@@ -52,6 +53,16 @@ Fidelity del 2026-10-28. Nessun commit I20-… del periodo tocca `fidelity/`.
   - ne compaiono al massimo tre insieme, le altre in coda;
   - il tempo si ferma sotto il puntatore;
   - nuova API strutturata `notifica.errore(titolo, dettaglio)` (anche `successo`, `avviso`, `info`); `showNotification` resta compatibile e ignora `position` e `animation`.
+- **Sito web delle offerte** (TASK-3e8eea81):
+  - `/offerte` pubblico, generato dal volantino già impaginato: un indirizzo stabile per insegna e area e uno per punto vendita, con il loro QR, volantino sfogliabile, ricerca, lista della spesa nel browser, `robots.txt` e `sitemap.xml`;
+  - **si riveste a ogni volantino**: titolo, colori, capitoli e testate si leggono dal PDF, la forma della pagina viene dalle meccaniche; prezzi, nomi e foto arrivano sempre e solo dalle referenze. Se il titolo non è certo c'è la copertina stampata finché qualcuno lo conferma, una volta per tutte le aree;
+  - il sito legge solo l'edizione salvata alla pubblicazione del kit o con "Metti online" e "Aggiorna il sito", dopo il confronto e i controlli del kit; una riesportazione non lo cambia da sola;
+  - pagina interna `/sito-web` con la **Regia** (linea del tempo delle promozioni, veste letta e corretta, capitoli da ordinare, rinominare e nascondere, blocchi della GDO, chi vede cosa e quando, messaggi pronti, bozza e pubblicazione), volantini e ritocchi, insegna, indirizzi e QR, impostazioni;
+  - `/sito-web` è un ambiente a parte: si apre in una scheda del browser, senza menu e intestazione del gestionale, con la sua barra e il ritorno a Istanta Web Platform; nella Regia la pagina occupa quasi tutto lo schermo, e strumenti e linea del tempo si possono nascondere;
+  - permesso `webpliant.cura_sito`, all'inizio solo del Superadmin;
+  - spento finché non si scelgono referente e data di avvio, e solo per la GDO del cliente dell'installazione; la Regia si apre anche prima, con l'avviso che i clienti non vedono niente, e quello che si pubblica vale dalla data di avvio;
+  - lettura dei PDF in un lavoro periodico del worker 1, fuori dai flussi dei kit, con due rotte nuove di Olimpo (`/veste/elementiPagina`, `/veste/estrattoPagina`): con un Olimpo non aggiornato il sito resta completo, con la copertina stampata al posto del titolo;
+  - migrazioni `0033` e `0034`, servizi in `server/core/services/sitoWeb`, pagine in `server/core/sitoPubblico` e `src/sito`, contratto in `lib/sitoWeb`. Vedi "Sito web delle offerte" nel README.
 
 ### Modificato
 - **Aspetto dei componenti base** (TASK-fec9a32f):
@@ -88,6 +99,10 @@ Fidelity del 2026-10-28. Nessun commit I20-… del periodo tocca `fidelity/`.
 - **Analytics del plugin** (T8): quando la pagina si nasconde gli eventi partono sul WebSocket; tolto l'invio con `sendBeacon` verso `/api/plugin-analytics/beacon`, che il server non ha.
 - **Stile del codice** (T8): corrette in automatico le violazioni di `prefer-template` e `object-shorthand`, tolte da `eslint-suppressions.json` le soppressioni non più necessarie; baseline dello strict a 120 errori.
 - **Documentazione** (T8): `README.md` allineato al codice (versione, servizio AI, niente SSR, Vite 8, cluster e Socket.IO, dependency injection, job pianificati, build, plugin, cartella `config/`); `PRIMO_AVVIO_TEST.md` aggiornato a migrazioni e PostgreSQL sull'host; `docs/RBAC_MODELLO.md` riscritto sul modello per aree; `docs/AGENZIA_LIB_POLICY_V2.md` riscritto sull'implementazione CoopFI attuale.
+- **WebPliant con il sito delle offerte in linea** (TASK-3e8eea81): i workspace restano in sola lettura, `/webpliant/volantino` rimanda al nuovo indirizzo per le insegne e le aree che hanno avuto un volantino sul sito e la notifica `RICHIESTA_WEBPLIANT` diventa "Sito web da aggiornare". A sito spento non cambia niente.
+- **Solo la GDO del cliente** (TASK-3e8eea81): con un cliente nell'installazione (`CLIENT_ID`) gli elenchi di GDO, permessi, WhatsApp, workspace WebPliant, aree e canali mostrano solo la sua, anche al Superadmin e anche a sito spento; le chiamate di servizio ricevono le risposte di sempre.
+- **Menu laterale** (TASK-3e8eea81): la voce della pagina resta evidenziata anche con una scheda o un filtro nell'indirizzo.
+- **Budget del bundle** (TASK-3e8eea81): misura anche il secondo ingresso Vite, quello del sito, e ferma i chunk dell'applicazione che ci finissero dentro.
 
 ### Corretto
 - **Vista POP** (TASK-02c6209c):
@@ -118,6 +133,7 @@ Fidelity del 2026-10-28. Nessun commit I20-… del periodo tocca `fidelity/`.
 - **Codice morto del client** (T8): 14 hook di `query.tsx`, 3 loader, `TinySlider`, `LoadingIcon`, export ed enum inutilizzati, `wrapRateLimitError` e 3 asset.
 - **Unione dei file nell'ordine di stampa** (T8): nel dettaglio kit dell'ordine di stampa niente più selezione dei file, controllo dei file uguali e unione, che chiamavano `/mergeFiles` (501).
 - **Sezione Webhook del setup WhatsApp** (T8): nascosta, perché indicava un indirizzo `/api/webhook/whatsapp/:id` che il server non riceve; il Verify Token resta.
+- **`JSXToHtml`** (TASK-3e8eea81): tolto da `src/utils/helper.ts`, senza chiamanti.
 
 ## [2.18.002] - 2026-10-22
 

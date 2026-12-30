@@ -17,6 +17,8 @@ import { Auth } from './models/auth.model';
 import { Materiali } from './models/materiali.model';
 import { PrivateSession } from './models/private_session.model';
 import { Video } from './models/video.model';
+import { VesteController } from './veste/veste.controller';
+import { VesteService } from './veste/veste.service';
 import { WebsocketGateway } from './websocket/websocket.getaway';
 import { MigrazioniService } from './db/migrazioni/migrazioni.service';
 
@@ -42,9 +44,9 @@ import { MigrazioniService } from './db/migrazioni/migrazioni.service';
     AuthModule,
     forwardRef(() => FtpModule), // Utilizza forwardRef per evitare la dipendenza circolare
   ],
-  controllers: [OlimpoController, MaterialiController, ImpostazioniController],
+  controllers: [OlimpoController, MaterialiController, ImpostazioniController, VesteController],
   // MigrazioniService applica le migrazioni del database all'avvio, prima che Olimpo accetti richieste
-  providers: [MigrazioniService, MaterialiService, OlimpoService, ImpostazioniService, WebsocketGateway, {
+  providers: [MigrazioniService, MaterialiService, OlimpoService, ImpostazioniService, VesteService, WebsocketGateway, {
     provide: 'WS_SERVER',
     useFactory: (gateway: WebsocketGateway) => gateway.server,
     inject: [WebsocketGateway],

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { paginaAnteprimaKit } from '../../sitoWeb/percorsi';
 import { CodicePermesso, PERMESSI } from '../catalogo';
-import { PAGINE, VOCI_DI_MENU, normalizzaPercorso, paginaPer, puoAprirePagina, sezioneDiPercorso, voceDiMenuPer } from '../pagine';
+import { PAGINE, VOCI_DI_MENU, normalizzaPercorso, paginaPer, puoAprirePagina, sezioneDiPercorso, siApreInNuovaScheda, voceDiMenuPer } from '../pagine';
 import { SEZIONI } from '../sezioni';
 
 const con = (...codici: CodicePermesso[]) => {
@@ -79,6 +80,16 @@ describe('puoAprirePagina', () => {
     expect(paginaPer('/webliant/impostazioni-webpliant/configurazione-webpliant')).toBeUndefined();
   });
 
+  it('Sito web chiede di curare il sito, l\'anteprima di un kit di vedere i kit', () => {
+    const pagine = ['/sito-web', paginaAnteprimaKit('un-kit')];
+    const cura = con(PERMESSI.WEBPLIANT.VISUALIZZA, PERMESSI.WEBPLIANT.CURA_SITO);
+    expect(pagine.map(p => puoAprirePagina(p, cura))).toEqual([true, false]);
+
+    // Ne' chi configura il vecchio WebPliant ne' chi vede i kit apre la pagina
+    const altri = con(PERMESSI.WEBPLIANT.VISUALIZZA, PERMESSI.WEBPLIANT.CONFIGURA, PERMESSI.KIT_RUNTIME.VISUALIZZA);
+    expect(pagine.map(p => puoAprirePagina(p, altri))).toEqual([false, true]);
+  });
+
   it('le pagine di sistema richiedono il permesso di sistema', () => {
     expect(puoAprirePagina('/gestione-interna/gestione-permessi', con(PERMESSI.UTENTI.VISUALIZZA))).toBe(false);
     expect(puoAprirePagina('/gestione-interna/gestione-permessi', con(PERMESSI.SISTEMA.GESTISCI_ACCESSI))).toBe(true);
@@ -96,8 +107,9 @@ describe('sezione delle pagine', () => {
       expect(sezioneDiPercorso(percorso), percorso).toBe('produzione');
   });
 
-  it('le Impostazioni GDO stanno in Gestione interna, con aree, canali e punti vendita', () => {
+  it('le Impostazioni GDO e il Sito web stanno in Gestione interna, con aree, canali e punti vendita', () => {
     expect(sezioneDiPercorso('/impostazioni-gdo')).toBe('gestione');
+    expect(sezioneDiPercorso('/sito-web')).toBe('gestione');
   });
 
   it('le pagine di consultazione stanno in Visualizzazione', () => {
@@ -113,6 +125,13 @@ describe('sezione delle pagine', () => {
     expect(sezioneDiPercorso('/gestione-api/statistiche')).toBe('gestione');
     expect(sezioneDiPercorso('/gestione-interna/gestione-permessi')).toBe('sistema');
     expect(sezioneDiPercorso('/superadmin/dashboard')).toBe('sistema');
+  });
+
+  it('solo il Sito web è un ambiente a sé, da aprire in un\'altra scheda, qualunque sia la sua scheda interna', () => {
+    expect(PAGINE.filter(p => p.nuovaScheda).map(p => p.percorso)).toEqual(['/sito-web']);
+    expect(siApreInNuovaScheda('/sito-web?scheda=regia')).toBe(true);
+    expect(siApreInNuovaScheda('/impostazioni-gdo')).toBe(false);
+    expect(siApreInNuovaScheda('/pagina-che-non-esiste')).toBe(false);
   });
 
   it('una pagina senza rotta non è nel catalogo e non ha sezione', () => {
@@ -133,10 +152,12 @@ describe('pagine che si possono mettere nel menu', () => {
     expect(new Set(VOCI_DI_MENU.map(v => v.titolo)).size).toBe(VOCI_DI_MENU.length);
   });
 
-  it('Impostazioni GDO e Workspace WebPliant si possono mettere nel menu, l\'editor a schermo intero no', () => {
+  it('Impostazioni GDO, Workspace WebPliant e Sito web si possono mettere nel menu, editor e anteprima a schermo intero no', () => {
     expect(voceDiMenuPer('/impostazioni-gdo')).toEqual({ percorso: '/impostazioni-gdo', titolo: 'Impostazioni GDO', icona: 'Building2' });
     expect(voceDiMenuPer('/webliant/workspace')).toEqual({ percorso: '/webliant/workspace', titolo: 'Workspace WebPliant', icona: 'LayoutTemplate' });
     expect(voceDiMenuPer('/webliant/workspace/editor')).toBeUndefined();
+    expect(voceDiMenuPer('/sito-web')?.titolo).toBe('Sito web');
+    expect(voceDiMenuPer(paginaAnteprimaKit('un-kit'))).toBeUndefined();
   });
 
   it('i redirect e i vecchi indirizzi non si possono scegliere', () => {

@@ -28,10 +28,11 @@ const TARGET_BUILD = "es2020"
 // insieme): una pagina scarica un gruppo solo se usa quella libreria, mai librerie estranee.
 // Con includeDependenciesRecursively (predefinito) un gruppo cattura anche le dipendenze dei suoi
 // moduli: per questo la base condivisa (vendor-core) ha priorità più alta e si prende per prima
-// React, lo shim useSyncExternalStore (usato da react-redux nel codice comune) e gli helper del
-// transpiler (moduli virtuali @oxc-project/runtime, usati da librerie e codice applicativo).
-// Altrimenti finirebbero nel primo gruppo che li usa (chart.js, headlessui...) e il codice comune,
-// importandoli da lì, trascinerebbe quel gruppo in ogni pagina.
+// React, lo shim useSyncExternalStore (usato da react-redux nel codice comune), gli helper del
+// transpiler (moduli virtuali @oxc-project/runtime, usati da librerie e codice applicativo) e
+// l'helper con cui Vite avvolge ogni import(). Altrimenti finirebbero nel primo gruppo che li usa
+// (chart.js, headlessui, react-router...) e il codice comune, importandoli da lì, trascinerebbe quel
+// gruppo in ogni pagina, sito delle offerte compreso.
 // lucide-react non ha un gruppo: le icone usate stanno nei chunk di chi le usa e la mappa completa
 // si carica a parte, solo quando serve (src/components/Base/Lucide/risolviIconaLucide.ts; vedi
 // anche importDiretteLucide più sotto).
@@ -41,7 +42,7 @@ const chunkRules: Array<{ name: string; test: RegExp; testId?: RegExp; priority?
   {
     name: "vendor-core",
     test: /^(react|react-dom|scheduler|use-sync-external-store)(\/|$)/,
-    testId: /@oxc-project[+/]runtime/,
+    testId: /@oxc-project[+/]runtime|vite\/preload-helper/,
     priority: PRIORITA_BASE
   },
   { name: "vendor-router", test: /^(react-router|react-router-dom|@tanstack\/react-query)(\/|$)/ },
@@ -300,7 +301,9 @@ export default defineConfig(({ mode, isSsrBuild }) => {
           }
           : undefined,
         input: isSsrBuild ? './src/entry-server.tsx' : {
-          main: "./index.html"
+          main: "./index.html",
+          // Il sito delle offerte: HTML reso dal server, uno script suo senza il codice comune dell'app
+          sito: "./src/sito/ingresso.tsx"
         },
         output: {
           minify: isSsrBuild ? false : {

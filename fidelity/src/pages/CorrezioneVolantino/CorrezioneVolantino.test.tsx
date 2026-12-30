@@ -15,7 +15,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-const finti = vi.hoisted(() => ({ volantino: null as unknown }));
+const finti = vi.hoisted(() => ({ volantino: null as unknown, sito: { stato: "non-configurato" } as unknown }));
 
 vi.mock("../../../lib/server_call", () => ({
   ServerCall: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn(), getUrl: () => "", getCSRFToken: () => "" },
@@ -24,6 +24,7 @@ vi.mock("@/components/SessionChecker", () => ({ default: (Componente: unknown) =
 vi.mock("@/context/NotificationContext", () => ({
   useNotification: () => ({ notifica: { successo: vi.fn(), errore: vi.fn(), avviso: vi.fn(), info: vi.fn() } }),
 }));
+vi.mock("@/context/PermissionContext", () => ({ usePermission: () => true }));
 vi.mock("@/hooks/useSocket", () => ({ useSocket: () => null }));
 
 const lettura = {
@@ -79,6 +80,12 @@ const volantinoDiProva = (modifiche: Partial<VolantinoDaCorreggere> = {}): Volan
   ...modifiche,
 });
 
+/** Il volantino da correggere e il suo stato sul sito delle offerte; nessun caricamento del PDF in corso. */
+const rispondi = async (percorso: string) => {
+  if (percorso === "/edizioni-web/kit/k1") return finti.sito;
+  return percorso.startsWith("/correzione-volantini/caricamenti") ? null : finti.volantino;
+};
+
 const apri = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -94,8 +101,7 @@ describe("CorrezioneVolantino", () => {
   beforeEach(() => {
     finti.volantino = volantinoDiProva();
     vi.mocked(ServerCall.get).mockReset();
-    // Il volantino da correggere; nessun caricamento del PDF in corso
-    vi.mocked(ServerCall.get).mockImplementation(async (percorso: string) => (percorso.startsWith("/correzione-volantini/caricamenti") ? null : finti.volantino));
+    vi.mocked(ServerCall.get).mockImplementation(rispondi);
     vi.mocked(ServerCall.delete).mockReset();
     vi.mocked(ServerCall.delete).mockResolvedValue({ eliminate: 1 });
     // L'anteprima della lettura della riga scelta
@@ -233,8 +239,9 @@ describe("CorrezioneVolantino, pannello del box", () => {
 
   beforeEach(() => {
     finti.volantino = volantinoDiProva({ referenze: [conCampi(), referenza("r2", "B2", 2)] });
+    finti.sito = { stato: "non-configurato" };
     vi.mocked(ServerCall.get).mockReset();
-    vi.mocked(ServerCall.get).mockImplementation(async (percorso: string) => (percorso.startsWith("/correzione-volantini/caricamenti") ? null : finti.volantino));
+    vi.mocked(ServerCall.get).mockImplementation(rispondi);
     vi.mocked(ServerCall.post).mockReset();
     vi.mocked(ServerCall.post).mockResolvedValue(letturaConFonti);
     vi.mocked(ServerCall.patch).mockReset();
@@ -313,6 +320,24 @@ describe("CorrezioneVolantino, pannello del box", () => {
         modifiche: { data_fields: { imposta: { nome: "Latte scremato", reparto: "30" } } },
       })
     );
+  });
+
+  it("dopo una correzione, se il volantino è sul sito delle offerte, avvisa che lì ci sono ancora i dati di prima", async () => {
+    const sito = { nonAmmesso: null, semaforo: { colore: "verde" }, edizione: { versione: 1, creataIl: VERSIONE }, href: null };
+    finti.sito = { ...sito, stato: "online" };
+    vi.mocked(ServerCall.patch).mockImplementation(async () => {
+      finti.sito = { ...sito, stato: "dati-nuovi" };
+      return { ...conCampi(), versione: "2026-12-01T11:00:00.000Z" };
+    });
+    apri();
+    await scegliIlBox();
+    expect(screen.queryByText("Dati nuovi, non ancora sul sito")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Valore di nome"), { target: { value: "Latte scremato" } });
+    fireEvent.click(screen.getByRole("button", { name: /Salva i campi/ }));
+
+    expect(await screen.findByText("Dati nuovi, non ancora sul sito")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aggiorna il sito" })).toBeInTheDocument();
   });
 
   it("le eliminazioni stanno dopo i campi, lontane dal salvataggio", async () => {

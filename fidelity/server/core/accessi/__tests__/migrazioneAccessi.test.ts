@@ -12,7 +12,10 @@ const db = vi.hoisted(() => ({
 
 vi.mock('../../db/SequelizeConnector', () => ({
   sequelize: {
-    query: vi.fn(async (sql: string) => {
+    transaction: vi.fn(async (lavoro: (t: unknown) => Promise<unknown>) => lavoro('tx')),
+    query: vi.fn(async (sql: string, opzioni?: { replacements?: Record<string, unknown> }) => {
+      if (sql.includes('INSERT INTO menu_items')) return db.menu.push(opzioni?.replacements);
+      if (sql.includes('COUNT(*) AS n FROM permessi')) return [{ n: '1' }];
       if (sql.includes('FROM ruolo_utente_gdo')) return db.ruoli;
       if (sql.includes('FROM menu_items')) return db.menu;
       if (sql.includes('FROM permessi_ruolo_gdo')) return db.righeOverride;
@@ -25,7 +28,8 @@ vi.mock('../../db/SequelizeConnector', () => ({
 vi.mock('../../repositories/PermessiRepository', () => ({ PermessiRepository: class { } }));
 vi.mock('../../logger', () => ({ log: { info: vi.fn() } }));
 
-import { applicaPiano, calcolaPianoMigrazione, descriviPiano } from '../migrazioneAccessi';
+import type { PermessiRepository } from '../../repositories/PermessiRepository';
+import { applicaPiano, calcolaPianoMigrazione, descriviPiano, preparaAccessiAllAvvio } from '../migrazioneAccessi';
 
 describe('migrazione degli accessi al modello per aree', () => {
   beforeEach(() => {
@@ -108,5 +112,26 @@ describe('migrazione degli accessi al modello per aree', () => {
     expect(ambito).toEqual({ tipo: TIPO_UTENTI.GDO, idRuoloGdo: null, idGdo: null });
     expect(Array.from(valori.entries())).toEqual([['p1', true], ['p2', true]]);
     expect(repository.rimuoviCodici).toHaveBeenCalledWith(['pagina.dashboard'], 'tx');
+  });
+
+  // Il modello per aree concede a un ruolo cio' che apre le pagine del suo menu: la voce Sito web
+  // deve arrivare dopo, il suo permesso lo assegna solo il Superadmin.
+  it('all\'avvio la voce Sito web entra nei menu senza concedere a nessuno il permesso di curare il sito', async () => {
+    db.menu = [{
+      id_menu_item: 'voce-aree', tipo_utente: TIPO_UTENTI.GDO, ruolo_gdo: null, id_ruolo_utente_gdo: null, id_parent: null, tipo: 'item',
+      titolo: 'Aree e Canali', icona: 'Globe', pathname: '/gestione-interna/aree-e-canali', codice_permesso: null, disabilitato: false, start_page: false, ordinamento: 0,
+    }];
+    const concessi: string[] = [];
+    const repository = {
+      allineaCatalogo: vi.fn(async (voci: Array<{ codice: string }>) => new Map(voci.map(v => [v.codice, v.codice]))),
+      scriviLivello: vi.fn(async (_ambito: unknown, valori: Map<string, boolean | null>) => { concessi.push(...valori.keys()); }),
+      rimuoviCodici: vi.fn(async () => 0),
+    };
+
+    await preparaAccessiAllAvvio(repository as unknown as PermessiRepository);
+
+    expect(db.menu.map(v => v.pathname)).toEqual(['/gestione-interna/aree-e-canali', '/sito-web']);
+    expect(concessi).toContain(PERMESSI.GDO.VISUALIZZA);
+    expect(concessi).not.toContain(PERMESSI.WEBPLIANT.CURA_SITO);
   });
 });

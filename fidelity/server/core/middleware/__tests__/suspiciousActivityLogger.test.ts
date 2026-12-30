@@ -88,6 +88,43 @@ describe('suspiciousActivityLogger', () => {
     expect(JSON.stringify(ctx)).not.toContain('password-di-prova');
   });
 
+  describe('sito delle offerte', () => {
+    const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+    const CRAWLER = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php) crawler';
+
+    it('i robot che leggono il sito non sono sospetti, nemmeno senza user agent', async () => {
+      const { app, audit } = createApp();
+
+      for (const percorso of ['/offerte', '/Offerte/', '/offerte/superstore/nord', '/robots.txt', '/sitemap.xml']) {
+        for (const agente of [GOOGLEBOT, CRAWLER, 'curl/8.0', 'HeadlessChrome/120', '']) await request(app).get(percorso).set('User-Agent', agente);
+      }
+
+      expect(avvisi()).toHaveLength(0);
+      expect(audit).not.toHaveBeenCalled();
+    });
+
+    it('uno scanner, un indirizzo o una query sospetti lo restano', async () => {
+      const { app, audit } = createApp();
+
+      await request(app).get('/offerte').set('User-Agent', 'sqlmap/1.7');
+      expect(audit).toHaveBeenCalledTimes(1);
+
+      for (const percorso of ['/offerte/javascript:prova', '/offerte?q=union+select', '/offerte?q=<script>']) {
+        expect((await request(app).get(percorso).set('User-Agent', CRAWLER)).status).toBe(400);
+      }
+      expect(audit).toHaveBeenCalledTimes(4);
+    });
+
+    it('fuori dal sito, o con un\'altra richiesta, un robot resta sospetto', async () => {
+      const { app, audit } = createApp();
+
+      for (const percorso of ['/', '/offertex', '/api/offerte', '/webpliant/volantino', '/robots.txt.bak']) await request(app).get(percorso).set('User-Agent', CRAWLER);
+      await request(app).post('/offerte').set('User-Agent', CRAWLER).send({});
+
+      expect(audit).toHaveBeenCalledTimes(6);
+    });
+  });
+
   it('un body sospetto viene ancora bloccato', async () => {
     const { app } = createApp();
 

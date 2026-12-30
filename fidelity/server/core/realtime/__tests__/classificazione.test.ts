@@ -14,7 +14,7 @@ vi.mock('../../logger', () => ({
 }));
 
 import { createControllers } from '../../routes';
-import { azioneDi, cambiaDati, idDi, risorsaDi } from '../classificazione';
+import { azioneDi, cambiaDati, idDi, isRisorsaDelSito, risorsaDi } from '../classificazione';
 
 interface Strato { route?: { path: string; methods: Record<string, boolean | undefined> } }
 
@@ -96,6 +96,22 @@ describe('cambiaDati: quali richieste fanno rileggere le pagine degli altri', ()
   });
 });
 
+describe('sito web delle offerte', () => {
+  const regia = '/api/regia-web/kit/3f2b4c9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+
+  it('la regia avvisa a ogni scrittura, non alla prova della pagina', () => {
+    expect(cambiaDati('PUT', `${regia}/bozza`)).toBe(true);
+    for (const azione of ['pubblica', 'ripristina', 'grafica', 'rileggi']) expect(cambiaDati('POST', `${regia}/${azione}`), azione).toBe(true);
+    expect(cambiaDati('POST', `${regia}/prova`)).toBe(false);
+    expect(cambiaDati('GET', `${regia}/elementi`)).toBe(false);
+  });
+
+  it('le sue risorse si riconoscono: non arrivano a chi riceve i dati con i webhook', () => {
+    for (const percorso of [`${regia}/pubblica`, '/api/sito-web/stile', '/api/edizioni-web/aggiorna']) expect(isRisorsaDelSito(risorsaDi(percorso)), percorso).toBe(true);
+    expect(isRisorsaDelSito(risorsaDi('/api/webpliant/salva'))).toBe(false);
+  });
+});
+
 describe('azione, tipo di dato e identificativo', () => {
   it('l\'azione segue il metodo', () => {
     expect(azioneDi('POST')).toBe('creato');
@@ -170,6 +186,7 @@ describe('censimento delle route dei controller', () => {
         "POST /api/ordini-stampa/group-files-by-equality",
         "POST /api/promo/:idPromo/export/indesign-json",
         "POST /api/promo/:idPromo/export/xlsx",
+        "POST /api/regia-web/kit/:idKit/prova",
         "POST /api/ricercaReferenzePromo",
         "POST /api/scoreboard/multi-promo",
         "POST /api/scoreboard/promo/:idPromo",

@@ -5,12 +5,12 @@
     "comune": {
       "moduli": [],
       "js": {
-        "gzip": 224,
-        "brotli": 185
+        "gzip": 207,
+        "brotli": 177
       },
       "css": {
-        "gzip": 34,
-        "brotli": 26
+        "gzip": 37,
+        "brotli": 28
       }
     },
     "webpliant-volantino": {
@@ -20,12 +20,12 @@
         "src/router/loaderFunctions.ts"
       ],
       "js": {
-        "gzip": 437,
-        "brotli": 367
+        "gzip": 419,
+        "brotli": 359
       },
       "css": {
-        "gzip": 98,
-        "brotli": 74
+        "gzip": 101,
+        "brotli": 76
       }
     },
     "login": {
@@ -33,12 +33,12 @@
         "src/pages/HubLogin/index.tsx"
       ],
       "js": {
-        "gzip": 324,
-        "brotli": 272
+        "gzip": 306,
+        "brotli": 264
       },
       "css": {
-        "gzip": 34,
-        "brotli": 26
+        "gzip": 37,
+        "brotli": 28
       }
     },
     "promo-in-corso": {
@@ -48,12 +48,12 @@
         "src/pages/LavorazioniInCorso/index.tsx"
       ],
       "js": {
-        "gzip": 414,
-        "brotli": 353
+        "gzip": 398,
+        "brotli": 347
       },
       "css": {
-        "gzip": 38,
-        "brotli": 30
+        "gzip": 41,
+        "brotli": 32
       }
     },
     "dettaglio-promo": {
@@ -63,12 +63,12 @@
         "src/pages/LavorazioniInCorso/DettagliLavorazioneInCorso/index.tsx"
       ],
       "js": {
-        "gzip": 510,
-        "brotli": 439
+        "gzip": 494,
+        "brotli": 433
       },
       "css": {
-        "gzip": 39,
-        "brotli": 31
+        "gzip": 42,
+        "brotli": 33
       }
     },
     "menabo": {
@@ -76,12 +76,50 @@
         "src/pages/MenaboPromo/index.tsx"
       ],
       "js": {
-        "gzip": 363,
-        "brotli": 307
+        "gzip": 348,
+        "brotli": 301
       },
       "css": {
-        "gzip": 35,
-        "brotli": 26
+        "gzip": 38,
+        "brotli": 29
+      }
+    },
+    "sito": {
+      "ingresso": "src/sito/ingresso.tsx",
+      "moduli": [],
+      "vietati": [
+        "vendor-router",
+        "i18n",
+        "framer-motion",
+        "index.html"
+      ],
+      "js": {
+        "gzip": 73,
+        "brotli": 64
+      },
+      "css": {
+        "gzip": 12,
+        "brotli": 10
+      }
+    },
+    "sito-sfogliabile": {
+      "ingresso": "src/sito/ingresso.tsx",
+      "moduli": [
+        "src/sito/SfogliabileSito.tsx"
+      ],
+      "vietati": [
+        "vendor-router",
+        "i18n",
+        "framer-motion",
+        "index.html"
+      ],
+      "js": {
+        "gzip": 82,
+        "brotli": 72
+      },
+      "css": {
+        "gzip": 12,
+        "brotli": 10
       }
     }
   }

@@ -14,8 +14,11 @@ vi.mock('../../models', () => ({ GDO: { findByPk: vi.fn(async () => ({ id_gdo: '
 vi.mock('../../models/ruolo_gdo', () => ({ RuoloUtenteGDO: { findByPk: vi.fn(async () => ({ id_ruolo_utente_gdo: 'r1' })), findAll: vi.fn(async () => []) } }));
 vi.mock('../../repositories/PermessiRepository', () => ({ PermessiRepository: class { } }));
 vi.mock('../../logger', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock('../configPerGdo', () => ({ idGdoCliente: vi.fn(async () => null) }));
 
 import { incrementaVersionePermessi } from '../../accessi/versionePermessi';
+import { GDO } from '../../models';
+import { idGdoCliente } from '../configPerGdo';
 import { PermessiService, statoPermessi } from '../PermessiService';
 
 const mappa = (valori: Record<string, boolean>) => new Map(Object.entries(valori));
@@ -66,6 +69,25 @@ describe('statoPermessi', () => {
       { tipo: mappa({ [PERMESSI.PROMO.VISUALIZZA]: true }), sottoRuolo: vuoto(), gdo: vuoto(), gdoSottoRuolo: vuoto() }
     );
     expect(stati.find(s => s.codice === PERMESSI.PROMO.VISUALIZZA)).toMatchObject({ abilitato: true, impostato: false, ereditato: true });
+  });
+});
+
+describe('PermessiService.getRuoliGestibili', () => {
+  const opzioni = { attributes: ['id_gdo', 'nome_gdo'], order: [['nome_gdo', 'ASC']] };
+  const leggi = () => new PermessiService(repositoryFinto() as never, risolutoreFinto({}) as never).getRuoliGestibili();
+  beforeEach(() => vi.mocked(GDO.findAll).mockClear());
+
+  it('con il cliente dell\'installazione elenca solo la sua GDO', async () => {
+    vi.mocked(idGdoCliente).mockResolvedValueOnce('gdo-cliente');
+    vi.mocked(GDO.findAll).mockResolvedValueOnce([{ id_gdo: 'gdo-cliente', nome_gdo: 'Negozi Rossi' }] as never);
+
+    expect((await leggi()).gdo).toEqual([{ id: 'gdo-cliente', nome: 'Negozi Rossi' }]);
+    expect(GDO.findAll).toHaveBeenCalledWith({ ...opzioni, where: { id_gdo: 'gdo-cliente' } });
+  });
+
+  it('senza cliente elenca tutte le GDO', async () => {
+    await leggi();
+    expect(GDO.findAll).toHaveBeenCalledWith(opzioni);
   });
 });
 

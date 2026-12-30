@@ -1,0 +1,10 @@
+/* Stile del sito delle offerte: font e classi Tailwind. Lo importa solo ingresso.tsx. L'anteprima interna
+   mostra gli stessi componenti con app.css: una regola scritta qui non si vedrebbe nell'anteprima. */
+@import url("../assets/css/components/_fonts.css");
+@import url("../pages/WebpliantLayout/fontJost.css");
+
+@config "../../tailwind.sito.config.js";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

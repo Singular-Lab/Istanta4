@@ -29,6 +29,7 @@ vi.mock("@/context/PermissionContext", () => ({
 vi.mock("./sub-components/Setting", () => ({ default: () => <p>Impostazioni del blocco</p> }));
 vi.mock("./sub-components/PromotionTimeline", () => ({ default: () => null }));
 
+import { useNotification } from "@/context/NotificationContext";
 import { ServerCall } from "../../../lib/server_call";
 import CreazioneWebPliant from ".";
 import { createAppStore } from "@/stores/store";
@@ -124,6 +125,22 @@ describe("Editor del workspace WebPliant", () => {
 
     await utente.click(screen.getByRole("button", { name: "Ripeti" }));
     expect(blocchi()).toEqual(["Comandi del blocco HTML", "Comandi del blocco Testo"]);
+  });
+
+  // L'editor si apre ancora da un segnalibro, anche quando il nuovo sito è in linea e il server non salva più
+  it("un salvataggio rifiutato mostra il messaggio del server e non perde le modifiche", async () => {
+    const utente = userEvent.setup();
+    const rifiuto = "I workspace WebPliant sono in sola lettura.";
+    vi.mocked(ServerCall.post).mockRejectedValue(new Error(rifiuto));
+    apri();
+
+    const testo = await screen.findByRole("toolbar", { name: "Comandi del blocco Testo" });
+    await utente.click(within(testo).getByRole("button", { name: "Elimina elemento" }));
+    await utente.click(screen.getByRole("button", { name: "Salva" }));
+
+    const { notifica } = useNotification();
+    await waitFor(() => expect(notifica.errore).toHaveBeenCalledWith("Errore nel salvataggio", rifiuto));
+    expect(screen.getByText("Modifiche non salvate")).toBeInTheDocument();
   });
 
   it("un clic nel pannello Blocchi aggiunge il blocco in fondo e lo seleziona", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PERMESSI } from '../catalogo';
-import { aggiungiVoceCalendario, aggiungiVocePianificazione } from '../menuCalendario';
+import { aggiungiVoceCalendario, aggiungiVocePianificazione, aggiungiVoceSitoWeb } from '../menuCalendario';
 import type { VoceMenuConvertibile } from '../menuMateriali';
 
 type Voce = VoceMenuConvertibile & { id_parent: string | null; tipo_utente: string; area?: string | null };
@@ -155,5 +155,38 @@ describe('voce Pianificazione promo nei menu salvati', () => {
       expect(esito.inserite).toEqual([]);
       expect(riassunto(esito.voci)).toEqual(riassunto(menu));
     }
+  });
+});
+
+describe('voce Sito web nei menu salvati', () => {
+  const inserite = (menu: Voce[]) => aggiungiVoceSitoWeb(menu, () => 'nuova-voce').inserite;
+
+  it('entra dopo Aree e Canali, cosi\' in Gestione interna non finisce sotto il gruppo WEBPLIANT', () => {
+    const menu = [
+      voce('wp', 'WEBPLIANT', null, 0),
+      voce('disponibili', 'Webpliant disponibili', '/webliant/webpliant-disponibili', 1),
+      voce('gi', 'GESTIONE INTERNA', null, 2),
+      voce('aree', 'Aree e Canali', '/gestione-interna/aree-e-canali', 3),
+      voce('utenti', 'Gestione Utenti', '/gestione-interna/gestione-utenti', 4),
+    ];
+
+    expect(riassunto(aggiungiVoceSitoWeb(menu, () => 'nuova-voce').voci).slice(3)).toEqual([
+      ['Aree e Canali', 3],
+      ['Sito web', 4],
+      ['Gestione Utenti', 5],
+    ]);
+    expect(inserite(menu)).toEqual([expect.objectContaining({
+      pathname: '/sito-web', icona: 'MonitorSmartphone', codice_permesso: PERMESSI.WEBPLIANT.CURA_SITO, start_page: false,
+    })]);
+  });
+
+  it('senza Aree e Canali entra dopo una voce WebPliant; senza nessuna delle due, o con la voce, il menu non cambia', () => {
+    const disponibili = voce('disponibili', 'Webpliant disponibili', '/webliant/webpliant-disponibili', 0);
+    const workspace = voce('workspace', 'Workspace WebPliant', '/webliant/workspace', 1);
+
+    expect(inserite([workspace, disponibili])[0]).toMatchObject({ ordinamento: 1 });
+    expect(inserite([workspace])[0]).toMatchObject({ ordinamento: 2 });
+    expect(inserite([voce('promo', 'Nuova promozione', '/promozioni/nuova', 0)])).toEqual([]);
+    expect(inserite([disponibili, voce('sito', 'Il sito', '/sito-web', 7)])).toEqual([]);
   });
 });

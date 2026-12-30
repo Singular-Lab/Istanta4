@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import type { TIPO_UTENTI } from '../../../lib/enums';
-import { BadRequestError, ForbiddenError } from '../../../lib/errors';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../../lib/errors';
 import { idGdoCliente } from '../services/configPerGdo';
 import { gdoOperativaPerRichiesta, operaPerPiuGdo } from './contestoAccesso';
 
@@ -18,6 +18,26 @@ export const gdoAnagraficaPerRichiesta = async (req: Request, res: Response, gdo
   const idGdo = await gdoOperativaPerRichiesta(req, res, gdoRichiesta);
   if (idGdo) return idGdo;
   return operaPerPiuGdoLaRichiesta(req) ? idGdoCliente() : null;
+};
+
+/**
+ * GDO del sito web delle offerte. Con un cliente nell'installazione e' sempre la sua, per tutti i ruoli, e
+ * chiederne un'altra vale come chiedere una GDO che non esiste. Senza cliente, gdoAnagraficaPerRichiesta.
+ */
+export const gdoDelSito = async (req: Request, res: Response, gdoRichiesta?: unknown): Promise<string | null> => {
+  const cliente = await idGdoCliente();
+  if (!cliente) return gdoAnagraficaPerRichiesta(req, res, gdoRichiesta);
+  if (typeof gdoRichiesta === 'string' && gdoRichiesta !== '' && gdoRichiesta.toLowerCase() !== cliente.toLowerCase()) {
+    throw new NotFoundError({ message: 'GDO non trovata.', entityType: 'gdo', entityId: gdoRichiesta });
+  }
+  return cliente;
+};
+
+/** Come gdoDelSito, per le rotte che senza una GDO non hanno niente da rispondere. */
+export const gdoDelSitoObbligatoria = async (req: Request, res: Response, gdoRichiesta?: unknown): Promise<string> => {
+  const idGdo = await gdoDelSito(req, res, gdoRichiesta);
+  if (!idGdo) throw new BadRequestError({ message: 'Nessuna GDO per il sito web: il tuo utente non è associato a nessuna GDO.' });
+  return idGdo;
 };
 
 /**

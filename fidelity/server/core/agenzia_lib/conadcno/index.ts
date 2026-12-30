@@ -14,6 +14,7 @@ import { insightVolantinoConadCno } from "./insight-volantino.js";
 import { letturaReferenzaConadCno } from "./lettura-referenza.js";
 import { insegneListaPuntiVenditaConadCno } from "./lista-punti-vendita.js";
 import { importPuntiVenditaConadCno } from "./punti-vendita.js";
+import { sitoWebConadCno } from "./sito-web.js";
 
 const DEFAULT_BIRTH_DATE = "1970-01-01";
 const ENTRA_ROLE_TO_USER_TYPE = new Map<string, TIPO_UTENTI>([
@@ -102,6 +103,7 @@ export class ConadcnoAgenziaLib extends DefaultAgenziaLib {
   codiceIniziativaPromo = codiceIniziativaConadCno;
   paginaCollegamentoVolantini = (codici: CodiciCollegamentoVolantini, ambito: AmbitoGdo) => paginaCollegamentoVolantini(codici, ambito);
   letturaReferenza = letturaReferenzaConadCno;
+  sitoWeb = sitoWebConadCno;
   insegneListaPuntiVendita = insegneListaPuntiVenditaConadCno;
   datiApi = DATI_API_CONADCNO;
 

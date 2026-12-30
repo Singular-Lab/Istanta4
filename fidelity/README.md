@@ -29,6 +29,43 @@ Le risposte SSR sono `no-store`, non includono configurazione privata e applican
 i filtri pubblici di pubblicazione e visibilita alla data corrente di Roma.
 Il server non crea wishlist e non avvia Analytics durante il rendering.
 
+### Sito web delle offerte (`/offerte`)
+
+Il sito pubblico della GDO del cliente nasce dal volantino gia' impaginato: chi ha il permesso
+`webpliant.cura_sito` lo prepara in "Sito web" (`/sito-web`) e nel Dettaglio kit.
+
+- **Ambiente a parte**: `/sito-web` sta fuori dal layout del gestionale e si apre in una scheda del browser (campo
+  `nuovaScheda` in `lib/accessi/pagine.ts`), con la sua barra e il ritorno a Istanta Web Platform. Le schede stanno in
+  `src/pages/SitoWeb`, il guscio in `src/pages/SitoWeb/ambiente`. Nella Regia strumenti e linea del tempo si
+  nascondono per dare posto alla pagina; la scelta resta nel browser (`usePannelli.ts`).
+- **Attivazione**: finche' non ci sono referente e data di avvio il sito resta spento, `/offerte` compreso.
+  La Regia si apre lo stesso, per preparare le promozioni prima dell'avvio: bozze e pubblicazioni valgono dalla data
+  scelta e nessun kit crea un'edizione. Mostra i volantini in corso, in arrivo e finiti da poco (60 giorni prima
+  della fine dell'ultimo), e la veste si legge solo per quelli che si aprono.
+  Con un cliente nell'installazione (`CLIENT_ID`) gli elenchi mostrano comunque, da subito, solo la sua GDO.
+  Fino alla data il sito dice "in arrivo"; dalla data mostra i volantini messi online, il vecchio
+  `/webpliant/volantino` rimanda li' per le insegne e le aree che ne hanno avuto uno, e i workspace WebPliant
+  non si modificano piu'. Togliere la data riporta tutto a prima.
+- **Edizione**: "Metti online" e "Aggiorna il sito" salvano in `edizioni_web` una copia delle offerte lette dal
+  kit pubblicato. Il sito legge solo quella copia: una riesportazione non lo cambia finche' non lo si aggiorna.
+- **Veste**: titolo, colori, capitoli e testate vengono dal PDF del volantino, mai prezzi, nomi o date. Il
+  lavoro periodico `server/core/services/sitoWeb/veste` (solo worker 1) chiede a Olimpo
+  gli elementi delle pagine e li legge con le funzioni pure di `lib/sitoWeb/veste`. Un titolo non certo aspetta una
+  conferma nella regia: intanto il sito mostra la copertina stampata. Le grafiche confermate restano in
+  `grafiche_web` e si riconoscono nelle altre aree e quando tornano. Serve un Olimpo con le rotte `/veste/*`.
+- **Regia**: ordine e nomi dei capitoli, contenuti nascosti o riservati, blocchi della GDO e correzioni della veste
+  stanno in `regie_web`, una riga per promozione, canale e formato, con bozza e versione pubblicata. Chi vede cosa si
+  decide sul server (`lib/sitoWeb/regia/visibilita.ts`): un contenuto riservato non arriva al browser.
+- **Kit e altri sistemi**: esportazioni, webhook, ordini di stampa e API non passano dal sito e non lo aspettano.
+  Alla pubblicazione l'edizione si crea per ultima, dopo il webhook: se non riesce il kit resta pubblicato.
+- **Rendering**: `server/core/sitoPubblico` risponde con HTML completo; `src/sito/ingresso.tsx` e' un ingresso
+  Vite a parte, senza il codice comune dell'applicazione. Usa gli artefatti compilati: con `yarn dev` il sito
+  non c'e' sulla porta di Vite, per provarlo serve `yarn dev:ssr` (porta del server). Le pagine interne chiedono
+  immagini delle anteprime e collegamenti al sito direttamente al server di `VITE_API_URL`, mai a Vite
+  (`src/utils/indirizziServer.ts`).
+- **Offerte lette male**: la lettura dei box sta in `server/core/services/sitoWeb/offerteWeb.ts` e nella
+  libreria di agenzia. Chi la cambia aumenta `VERSIONE_OFFERTE_WEB`, cosi' il confronto segnala i volantini online.
+
 ## Stack Tecnologico
 
 ### Frontend
