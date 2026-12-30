@@ -195,6 +195,31 @@ public class FormatoParmigianoEdro21Tests
         Assert.Equal("PARMIGIANO TIPICO", FormatoParmigianoEdro21.EtichettaTipico);
     }
 
+    [Fact]
+    public void Il_format_tipico_si_decide_sulla_meccanica_grafica()
+    {
+        // IST-594: nel focus Buono del Paese il box esce normale (la meccanica grafica perde _bdp): il
+        // tipico non scatta e il Parmigiano vince, anche se la combinazione assegnata ha ancora _bdp.
+        var sorgente = File.ReadAllText(TrovaFile("AgenziaLib/Edro21.cs")).Replace("\r", "");
+        int inizio = sorgente.IndexOf("bool formatTipico = FormatoParmigianoEdro21.FormatTipico(", StringComparison.Ordinal);
+        Assert.True(inizio > 0);
+        var chiamata = sorgente.Substring(inizio, sorgente.IndexOf(";", inizio, StringComparison.Ordinal) - inizio);
+        Assert.Contains("SceltaDiBenessereEdro21.MeccanicaGrafica(oItem)", chiamata);
+        Assert.DoesNotContain("key_combinazioneAssegnata", chiamata);
+
+        var etichette = new[] { "DIS.TIPICO", "PARMIGIANO TIPICO" };
+        var focus = new Dictionary<string, object>
+        {
+            ["combinazioneAssegnata"] = "PREZZO_MM_bdp",
+            ["distintivita"] = "TIPICO",
+            ["sezione"] = "BUONO DEL PAESE",
+        };
+        Assert.False(FormatoParmigianoEdro21.FormatTipico(etichette, SceltaDiBenessereEdro21.MeccanicaGrafica(focus)));
+
+        var fuoriDalFocus = new Dictionary<string, object>(focus) { ["sezione"] = "FORMAGGI" };
+        Assert.True(FormatoParmigianoEdro21.FormatTipico(etichette, SceltaDiBenessereEdro21.MeccanicaGrafica(fuoriDalFocus)));
+    }
+
     private static List<VoceLogo> Voci()
     {
         var testo = File.ReadAllText(TrovaFile("Istanta/wwwroot/external_source/Edro21/SourceLoghiBolli.json"));

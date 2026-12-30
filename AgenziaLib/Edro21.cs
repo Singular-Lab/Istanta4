@@ -298,6 +298,11 @@ namespace AgenziaLib
     /// Cambia la meccanica che guida la grafica (stili, fondi, loghi), che qui perde "_sdb" e arriva
     /// al Plugin in combinazioneGrafica. Il box lo decide SourceFrameworkCss, che esclude lo stesso
     /// caso dal BOX12 nella definizione 17: se la condizione cambia qui, va cambiata anche li'.
+    ///
+    /// IST-594: lo stesso per il Buono del Paese. Le ref tipiche (distintivita' TIPICO o TIPICO_<nome>,
+    /// TIPICO_BRAND compresa) nella sezione BUONO DEL PAESE hanno la meccanica bdp, ma escono col box
+    /// normale a base bianca. Vale nei box del format vecchio, anche con nuovoFormat acceso (il Lazio li
+    /// usa ancora); nei box del format nuovo lo stesso caso lo decide FormatMarchio.Format.
     public static class SceltaDiBenessereEdro21
     {
         public const string CampoCombinazioneGrafica = "combinazioneGrafica";
@@ -309,12 +314,26 @@ namespace AgenziaLib
                 && Testo(record, Edro21Context.Meta.sezione).ToLowerInvariant().Contains("scelte di benessere");
         }
 
-        /// La combinazione su cui si decide la grafica del box: quella assegnata, senza "_sdb" quando
-        /// il box deve uscire normale.
+        /// IST-594: ref tipica con meccanica bdp nella sezione BUONO DEL PAESE. Le maiuscole non contano.
+        /// La definizione 17 del SourceFrameworkCss esclude lo stesso caso dal BOX12 ("tipico" nella
+        /// distintivita', "buono del paese" nella sezione): se la condizione cambia qui, va cambiata anche li'.
+        public static bool BoxNormaleInSezioneBdp(Dictionary<string, object> record)
+        {
+            return Testo(record, Edro21Context.Meta.keyCombinazioneAssegnata).Contains("_bdp")
+                && Testo(record, Edro21Context.Meta.distintivita).ToLowerInvariant().Contains("tipico")
+                && Testo(record, Edro21Context.Meta.sezione).ToLowerInvariant().Contains("buono del paese");
+        }
+
+        /// La combinazione su cui si decide la grafica del box: quella assegnata, senza "_sdb" o "_bdp"
+        /// quando il box deve uscire normale.
         public static string MeccanicaGrafica(Dictionary<string, object> record)
         {
             var combinazione = Testo(record, Edro21Context.Meta.keyCombinazioneAssegnata);
-            return BoxNormaleInSezioneSdb(record) ? combinazione.Replace("_sdb", "") : combinazione;
+            if (BoxNormaleInSezioneSdb(record))
+            {
+                return combinazione.Replace("_sdb", "");
+            }
+            return BoxNormaleInSezioneBdp(record) ? combinazione.Replace("_bdp", "") : combinazione;
         }
 
         /// I20-1145: il logo Conad Piacersi non va alle ref di un tema focus (tipo tema o sezione che
@@ -13344,7 +13363,9 @@ Descrizione3.EndsWith("\r\n");
 
                 }
 
-                if (oItem[key_combinazioneAssegnata].ToString().ToLower().Contains("_bdp") && tipo_lavorazione == 1)
+                //IST-594: anche qui la meccanica grafica: una ref tipica nella sezione Buono del Paese esce
+                //col box normale, senza sfondo ne' logo BDP.
+                if (SceltaDiBenessereEdro21.MeccanicaGrafica(oItem).ToLower().Contains("_bdp") && tipo_lavorazione == 1)
                 {
                     //Console.WriteLine("Trovato BDP per articolo " + oItem[keyRefCodice].ToString());
                     loghi_e_bolli.Add("bdp", "Logo_BDP");
@@ -13707,9 +13728,11 @@ Descrizione3.EndsWith("\r\n");
                 {
                     //TASK-2e79b332: con l'etichetta PARMIGIANO TIPICO in un box del format tipico niente loghi del
                     //formato: resta il tipico, con il solo bollo dei mesi qui sotto.
+                    //IST-594: il format tipico lo dice la meccanica grafica. Nel focus Buono del Paese il box esce
+                    //normale, il tipico non scatta, e la grafica del Parmigiano vince (decisione di Marco).
                     bool formatTipico = FormatoParmigianoEdro21.FormatTipico(
                         oItem != null && oItem.ContainsKey(Campi.AllEtichette) ? oItem[Campi.AllEtichette] as IEnumerable<string> : null,
-                        oItem != null && oItem.ContainsKey(key_combinazioneAssegnata) ? oItem[key_combinazioneAssegnata]?.ToString() : null);
+                        oItem != null ? SceltaDiBenessereEdro21.MeccanicaGrafica(oItem) : null);
                     if (!formatTipico)
                     {
                         foreach (var logo in FormatoParmigianoEdro21.LoghiDelFormato)
