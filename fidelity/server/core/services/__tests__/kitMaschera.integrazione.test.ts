@@ -36,6 +36,9 @@ async function combinazione(idGdo: string, idCanale: string, idArea: string, sta
 const conta = async (sql: string, replacements: Record<string, unknown>) =>
   Number(((await sequelize.query(sql, { replacements, plain: true })) as { n: string | number }).n);
 
+const tipiDelRuntime = async (id: string) =>
+  ((await sequelize.query('SELECT tipi_di_export_in_kit AS tipi FROM runtime_kit WHERE id = :id', { replacements: { id }, plain: true })) as { tipi: unknown }).tipi;
+
 describeConDatabase('kitMaschera: kit maschera e figli su PostgreSQL', () => {
   usaDatabase();
 
@@ -131,6 +134,26 @@ describeConDatabase('kitMaschera: kit maschera e figli su PostgreSQL', () => {
     const aggiornato = await kitMascheraPerId(kit.id);
     expect(aggiornato?.idPilota).toBe(figlio);
     expect(aggiornato?.tipiDiExportInKit).toEqual([{ tipo_di_export_guid_id: tipo, filtro: [] }]);
+  });
+
+  // TASK-4a7463f3: la pagina e i webhook di un figlio guardano i tipi del figlio
+  it('i tipi di export del kit maschera valgono anche per i figli vivi, che tengono filtro e webhook', async () => {
+    const kit = await avvia();
+    const [eliminato, vivo] = kit.figli.map(f => f.guidIdRuntime);
+    const [resta, tolto, nuovo] = [randomUUID(), randomUUID(), randomUUID()];
+    const delFiglio = { tipo_di_export_guid_id: resta, filtro: [{ titolo_filtro: 'Solo food', condizioni: [] }], use_webhook: true };
+    const prima = [delFiglio, { tipo_di_export_guid_id: tolto, filtro: [] }];
+    await sequelize.query('UPDATE runtime_kit SET tipi_di_export_in_kit = CAST(:tipi AS jsonb) WHERE id IN (:ids)', {
+      replacements: { tipi: JSON.stringify(prima), ids: [eliminato, vivo] },
+    });
+    await sequelize.query('UPDATE runtime_kit SET stato_lavorazione = :stato WHERE id = :id', { replacements: { id: eliminato, stato: 'ELIMINATO' } });
+
+    await salvaTipiDiExport(kit.id, [{ tipo_di_export_guid_id: resta, filtro: [] }, { tipo_di_export_guid_id: nuovo, filtro: [] }]);
+
+    expect(await tipiDelRuntime(vivo)).toEqual([delFiglio, { tipo_di_export_guid_id: nuovo, filtro: [] }]);
+    expect(await tipiDelRuntime(eliminato)).toEqual(prima);
+    // Un runtime della stessa promo fuori dal kit maschera non cambia
+    expect(await tipiDelRuntime(base.idRuntime)).toEqual([]);
   });
 
   it('combinazioni attive e runtime vivi sulle combinazioni scelte, stesso raccoglitore e formato', async () => {

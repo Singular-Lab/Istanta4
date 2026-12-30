@@ -13,6 +13,7 @@ import { KitProvider, KitType, useKit } from "./context/KitContext";
 import useKitLogic from "./hooks/useKitLogic";
 import SezioneKitMaschera from "./SezioneKitMaschera";
 import SezioneSitoWeb from "./SezioneSitoWeb";
+import SezioneTipiDiExport from "./SezioneTipiDiExport";
 
 // Import dialogs from existing page (will be reused)
 import DeleteProcessingDialog from "../DettaglioSingolaLavorazione/dialogs/DeleteProcessingDialog";
@@ -69,6 +70,10 @@ const DettaglioKitContent: React.FC<{
   const { user } = useUser();
   const utenteDiProduzione = user?.tipo === TIPO_UTENTI.SUPERADMIN || user?.tipo === TIPO_UTENTI.AGENZIA;
   const mostraKitMaschera = utenteDiProduzione && lavorazioneStarted && Boolean(kit.kitMaschera);
+  // TASK-4a7463f3: ogni altro kit avviato ha la sua sezione dei tipi di export. Cambiati, la pagina rilegge il kit
+  const mostraTipiDiExport = utenteDiProduzione && lavorazioneStarted && !kit.kitMaschera;
+  const revalidator = useRevalidator();
+  const rileggiKit = () => revalidator.revalidate();
 
   useEffect(() => {
     setLavorazioneStarted(kit.lavorazioneStarted ?? false);
@@ -217,7 +222,8 @@ const DettaglioKitContent: React.FC<{
         stagedFiles={state.staged}
       />
 
-      {mostraKitMaschera && <SezioneKitMaschera idRuntime={kit.guidId} />}
+      {mostraKitMaschera && <SezioneKitMaschera idRuntime={kit.guidId} onTipiSalvati={rileggiKit} />}
+      {mostraTipiDiExport && <SezioneTipiDiExport idRuntime={kit.guidId} onSalvati={rileggiKit} />}
       {lavorazioneStarted && tipoLavorazione === TIPO_LAVORAZIONE.VOLANTINO && <SezioneSitoWeb idKit={kit.guidId} />}
 
       {/* Main Content */}

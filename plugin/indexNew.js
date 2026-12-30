@@ -1731,6 +1731,9 @@ async function initDocumentInLavorazione()
                 // while (!checkPercorsiDiSistema()) {
                 //     await Utility.sleep(1000);
                 // }
+                //TASK-4a7463f3: i tipi di export del kit possono essere cambiati in Fidelity dopo l'inizio della
+                //lavorazione. Non si aspetta: se Istanta non risponde restano quelli salvati.
+                ficoProcess.aggiornaTipiDiExportLavorazione(res);
                 const docAtteso = docInLavorazione;
                 try {
                     while (docInLavorazione === docAtteso && !(await checkPercorsi())) {

@@ -5,6 +5,8 @@ const DnaBox = require('./dnaBox');
 const EsportazioneCorreggo = require('./esportazioneCorreggo');
 //TASK-2a519749: i kit maschera (canali e aree proxy): avvio con la scelta dei membri e propagazione dell'export.
 const KitProxy = require('./kitProxy');
+//TASK-4a7463f3: i tipi di export della lavorazione aperta, riletti da Istanta.
+const TipiExportLavorazione = require('./tipiExportLavorazione');
 /// I20-1002: il dialogo con Istanta su promo, kit e lavorazioni, e l'esportazione dei
 /// materiali. "Fico" e' il nome del servizio lato Istanta.
 ///
@@ -35,7 +37,11 @@ const FicoProcess=
     /// con ficoProcess.provaSenzaInvioCorreggo = true (vale fino al ricaricamento).
     provaSenzaInvioCorreggo:false,
     listaElementiMateriali:[],
+    /// { meta, formatoDetails, canaleDetails, areaDetails, idLavorazione } della lavorazione aperta.
     metaLavorazioneCorrente:{},
+    /// TASK-4a7463f3: i guid dei tipi di export che la tendina della scheda Esporta mostra adesso; null se non e'
+    /// ancora stata disegnata.
+    tipiExportMostrati:null,
     /// TASK-2a519749: la finestra di avvio di un kit maschera aperta: { elemento, maschera, guidPromo, stato,
     /// inAvvio }, null se chiusa. Lo stato sta qui e non nel DOM: la finestra si ridisegna da qui a ogni mossa.
     sceltaMascheraCorrente:null,
@@ -88,7 +94,7 @@ const FicoProcess=
                 let areaObj = this.sourceAree.find(a=>a.guidID == metaObj.guidArea);
                 if (formatoObj!=null)
                 {
-                    this.metaLavorazioneCorrente = {meta:metaObj, formatoDetails:formatoObj, canaleDetails:canaleObj, areaDetails:areaObj};
+                    this.metaLavorazioneCorrente = {meta:metaObj, formatoDetails:formatoObj, canaleDetails:canaleObj, areaDetails:areaObj, idLavorazione:refFileLavorazione[0].id};
                 }
                 //TASK-fa294d39: la casella Esporta solo pilota segue la lavorazione aperta.
                 this.aggiornaSoloPilotaKitProxy();
@@ -732,26 +738,7 @@ const FicoProcess=
             console.log("sourceTipiDiExport");
             console.log(this.sourceTipiExport);
 
-            let menuTipiExport = $("#cmbTipiDiExport").find("sp-menu");
-            menuTipiExport.empty();
-
-            menuTipiExport.append(
-                "<sp-menu-item selected value=\"0\">" +
-                "Seleziona tipo di esportazione disponibile" +
-                "</sp-menu-item>"
-            );
-
-            for (let te = 0; te < this.sourceTipiExport.content.length; te++) {
-                let item = this.sourceTipiExport.content[te];
-
-                if (this.tipoDiExportValido(item.guidID).valido) {
-                    menuTipiExport.append(
-                        "<sp-menu-item value=\"" + item.guidID + "\">" +
-                        item.titolo +
-                        "</sp-menu-item>"
-                    );
-                }
-            }
+            this.disegnaTipiExport("0");
 
             this.datiFicoScaricati = true;
 
@@ -771,6 +758,97 @@ const FicoProcess=
         }
     },
     
+    /// Disegna la tendina della scheda Esporta con i tipi di export validi per la lavorazione aperta, tenendo scelto
+    /// quello dato; "0" e' la voce che invita a scegliere.
+    disegnaTipiExport: function (guidScelto) {
+        let menuTipiExport = $("#cmbTipiDiExport").find("sp-menu");
+        menuTipiExport.empty();
+
+        let validi = this.sourceTipiExport.content.filter(item => this.tipoDiExportValido(item.guidID).valido);
+        let scelto = validi.some(item => item.guidID == guidScelto) ? guidScelto : "0";
+
+        menuTipiExport.append(
+            "<sp-menu-item " + (scelto == "0" ? "selected " : "") + "value=\"0\">" +
+            "Seleziona tipo di esportazione disponibile" +
+            "</sp-menu-item>"
+        );
+
+        for (let te = 0; te < validi.length; te++) {
+            menuTipiExport.append(
+                "<sp-menu-item " + (scelto == validi[te].guidID ? "selected " : "") + "value=\"" + validi[te].guidID + "\">" +
+                validi[te].titolo +
+                "</sp-menu-item>"
+            );
+        }
+
+        this.tipiExportMostrati = validi.map(item => item.guidID);
+    },
+
+    /// TASK-4a7463f3: rilegge da Istanta i tipi di export della lavorazione aperta, che in Fidelity si possono
+    /// cambiare a kit avviato, e aggiorna il Meta in memoria, la voce di lavorazioni.json e la tendina della scheda
+    /// Esporta. letturaLavorazione e' la promessa di checklavorazioneSelezionata: prima che finisca il Meta in memoria
+    /// puo' essere ancora quello del documento di prima.
+    ///
+    /// Chi la chiama non l'aspetta. Se Istanta non risponde, o nel frattempo cambia il documento, resta tutto com'era:
+    /// lo si dice in console e il lavoro prosegue. Vero se i tipi sono stati riletti.
+    aggiornaTipiDiExportLavorazione: async function (letturaLavorazione) {
+        const idLavorazione = idKitLavorazione;
+        const documento = docInLavorazione;
+        try {
+            const [risposta] = await Promise.all([
+                this.requestFicoData("FicoProcess/getTipiDiExportLavorazione/" + idLavorazione),
+                letturaLavorazione
+            ]);
+            if (idKitLavorazione !== idLavorazione || docInLavorazione !== documento) {
+                return false;
+            }
+
+            const tipi = TipiExportLavorazione.daRisposta(risposta);
+            if (tipi == null) {
+                console.warn("TASK-4a7463f3: tipi di export della lavorazione " + idLavorazione + " non riletti: " + (risposta != null ? risposta.error : "nessuna risposta"));
+                return false;
+            }
+
+            const voce = TipiExportLavorazione.voceConTipi(
+                Utility.voceLavorazione(pathLavorazione, idMacchina(), documento.name, libroDelDocumentoInLavorazione(documento.name)), idLavorazione, tipi);
+            if (voce != null) {
+                Utility.salvaVoceLavorazione(pathLavorazione, idMacchina(), voce);
+            }
+
+            const corrente = this.metaLavorazioneCorrente;
+            if (corrente == null || corrente.meta == null || corrente.idLavorazione !== idLavorazione) {
+                return false;
+            }
+            corrente.meta = TipiExportLavorazione.conTipi(corrente.meta, tipi);
+            this.allineaTendinaTipiExport();
+            return true;
+        }
+        catch (e) {
+            console.warn("TASK-4a7463f3: tipi di export della lavorazione " + idLavorazione + " non riletti: " + e);
+            return false;
+        }
+    },
+
+    /// TASK-4a7463f3: ridisegna la tendina solo se i tipi validi non sono quelli che mostra, tenendo la scelta
+    /// dell'operatore. Se il tipo scelto non c'e' piu' la scelta si azzera, e con lei il pulsante e le sue opzioni.
+    allineaTendinaTipiExport: function () {
+        if (this.sourceTipiExport == null || this.sourceTipiExport.content == null) {
+            return;
+        }
+        const validi = this.sourceTipiExport.content.map(item => item.guidID).filter(guid => this.tipoDiExportValido(guid).valido);
+        if (TipiExportLavorazione.stessiGuid(this.tipiExportMostrati, validi)) {
+            return;
+        }
+        const scelto = $("#cmbTipiDiExport").val();
+        this.disegnaTipiExport(scelto);
+        if (validi.indexOf(scelto) < 0) {
+            $("#exportProfileMissingBanner").empty();
+            this.mostraOpzioniCorreggo(null);
+            this.mostraSoloPilotaKitProxy(null);
+            this.disattivaPulsanteExport();
+        }
+    },
+
     /// Cerca i kit disponibili per i filtri impostati dall'operatore.
     cercaKit:function(cbk)
     {

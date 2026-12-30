@@ -10,12 +10,11 @@ const finti = vi.hoisted(() => ({
   get: vi.fn(),
   put: vi.fn(),
   notifica: vi.fn(),
+  permessi: new Set<string>(),
 }));
 vi.mock("../../../lib/server_call", () => ({ ServerCall: { get: finti.get, put: finti.put } }));
 vi.mock("@/context/NotificationContext", () => ({ useNotification: () => ({ showNotification: finti.notifica }) }));
-vi.mock("@/query/query", () => ({
-  useFetchTipiExport: () => ({ data: [{ id: "t-stampa", nome: "Stampa" }, { id: "t-web", nome: "Web" }] }),
-}));
+vi.mock("@/context/PermissionContext", () => ({ usePermission: (codice: string) => finti.permessi.has(codice) }));
 
 import SezioneKitMaschera, { type VistaKitMaschera } from "./SezioneKitMaschera";
 
@@ -26,19 +25,23 @@ const figlio = (id: string, canale: string, pilota: boolean) => ({
 const KIT: VistaKitMaschera = {
   id: "km-1", idPromo: "p1", idDesign: "d-ril", titolo: "RIL", idPilota: "rt-cn",
   canaliScelti: ["ss", "cn"], areeScelte: ["la"],
-  tipiDiExportInKit: [{ tipo_di_export_guid_id: "t-stampa" }],
+  tipiDiExport: {
+    disponibili: [{ id: "t-stampa", nome: "Stampa", codice: "STAMPA" }, { id: "t-web", nome: "Web", codice: "WEB" }],
+    scelti: ["t-stampa"], conMateriale: [], blocco: null,
+  },
   figli: [figlio("rt-ss", "SS", false), figlio("rt-cn", "CN", true)],
 };
 
-const mostra = () => render(
+const mostra = (onTipiSalvati?: () => void) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <SezioneKitMaschera idRuntime="rt-ss" />
+    <SezioneKitMaschera idRuntime="rt-ss" onTipiSalvati={onTipiSalvati} />
   </QueryClientProvider>
 );
 
 describe("Sezione Kit maschera", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    finti.permessi = new Set(["kit_runtime.cambia_stato"]);
     finti.get.mockResolvedValue({ esito: true, content: KIT, error: "" });
   });
 
@@ -78,17 +81,32 @@ describe("Sezione Kit maschera", () => {
   });
 
   it("tipi di export: le caselle partono da quelli del kit e si salvano con PUT", async () => {
-    finti.put.mockResolvedValue({ esito: true, content: { ...KIT, tipiDiExportInKit: [{ tipo_di_export_guid_id: "t-stampa" }, { tipo_di_export_guid_id: "t-web" }] }, error: "" });
-    mostra();
+    finti.put.mockResolvedValue({ esito: true, content: { ...KIT, tipiDiExport: { ...KIT.tipiDiExport, scelti: ["t-stampa", "t-web"] } }, error: "" });
+    const onTipiSalvati = vi.fn();
+    mostra(onTipiSalvati);
 
     expect(await screen.findByLabelText("Stampa")).toBeChecked();
     expect(screen.getByLabelText("Web")).not.toBeChecked();
     fireEvent.click(screen.getByLabelText("Web"));
     fireEvent.click(screen.getByRole("button", { name: "Salva tipi di export" }));
 
+    // Solo gli identificativi: filtro e webhook dei tipi che restano li tiene il server
     await vi.waitFor(() => expect(finti.put).toHaveBeenCalledWith("/kitMaschera/km-1/tipiDiExport", {
-      tipiDiExportInKit: [{ tipoDiExportGuidID: "t-stampa", filtro: [] }, { tipoDiExportGuidID: "t-web", filtro: [] }],
+      tipiDiExportInKit: [{ tipoDiExportGuidID: "t-stampa" }, { tipoDiExportGuidID: "t-web" }],
     }));
+    await vi.waitFor(() => expect(onTipiSalvati).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText("Web")).toBeChecked();
+  });
+
+  it("tipi di export rifiutati: il motivo si vede e la scelta fatta resta", async () => {
+    finti.put.mockRejectedValue(new Error("Istanta non ha confermato i tipi di export: restano quelli di prima."));
+    mostra();
+
+    fireEvent.click(await screen.findByLabelText("Web"));
+    fireEvent.click(screen.getByRole("button", { name: "Salva tipi di export" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Istanta non ha confermato i tipi di export");
+    expect(screen.getByLabelText("Web")).toBeChecked();
   });
 
   it("un runtime che non e' figlio di un kit maschera non mostra nulla", async () => {

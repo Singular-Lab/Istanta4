@@ -116,8 +116,10 @@ test("nessuno costruisce piu' a mano il percorso di lavorazioni.json", () => {
     //le segnalazioni della lavorazione (segnalazioniDisattivate).
     //I20-1221: piu' una lettura in reportIntegrita.js (_applicaFotoCorreggo), il guid della lavorazione
     //per correggere in archivio le foto arrivate da Correggo4.
-    assert.strictEqual(conta(/Utility\.voceLavorazione\(/g), 12);
-    assert.strictEqual(conta(/Utility\.salvaVoceLavorazione\(/g), 6);
+    //TASK-4a7463f3: piu' una lettura e una scrittura in ficoProcess, in aggiornaTipiDiExportLavorazione (la
+    //voce prende i tipi di export attuali del kit, riletti da Istanta).
+    assert.strictEqual(conta(/Utility\.voceLavorazione\(/g), 13);
+    assert.strictEqual(conta(/Utility\.salvaVoceLavorazione\(/g), 7);
 });
 
 test("ficoProcess non perde il file nuovo e riprende solo i percorsi di Links e Loghi", () => {
