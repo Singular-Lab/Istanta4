@@ -760,9 +760,11 @@ const pannelli = {
                     const tutteLeDifferenze = Array.isArray(item?.preAnalisi?.differenze) ? item.preAnalisi.differenze : [];
                     //I20-1088: i meta dei testi da verificare sono una terza cosa: non chiedono il Fix,
                     //si risolvono aprendo la scheda con Trova.
-                    const segnalazioniIntegrita = tutteLeDifferenze.filter(d => d?.origine !== "confronto" && d?.origine !== "meta");
+                    //IST-607: il bollino dell'export Correggo che sborda e' una quarta cosa: si sposta a mano, niente Fix.
+                    const segnalazioniIntegrita = tutteLeDifferenze.filter(d => d?.origine !== "confronto" && d?.origine !== "meta" && d?.origine !== "bollino");
                     const differenzeConfronto = tutteLeDifferenze.filter(d => d?.origine === "confronto");
                     const differenzeMeta = tutteLeDifferenze.filter(d => d?.origine === "meta");
+                    const differenzeBollino = tutteLeDifferenze.filter(d => d?.origine === "bollino");
 
                     const differenze = segnalazioniIntegrita;
                     if (tutteLeDifferenze.length === 0) {
@@ -815,6 +817,10 @@ const pannelli = {
 
                     if (differenzeMeta.length > 0) {
                         diffList.appendChild(this._crRiquadroMeta(differenzeMeta));
+                    }
+
+                    if (differenzeBollino.length > 0) {
+                        diffList.appendChild(this._crRiquadroBollino(differenzeBollino));
                     }
 
                     if (item?._hasWhitelistOtherSegnalazioni) {
@@ -2360,6 +2366,42 @@ const pannelli = {
                 riga.appendChild(r);
             });
 
+            riquadro.appendChild(riga);
+        });
+
+        return riquadro;
+    },
+
+    /// IST-607: il bollino dell'export Correggo che esce in parte dal box, in un riquadro suo. Nessuna azione:
+    /// il bollino si sposta a mano nel documento, poi il ricontrollo della riga lo toglie.
+    _crRiquadroBollino(differenze) {
+        const riquadro = document.createElement("div");
+        riquadro.style.marginTop = "6px";
+        riquadro.style.padding = "4px 6px";
+        riquadro.style.borderLeft = "3px solid #e65100";
+        riquadro.style.backgroundColor = "#fff3e0";
+        riquadro.style.borderRadius = "3px";
+        riquadro.style.minWidth = "0";
+
+        const titolo = document.createElement("div");
+        titolo.textContent = "Bollino Correggo";
+        titolo.style.fontSize = "10px";
+        titolo.style.fontWeight = "700";
+        titolo.style.letterSpacing = "0.3px";
+        titolo.style.textTransform = "uppercase";
+        titolo.style.color = "#e65100";
+        titolo.style.marginBottom = "2px";
+        Tooltip.impostaTooltip(titolo, "Il bollino che da' al box il suo nome in Correggo esce in parte dal box: l'export parte lo stesso, ma spostalo tutto dentro");
+        riquadro.appendChild(titolo);
+
+        (differenze || []).forEach(differenza => {
+            const riga = document.createElement("div");
+            riga.style.fontSize = "11px";
+            riga.style.lineHeight = "1.3";
+            riga.style.whiteSpace = "normal";
+            riga.style.overflowWrap = "anywhere";
+            riga.style.minWidth = "0";
+            riga.textContent = differenza?.difference || "";
             riquadro.appendChild(riga);
         });
 

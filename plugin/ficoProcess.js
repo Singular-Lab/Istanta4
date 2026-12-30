@@ -2439,7 +2439,7 @@ const FicoProcess=
                 const gruppo = pagina.groups.item(j);
                 const dna = Utility.getDnaOfBox(gruppo);
                 if (dna != null) {
-                    box.push({ id: gruppo.id, pagina: pagina.name, nome: dna.codice_gruppo || dna.codice, bounds: gruppo.geometricBounds });
+                    box.push({ id: gruppo.id, pagina: pagina.name, nome: dna.codice_gruppo || dna.codice, dna: dna.codice_gruppo || dna.codice, bounds: gruppo.geometricBounds });
                 }
             }
         }
@@ -3206,6 +3206,11 @@ const FicoProcess=
                 return;
             }
             aliasDeiBox = bollini.perBox;
+            //IST-607: un bollino che esce in parte dal suo box non ferma l'export: si segnala e si prosegue.
+            if (bollini.sbordano.length > 0) {
+                messaggioUtente("Code FIP-31 Esportazione verso Correggo: alcuni bollini del livello " + livelloBollini +
+                    " escono in parte dal loro box, controllali. " + EsportazioneCorreggo.avvisoBolliniCheSbordano(bollini.sbordano), "warning", false, 10);
+            }
         }
 
         //I20-1316: il simbolo si scarica prima di svuotare: senza, le pagine nascoste arriverebbero in Correggo scoperte.

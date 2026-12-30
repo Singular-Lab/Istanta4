@@ -123,8 +123,8 @@ function statoReportPrimaDiCorreggo(createdAt, adesso = new Date()) {
 /// IST-646: se una riga dei Cambiati accetta un'azione dei pulsanti della selezione multipla.
 /// Le versioni precedenti hanno azioni loro (Trova, Torna in pagina, Elimina) e non ne accettano
 /// nessuna. Il Fix vuole almeno una segnalazione di integrita': con sole differenze sui campi
-/// osservati o sui meta la riga non lo offre, e qui vale lo stesso. Risolvi e whitelist valgono
-/// per ogni altra riga.
+/// osservati, sui meta o sul bollino dell'export Correggo (IST-607) la riga non lo offre, e qui
+/// vale lo stesso. Risolvi e whitelist valgono per ogni altra riga.
 function azioneMultiplaVale(azione, record) {
     if (record == null || record.versionePrecedente === true) {
         return false;
@@ -134,7 +134,7 @@ function azioneMultiplaVale(azione, record) {
     }
     if (azione === "fix") {
         const differenze = Array.isArray(record?.preAnalisi?.differenze) ? record.preAnalisi.differenze : [];
-        return differenze.some(d => d?.origine !== "confronto" && d?.origine !== "meta");
+        return differenze.some(d => d?.origine !== "confronto" && d?.origine !== "meta" && d?.origine !== "bollino");
     }
     return false;
 }

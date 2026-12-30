@@ -147,7 +147,8 @@ test('il fix senza report non e\' piu\' offerto', () => {
 test('la preanalisi usa il box che la mappa ha gia\' in mano', () => {
     //Prima passava da impaginazioneSingoloIndd: per ogni box, tutte le pagine del documento
     //materializzate, una page.select() e una scansione di allPageItems.
-    assert.match(applicaConfronto, /await ReportIntegrita\.preAnalisiBoxMappato\(schedaRef\.records, elMappa\)/);
+    //IST-607: con la memoria dei bollini letti nel giro del report, una volta per pagina.
+    assert.match(applicaConfronto, /await ReportIntegrita\.preAnalisiBoxMappato\(schedaRef\.records, elMappa, null, bolliniPerPagina\)/);
     assert.doesNotMatch(applicaConfronto, /impaginazioneSingoloIndd/);
 
     assert.match(preAnalisiBoxMappato, /confrontoBoxCompiledFieldPreAnalisi/);
@@ -538,7 +539,8 @@ test('nella riga le due cose restano separate, e il Fix vale solo per l\'integri
     const pannello = corpoFunzione(confronti, '_buildPanelCambiati(records) {');
 
     //I20-1088: i meta dei testi da verificare sono una terza cosa, fuori dalle segnalazioni di integrita'.
-    assert.match(pannello, /const segnalazioniIntegrita = tutteLeDifferenze\.filter\(d => d\?\.origine !== "confronto" && d\?\.origine !== "meta"\)/);
+    //IST-607: e neanche il bollino dell'export Correggo che sborda.
+    assert.match(pannello, /const segnalazioniIntegrita = tutteLeDifferenze\.filter\(d => d\?\.origine !== "confronto" && d\?\.origine !== "meta" && d\?\.origine !== "bollino"\)/);
     assert.match(pannello, /const differenzeConfronto = tutteLeDifferenze\.filter\(d => d\?\.origine === "confronto"\)/);
     assert.match(pannello, /const differenzeMeta = tutteLeDifferenze\.filter\(d => d\?\.origine === "meta"\)/);
     assert.match(pannello, /this\._crRiquadroConfronto\(differenzeConfronto\)/);
