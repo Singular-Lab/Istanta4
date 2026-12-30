@@ -776,8 +776,12 @@ public sealed partial class ServizioTimone
             bordiSpostabili = GestionePagine,
             quanteSospese = voci.Count(v => v.Stato == VoceInSospeso),
             // j254: le griglie fra cui si puo' scegliere. Sono fisse, non arrivano da Istanta:
-            // vedi il commento in GriglieFormato.Ammesse().
-            griglieAmmesse = GriglieFormato.Ammesse()
+            // vedi il commento in GriglieFormato.Ammesse(). IST-673: quelle dell'area del volantino.
+            griglieAmmesse = GriglieFormato.Ammesse(GriglieFormato.AreaDelVolantino(vol.Titolo, vol.Classificazione))
+                .Select(x => new { nome = x.Nome, righe = x.Righe, colonne = x.Colonne, posti = x.Posti }),
+            // IST-673: tutte le griglie a sistema, solo per disegnare una pagina salvata con una griglia
+            // che la sua area oggi non offre; per scegliere vale griglieAmmesse.
+            griglieTutte = GriglieFormato.Tutte
                 .Select(x => new { nome = x.Nome, righe = x.Righe, colonne = x.Colonne, posti = x.Posti }),
             pagine = pagineFuori,
             voci = vociFuori,

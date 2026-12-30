@@ -19,7 +19,9 @@ namespace Correggo4.Tests;
 /// </summary>
 public class TimoneChiScriveTests
 {
-    private const string Promo = "0524_26_B";
+    // IST-673: promo senza area, cosi' le griglie sono le sette di sempre e la partenza dei due box
+    // affiancati e' la 2x3 che i test salvano (con l'area B sarebbe la 2x2)
+    private const string Promo = "0524_26";
 
     private static Correggo4Context Contesto(string nomeDb) =>
         new(new DbContextOptionsBuilder<Correggo4Context>()
