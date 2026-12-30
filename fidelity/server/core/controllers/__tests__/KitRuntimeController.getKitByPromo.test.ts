@@ -6,6 +6,7 @@ import { Promo } from '../../models/promo';
 import { ServerUtils } from '../../utils/ServerUtils';
 import { MESSAGGIO_AVVIO_PROXY, type ProxyNoti } from '../../../../lib/areeCanali/proxy';
 import { MESSAGGIO_PILOTA_CAMBIATO, MESSAGGIO_SELEZIONE_SU_DESIGN_NORMALE, type FiglioRiservato } from '../../../../lib/areeCanali/maschera';
+import type { TipoDiExportDisponibile } from '../../../../lib/tipiDiExportKit';
 import type { KitMascheraConFigli } from '../../services/kitMaschera';
 
 /** Un kit come arriva nella risposta JSON. */
@@ -56,6 +57,16 @@ vi.mock('../../services/kitMaschera', async (importOriginal) => ({
   ...mascheraDb,
 }));
 
+// TASK-4a7463f3: la vista del kit maschera porta anche i tipi di export (regole in KitRuntimeController.tipiDiExport.test.ts)
+const TIPO_STAMPA = '0b6a3a4e-5c1d-4f8e-9a2b-7c3d4e5f6a7b';
+const tipiDb = vi.hoisted(() => ({
+  runtimeConTipi: vi.fn(async (_id: string) => null),
+  tipiDiExportDisponibili: vi.fn(async (): Promise<TipoDiExportDisponibile[]> => []),
+  tipiConMateriale: vi.fn(async (_idRuntime: readonly string[]): Promise<string[]> => []),
+  salvaTipiDiExportRuntime: vi.fn(async (..._args: unknown[]): Promise<void> => undefined),
+}));
+vi.mock('../../services/tipiDiExportRuntime', () => tipiDb);
+
 const istanta = vi.hoisted(() => ({
   scriviSuIstanta: vi.fn(async (..._args: unknown[]) => ({ sincronizzato: true })),
 }));
@@ -75,6 +86,8 @@ beforeEach(() => {
   mascheraDb.runtimeNormalizzato.mockImplementation(async (id: string) => ({ guidId: id }));
   mascheraDb.runtimeViviSulleCombinazioni.mockResolvedValue([]);
   mascheraDb.vociAnagrafica.mockResolvedValue({ canali: new Map(), aree: new Map() });
+  tipiDb.tipiDiExportDisponibili.mockResolvedValue([{ id: TIPO_STAMPA, nome: 'Stampa', codice: 'STAMPA' }]);
+  tipiDb.tipiConMateriale.mockResolvedValue([]);
   istanta.scriviSuIstanta.mockResolvedValue({ sincronizzato: true });
 });
 
@@ -512,6 +525,7 @@ describe('kit maschera dalla pagina del kit (TASK-2a519749)', () => {
   beforeEach(() => {
     proxyDb.caricaProxy.mockResolvedValue({ canali: new Map([['sscncy', ['ss', 'cn', 'cy']]]), aree: new Map() });
     mascheraDb.kitMascheraPerId.mockImplementation(async (id: string) => (id === 'km-1' ? KIT : null));
+    vi.spyOn(Promo, 'findOne').mockResolvedValue({ stato: 'IN_LAVORAZIONE' } as never);
   });
 
   it('GET diRuntime: il kit maschera del figlio con i figli vivi, nomi, codici e il pilota', async () => {
@@ -525,6 +539,9 @@ describe('kit maschera dalla pagina del kit (TASK-2a519749)', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.content).toMatchObject({ id: 'km-1', idPilota: 'rt-cn' });
+    expect(res.body.content.tipiDiExport).toEqual({
+      disponibili: [{ id: TIPO_STAMPA, nome: 'Stampa', codice: 'STAMPA' }], scelti: [], conMateriale: [], blocco: null,
+    });
     expect(res.body.content.figli).toEqual([
       { guidIdRuntime: 'rt-ss', guidCanale: 'ss', guidArea: 'la', stato: 'IN_LAVORAZIONE', nomeCanale: 'Superstore', codiceCanale: 'SS', nomeArea: 'Lazio', codiceArea: 'LA', pilota: false },
       { guidIdRuntime: 'rt-cn', guidCanale: 'cn', guidArea: 'la', stato: 'IN_LAVORAZIONE', nomeCanale: 'Conad', codiceCanale: 'CN', nomeArea: 'Lazio', codiceArea: 'LA', pilota: true },
@@ -584,14 +601,15 @@ describe('kit maschera dalla pagina del kit (TASK-2a519749)', () => {
   });
 
   it('tipi di export: salvati nella forma delle colonne; senza tipi validi 400', async () => {
-    const tipo = '0b6a3a4e-5c1d-4f8e-9a2b-7c3d4e5f6a7b';
-
-    const ok = await request(createApp({})).put('/api/kitMaschera/km-1/tipiDiExport').send({ tipiDiExportInKit: [{ tipoDiExportGuidID: tipo, useWebhook: true }] });
+    const ok = await request(createApp({})).put('/api/kitMaschera/km-1/tipiDiExport').send({ tipiDiExportInKit: [{ tipoDiExportGuidID: TIPO_STAMPA, useWebhook: true }] });
     const vuoto = await request(createApp({})).put('/api/kitMaschera/km-1/tipiDiExport').send({ tipiDiExportInKit: [] });
     const nonGuid = await request(createApp({})).put('/api/kitMaschera/km-1/tipiDiExport').send({ tipiDiExportInKit: [{ tipoDiExportGuidID: 'stampa' }] });
 
     expect(ok.status).toBe(200);
-    expect(mascheraDb.salvaTipiDiExport).toHaveBeenCalledWith('km-1', [{ tipo_di_export_guid_id: tipo, filtro: [], use_webhook: true, webhook_events: undefined }]);
+    expect(mascheraDb.salvaTipiDiExport).toHaveBeenCalledWith('km-1', [{ tipo_di_export_guid_id: TIPO_STAMPA, filtro: [], use_webhook: true, webhook_events: undefined }]);
+    expect(istanta.scriviSuIstanta).toHaveBeenCalledWith(
+      expect.anything(), '/FicoProcess/aggiornaTipiDiExport', 'POST', expect.objectContaining({ guidIdLavorazione: 'km-1' }),
+    );
     expect(vuoto.status).toBe(400);
     expect(nonGuid.status).toBe(400);
     expect(mascheraDb.salvaTipiDiExport).toHaveBeenCalledTimes(1);

@@ -2164,6 +2164,80 @@ namespace Istanta.Controllers
             return Ok(bRes);
         }
 
+        /// <summary>
+        /// TASK-4a7463f3: Fidelity ha cambiato i tipi di export di un kit avviato, normale o maschera, e lo
+        /// comunica prima di salvarli. Cambiano solo i tipi nel Meta delle righe con quel GuidId; se Istanta
+        /// non ha la lavorazione risponde esito true senza fare nulla.
+        /// </summary>
+        [HttpPost]
+        [Route("FicoProcess/aggiornaTipiDiExport")]
+        public async Task<IActionResult> aggiornaTipiDiExport([FromBody] FicoAggiornaTipiDiExportRequest richiesta)
+        {
+            BoolResult bRes = new BoolResult();
+
+            FICOAccessLevel acLevel = await getAccesslevel();
+
+            if (acLevel == FICOAccessLevel.noSession)
+            {
+                bRes.error = "no_login";
+                bRes.Esito = false;
+                return Unauthorized(bRes);
+            }
+
+            string? errore = TipiDiExportLavorazione.Errore(richiesta);
+            if (errore != null)
+            {
+                bRes.error = errore;
+                bRes.Esito = false;
+                return BadRequest(bRes);
+            }
+
+            try
+            {
+                List<PromoLavorazioni> righe = this.ctx2.PromoLavorazionis.Where(w => w.GuidId == richiesta.guidIdLavorazione).ToList();
+                if (righe.Count > 0)
+                {
+                    TipiDiExportLavorazione.Aggiorna(righe, richiesta.tipiDiExportInKit!);
+                    this.ctx2.SaveChanges();
+                }
+                bRes.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                bRes.error = ex.Message;
+                bRes.Esito = false;
+                return BadRequest(bRes);
+            }
+
+            return Ok(bRes);
+        }
+
+        /// <summary>
+        /// TASK-4a7463f3: i tipi di export attuali di una lavorazione. Il Plugin li rilegge aprendo il
+        /// documento, perche' i suoi sono la copia di quando la lavorazione e' iniziata.
+        /// </summary>
+        [HttpGet]
+        [Route("FicoProcess/getTipiDiExportLavorazione/{idLavorazione}")]
+        public async Task<IActionResult> getTipiDiExportLavorazione(int idLavorazione)
+        {
+            FICOAccessLevel acLevel = await getAccesslevel();
+
+            if (acLevel == FICOAccessLevel.noSession)
+            {
+                return Unauthorized(new FicoTipiDiExportLavorazioneResult() { error = "no_login" });
+            }
+
+            try
+            {
+                return Ok(TipiDiExportLavorazione.Componi(this.ctx2.PromoLavorazionis.FirstOrDefault(p => p.Id == idLavorazione)));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Errore in getTipiDiExportLavorazione: " + ex.ToString());
+                return Ok(new FicoTipiDiExportLavorazioneResult() { error = ex.Message });
+            }
+        }
+
         //Questa chiamata avviene da plugin indd per dichiarare inizizata la lavorazione di un kit
         [HttpGet]
         [Route("FicoProcess/iniziaLavorazione/{guidPromo}/{guidId}")]

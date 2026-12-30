@@ -74,6 +74,7 @@ describe('permessi sulle route che modificano dati', () => {
     // TASK-2a519749: pilota e tipi di export di un kit maschera, dalla pagina del kit
     ['cambio del pilota di un kit maschera', 'put', '/api/kitMaschera/km1/pilota', 'kit_runtime.cambia_stato'],
     ['tipi di export di un kit maschera', 'put', '/api/kitMaschera/km1/tipiDiExport', 'kit_runtime.cambia_stato'],
+    ['tipi di export di un kit avviato', 'put', '/api/kitRuntime/k1/tipiDiExport', 'kit_runtime.cambia_stato'],
     ['creazione di un contesto display', 'post', '/api/display-contexts', 'gdo.gestisci_punti_vendita'],
     ['download dei kit per tipo di export', 'post', '/api/downloadKitsByTipoDiExport', 'file.download'],
     ['import dei punti vendita da Excel', 'post', '/api/ACPV/importaPV', 'gdo.gestisci_punti_vendita'],

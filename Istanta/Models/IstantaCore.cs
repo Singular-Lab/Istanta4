@@ -662,6 +662,28 @@ namespace Istanta.Models
         public FicoRuntimeKit? kit { get; set; }
     }
 
+    /// <summary>
+    /// TASK-4a7463f3: la richiesta di Fidelity quando cambiano i tipi di export di un kit avviato
+    /// (POST FicoProcess/aggiornaTipiDiExport). guidIdLavorazione e' il GuidId della lavorazione: il kit
+    /// runtime, o il kit maschera.
+    /// </summary>
+    public class FicoAggiornaTipiDiExportRequest
+    {
+        public string? guidIdLavorazione { get; set; }
+        public List<TipoDiExportInKit>? tipiDiExportInKit { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-4a7463f3: i tipi di export attuali di una lavorazione, che il Plugin rilegge aprendo il
+    /// documento (GET FicoProcess/getTipiDiExportLavorazione/{idLavorazione}).
+    /// </summary>
+    public class FicoTipiDiExportLavorazioneResult
+    {
+        public bool esito { get; set; } = false;
+        public string error { get; set; } = String.Empty;
+        public List<TipoDiExportInKit> tipiDiExportInKit { get; set; } = new List<TipoDiExportInKit>();
+    }
+
     public class FicoRequestSchedaPromoLavorazioneInFP
     {
         public string guidIdPromo { get; set; } = String.Empty;

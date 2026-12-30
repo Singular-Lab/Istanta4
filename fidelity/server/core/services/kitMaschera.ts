@@ -1,6 +1,7 @@
 import { Op, QueryTypes } from 'sequelize';
 import { v4 as uuidv4 } from 'uuid';
 import { STATO_LAVORAZIONE_KIT_RUNTIME } from '../../../lib/enums';
+import { tipiSalvati, unisciTipiDiExport } from '../../../lib/tipiDiExportKit';
 import { chiaveCoppia } from '../../../lib/areeCanali/proxy';
 import type { CoppiaMaschera, FiglioRiservato, KitMascheraDati, SceltaMaschera } from '../../../lib/areeCanali/maschera';
 import type { RUNTIME_KIT } from '../../../lib/types';
@@ -8,6 +9,7 @@ import { sequelize } from '../db';
 import { KitMaschera, KitMascheraFigli, type TipoDiExportKitMaschera } from '../models/kit_maschera';
 import { RuntimeKit } from '../models/runtime_kit';
 import { normalizeRuntimeKitFromPg } from './runtimeKitNormalizzato';
+import { salvaTipiDiExportRuntime } from './tipiDiExportRuntime';
 
 /**
  * Dati dei kit maschera (TASK-2a519749, migrazione 0032, regole in lib/areeCanali/maschera.ts).
@@ -296,6 +298,24 @@ export async function salvaPilota(idKitMaschera: string, idRuntime: string): Pro
   await KitMaschera.update({ id_pilota: idRuntime, updatedat: new Date() }, { where: { id: idKitMaschera } });
 }
 
+/**
+ * I tipi di export del kit maschera e, nella stessa transazione, dei suoi figli vivi (TASK-4a7463f3): la pagina
+ * e i webhook di un figlio guardano i tipi del figlio. Ogni figlio tiene filtro e webhook dei tipi che ha gia'.
+ */
 export async function salvaTipiDiExport(idKitMaschera: string, tipi: TipoDiExportKitMaschera[]): Promise<void> {
-  await KitMaschera.update({ tipi_di_export_in_kit: tipi, updatedat: new Date() }, { where: { id: idKitMaschera } });
+  await sequelize.transaction(async (transaction) => {
+    await KitMaschera.update({ tipi_di_export_in_kit: tipi, updatedat: new Date() }, { where: { id: idKitMaschera }, transaction });
+    const figli = await sequelize.query<{ id: string; tipi: TipoDiExportKitMaschera[] | null }>(
+      `SELECT r.id, r.tipi_di_export_in_kit AS tipi
+         FROM kit_maschera_figli f
+         JOIN runtime_kit r ON r.id = f.id_runtime
+        WHERE f.id_kit_maschera = :id AND r.stato_lavorazione <> :eliminato
+        ORDER BY r.id
+          FOR UPDATE OF r`,
+      { replacements: { id: idKitMaschera, eliminato: STATO_LAVORAZIONE_KIT_RUNTIME.ELIMINATO }, type: QueryTypes.SELECT, transaction }
+    );
+    for (const figlio of figli) {
+      await salvaTipiDiExportRuntime(figlio.id, unisciTipiDiExport(tipiSalvati(figlio.tipi), tipi), transaction);
+    }
+  });
 }

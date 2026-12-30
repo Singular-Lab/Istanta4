@@ -2,13 +2,18 @@ import { Request, Response } from 'express';
 import 'express-session';
 import _ from "lodash";
 import { v4 as uuidv4 } from "uuid";
-import { CATEGORIA_ATTIVITA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO, TIPO_ATTIVITA } from '../../../lib/enums';
+import { CATEGORIA_ATTIVITA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO, TIPO_ATTIVITA, TIPO_UTENTI } from '../../../lib/enums';
 import { MESSAGGIO_AVVIO_PROXY, NESSUN_PROXY, type ProxyNoti } from '../../../lib/areeCanali/proxy';
 import {
   assiMaschera, costruisciMaschera, eSuMaschera, figliVivi, kitSuCombinazioniRiservate, messaggioCombinazioneRiservata,
   destinatariPropagazione, MESSAGGIO_PILOTA_CAMBIATO, MESSAGGIO_SELEZIONE_SU_DESIGN_NORMALE, pilotaCambiato, propagazioneDa,
   selezioneDaRichiesta, selezioneDelKit, stessaScelta, validaSelezione, type KitDaRiservare,
 } from '../../../lib/areeCanali/maschera';
+import {
+  bloccoTipiDiExport, guidDeiTipi, messaggioTipiConMateriale, MESSAGGIO_ISTANTA_NON_CONFERMA_TIPI,
+  MESSAGGIO_TIPI_DEL_KIT_MASCHERA, MESSAGGIO_TIPI_NON_VALIDI, MESSAGGIO_TIPI_SCONOSCIUTI, tipiRichiestiValidi, tipiTolti,
+  unisciTipiDiExport, type TipoDiExportSalvato, type VistaTipiDiExport,
+} from '../../../lib/tipiDiExportKit';
 import { DESIGN_KIT } from '../../../lib/types';
 import { BaseController } from '../base/BaseController';
 import { IDesignKitService } from '../interfaces/IDesignKitService';
@@ -24,6 +29,9 @@ import {
   promoHaKitMaschera, runtimeNormalizzato, runtimeViviSulleCombinazioni, salvaPilota, salvaTipiDiExport,
   tipiDiExportPerColonna, vociAnagrafica, type DesignDaAvviare, type KitMascheraConFigli,
 } from '../services/kitMaschera';
+import {
+  runtimeConTipi, salvaTipiDiExportRuntime, tipiConMateriale, tipiDiExportDisponibili,
+} from '../services/tipiDiExportRuntime';
 import { scriviSuIstanta } from '../utils/istanta';
 import { ServerUtils } from '../utils/ServerUtils';
 
@@ -42,6 +50,18 @@ const riassuntoDesign = (design: DESIGN_KIT) => ({
   tipiExport: design.tipiDiExportInKit?.length ?? 0,
   filtriContesto: design.filtroContesto?.length ?? 0,
 });
+
+/** Un kit avviato di cui si cambiano i tipi di export (TASK-4a7463f3): un runtime, o un kit maschera con i figli vivi. */
+interface KitConTipi {
+  /** L'identificativo che Istanta conosce come lavorazione (GuidId). */
+  id: string;
+  idPromo: string | null;
+  tipi: TipoDiExportSalvato[];
+  maschera: boolean;
+  /** I runtime che ricevono il materiale, e i loro stati. */
+  runtime: string[];
+  stati: Array<string | null | undefined>;
+}
 
 /** I20-1271: quante promo Correggo4 puo' chiedere in una volta a getAreeKitByPromo. */
 const MAX_PROMO_AREE = 200;
@@ -80,6 +100,10 @@ export class KitRuntimeController extends BaseController {
     this.router.get('/kitMaschera/diRuntime/:idRuntime', authMiddleware, permissionGuard('kit_runtime.visualizza'), this.getKitMascheraDiRuntime.bind(this));
     this.router.put('/kitMaschera/:id/pilota', authMiddleware, permissionGuard('kit_runtime.cambia_stato'), this.cambiaPilotaKitMaschera.bind(this));
     this.router.put('/kitMaschera/:id/tipiDiExport', authMiddleware, permissionGuard('kit_runtime.cambia_stato'), this.aggiornaTipiDiExportKitMaschera.bind(this));
+
+    // TASK-4a7463f3: tipi di export di un kit avviato, dalla pagina del kit (prima Istanta, poi FP)
+    this.router.get('/kitRuntime/:id/tipiDiExport', authMiddleware, permissionGuard('kit_runtime.visualizza'), this.getTipiDiExportKit.bind(this));
+    this.router.put('/kitRuntime/:id/tipiDiExport', authMiddleware, permissionGuard('kit_runtime.cambia_stato'), this.aggiornaTipiDiExportKit.bind(this));
 
     // From PromoController
     this.router.get('/get_kit_runtime_by_promo/:idPromo', authMiddleware, permissionGuard('kit_runtime.visualizza'), routeDeprecata, this.getKitRuntimeByPromo.bind(this));
@@ -313,7 +337,7 @@ export class KitRuntimeController extends BaseController {
   // === TASK-2a519749: kit maschera (lib/areeCanali/maschera.ts, services/kitMaschera.ts) ===
 
   /** I tipi di export del kit maschera nella forma di FicoRuntimeKit.tipiDiExportInKit (come un runtime). */
-  private tipiPerIstanta(kit: Pick<KitMascheraConFigli, 'tipiDiExportInKit'>): Array<Record<string, unknown>> {
+  private tipiPerIstanta(kit: { tipiDiExportInKit: readonly TipoDiExportSalvato[] | null }): Array<Record<string, unknown>> {
     return (kit.tipiDiExportInKit ?? []).map(t => ({
       ...t,
       tipoDiExportGuidID: t.tipo_di_export_guid_id,
@@ -455,9 +479,12 @@ export class KitRuntimeController extends BaseController {
   }
 
   /** Il kit maschera per la pagina del kit: figli vivi con nomi e codici, pilota, tipi di export. */
-  private async vistaKitMaschera(kit: KitMascheraConFigli): Promise<Record<string, unknown>> {
+  private async vistaKitMaschera(req: Request, kit: KitMascheraConFigli): Promise<Record<string, unknown>> {
     const vivi = figliVivi(kit.figli);
-    const voci = await vociAnagrafica([...new Set(vivi.map(f => f.guidCanale))], [...new Set(vivi.map(f => f.guidArea))]);
+    const [voci, tipiDiExport] = await Promise.all([
+      vociAnagrafica([...new Set(vivi.map(f => f.guidCanale))], [...new Set(vivi.map(f => f.guidArea))]),
+      this.vistaTipiDiExport(req, this.kitDaCambiare(kit)),
+    ]);
     return {
       id: kit.id,
       idPromo: kit.idPromo,
@@ -467,6 +494,7 @@ export class KitRuntimeController extends BaseController {
       canaliScelti: kit.canaliScelti,
       areeScelte: kit.areeScelte,
       tipiDiExportInKit: this.tipiPerIstanta(kit),
+      tipiDiExport,
       figli: vivi.map(f => ({
         guidIdRuntime: f.guidIdRuntime,
         guidCanale: f.guidCanale,
@@ -485,7 +513,7 @@ export class KitRuntimeController extends BaseController {
   private async getKitMascheraDiRuntime(req: Request<{ idRuntime: string }>, res: Response): Promise<void> {
     try {
       const kit = await kitMascheraDelFiglio(req.params.idRuntime);
-      res.status(HttpStatusCode.OK).json({ esito: true, content: kit ? await this.vistaKitMaschera(kit) : null, error: "" });
+      res.status(HttpStatusCode.OK).json({ esito: true, content: kit ? await this.vistaKitMaschera(req, kit) : null, error: "" });
     } catch (error: unknown) {
       this.handleError(res, error);
     }
@@ -512,7 +540,7 @@ export class KitRuntimeController extends BaseController {
         return;
       }
       if (kit.idPilota === guidIdRuntime) {
-        res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera(kit), error: "" });
+        res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera(req, kit), error: "" });
         return;
       }
       const conNuovoPilota: KitMascheraConFigli = { ...kit, idPilota: guidIdRuntime };
@@ -531,20 +559,132 @@ export class KitRuntimeController extends BaseController {
       }
       await salvaPilota(kit.id, guidIdRuntime);
       log.info('Pilota del kit maschera cambiato', { idKitMaschera: kit.id, da: kit.idPilota, a: guidIdRuntime, utente: req.session?.id_utente });
-      res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera(conNuovoPilota), error: "" });
+      res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera(req, conNuovoPilota), error: "" });
     } catch (error: unknown) {
       this.handleError(res, error);
     }
   }
 
-  /** PUT /kitMaschera/:id/tipiDiExport { tipiDiExportInKit }: i tipi di export del kit maschera (solo FP). */
+  /** Un kit maschera per il cambio dei tipi di export: contano gli stati e il materiale dei figli vivi. */
+  private kitDaCambiare(kit: KitMascheraConFigli): KitConTipi {
+    const vivi = figliVivi(kit.figli);
+    return {
+      id: kit.id, idPromo: kit.idPromo, tipi: kit.tipiDiExportInKit ?? [], maschera: true,
+      runtime: vivi.map(f => f.guidIdRuntime), stati: vivi.map(f => f.stato),
+    };
+  }
+
+  /** I tipi di export di un kit avviato per la sua pagina: quali ha, quali non si tolgono, perche' non si cambiano. */
+  private async vistaTipiDiExport(req: Request, kit: KitConTipi): Promise<VistaTipiDiExport> {
+    const [disponibili, conMateriale, blocco] = await Promise.all([
+      tipiDiExportDisponibili(), tipiConMateriale(kit.runtime), this.bloccoDelKit(req, kit),
+    ]);
+    return { disponibili, scelti: guidDeiTipi(kit.tipi), conMateriale, blocco };
+  }
+
+  private async bloccoDelKit(req: Request, kit: KitConTipi): Promise<string | null> {
+    const promo = kit.idPromo ? await Promo.findOne({ where: { id_promo: kit.idPromo }, attributes: ['stato'], raw: true }) : null;
+    return bloccoTipiDiExport({
+      stati: kit.stati, maschera: kit.maschera, statoPromo: promo?.stato, superadmin: req.session?.tipo_utente === TIPO_UTENTI.SUPERADMIN,
+    });
+  }
+
+  /**
+   * TASK-4a7463f3: cambia i tipi di export di un kit avviato, normale o maschera. I tipi che restano tengono
+   * filtro e webhook. Prima Istanta (aggiornaTipiDiExport sulla lavorazione), poi FP con `salva`: se Istanta non
+   * conferma non cambia niente. Restituisce i tipi salvati, o null dopo aver gia' risposto con il rifiuto.
+   */
+  private async cambiaTipiDiExport(
+    req: Request, res: Response, kit: KitConTipi, richiesti: TipoDiExportSalvato[], salva: (tipi: TipoDiExportSalvato[]) => Promise<void>
+  ): Promise<TipoDiExportSalvato[] | null> {
+    const rifiuta = (stato: HttpStatusCode, error: string): null => {
+      res.status(stato).json({ esito: false, content: null, error });
+      return null;
+    };
+
+    const blocco = await this.bloccoDelKit(req, kit);
+    if (blocco) return rifiuta(HttpStatusCode.CONFLICT, blocco);
+
+    const [disponibili, conMateriale] = await Promise.all([tipiDiExportDisponibili(), tipiConMateriale(kit.runtime)]);
+    const nomi = new Map(disponibili.map(t => [t.id, t.nome]));
+    const tipi = unisciTipiDiExport(kit.tipi, richiesti);
+    const gia = new Set(guidDeiTipi(kit.tipi));
+    if (guidDeiTipi(tipi).some(id => !gia.has(id) && !nomi.has(id))) return rifiuta(HttpStatusCode.BAD_REQUEST, MESSAGGIO_TIPI_SCONOSCIUTI);
+    const daTenere = tipiTolti(kit.tipi, richiesti).filter(id => conMateriale.includes(id));
+    if (daTenere.length > 0) return rifiuta(HttpStatusCode.CONFLICT, messaggioTipiConMateriale(daTenere.map(id => nomi.get(id) ?? id)));
+
+    const esitoIstanta = await scriviSuIstanta(req, '/FicoProcess/aggiornaTipiDiExport', 'POST', {
+      guidIdLavorazione: kit.id,
+      tipiDiExportInKit: this.tipiPerIstanta({ tipiDiExportInKit: tipi }),
+    });
+    if (!esitoIstanta.sincronizzato) {
+      log.warn('Tipi di export non confermati da Istanta: kit invariato', { idKit: kit.id, maschera: kit.maschera });
+      return rifiuta(HttpStatusCode.BAD_GATEWAY, MESSAGGIO_ISTANTA_NON_CONFERMA_TIPI);
+    }
+    await salva(tipi);
+    log.info('Tipi di export del kit cambiati', {
+      idKit: kit.id, maschera: kit.maschera, da: guidDeiTipi(kit.tipi), a: guidDeiTipi(tipi), utente: req.session?.id_utente,
+    });
+    return tipi;
+  }
+
+  /** I tipi richiesti nel corpo ({ tipiDiExportInKit }), nella forma delle colonne; null se non sono validi. */
+  private tipiRichiesti(req: Request): TipoDiExportSalvato[] | null {
+    const grezzi = (req.body ?? {}).tipiDiExportInKit;
+    const tipi = Array.isArray(grezzi) ? tipiDiExportPerColonna(grezzi.filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === 'object')) : [];
+    return tipiRichiestiValidi(tipi) ? tipi : null;
+  }
+
+  /** GET /kitRuntime/:id/tipiDiExport: i tipi di export di un kit avviato. */
+  private async getTipiDiExportKit(req: Request<{ id: string }>, res: Response): Promise<void> {
+    try {
+      const kit = await runtimeConTipi(req.params.id);
+      if (!kit) {
+        res.status(HttpStatusCode.NOT_FOUND).json({ esito: false, content: null, error: 'Kit non trovato.' });
+        return;
+      }
+      const [vista, kitMaschera] = await Promise.all([
+        this.vistaTipiDiExport(req, { ...kit, maschera: false, runtime: [kit.id], stati: [kit.stato] }), kitMascheraDelFiglio(kit.id),
+      ]);
+      const content: VistaTipiDiExport = kitMaschera ? { ...vista, blocco: MESSAGGIO_TIPI_DEL_KIT_MASCHERA } : vista;
+      res.status(HttpStatusCode.OK).json({ esito: true, content, error: "" });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+  }
+
+  /** PUT /kitRuntime/:id/tipiDiExport { tipiDiExportInKit }: i tipi di export di un kit avviato, non figlio di un kit maschera. */
+  private async aggiornaTipiDiExportKit(req: Request<{ id: string }>, res: Response): Promise<void> {
+    try {
+      const richiesti = this.tipiRichiesti(req);
+      if (!richiesti) {
+        res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: MESSAGGIO_TIPI_NON_VALIDI });
+        return;
+      }
+      const runtime = await runtimeConTipi(req.params.id);
+      if (!runtime) {
+        res.status(HttpStatusCode.NOT_FOUND).json({ esito: false, content: null, error: 'Kit non trovato.' });
+        return;
+      }
+      if (await kitMascheraDelFiglio(runtime.id)) {
+        res.status(HttpStatusCode.CONFLICT).json({ esito: false, content: null, error: MESSAGGIO_TIPI_DEL_KIT_MASCHERA });
+        return;
+      }
+      const kit: KitConTipi = { ...runtime, maschera: false, runtime: [runtime.id], stati: [runtime.stato] };
+      const tipi = await this.cambiaTipiDiExport(req, res, kit, richiesti, nuovi => salvaTipiDiExportRuntime(runtime.id, nuovi));
+      if (!tipi) return;
+      res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaTipiDiExport(req, { ...kit, tipi }), error: "" });
+    } catch (error: unknown) {
+      this.handleError(res, error);
+    }
+  }
+
+  /** PUT /kitMaschera/:id/tipiDiExport { tipiDiExportInKit }: i tipi di export del kit maschera e dei suoi figli vivi. */
   private async aggiornaTipiDiExportKitMaschera(req: Request<{ id: string }>, res: Response): Promise<void> {
     try {
-      const grezzi = (req.body ?? {}).tipiDiExportInKit;
-      const tipi = Array.isArray(grezzi) ? tipiDiExportPerColonna(grezzi.filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === 'object')) : [];
-      const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (tipi.length === 0 || tipi.some(t => !guid.test(t.tipo_di_export_guid_id))) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: 'Serve almeno un tipo di export valido.' });
+      const richiesti = this.tipiRichiesti(req);
+      if (!richiesti) {
+        res.status(HttpStatusCode.BAD_REQUEST).json({ esito: false, content: null, error: MESSAGGIO_TIPI_NON_VALIDI });
         return;
       }
       const kit = await kitMascheraPerId(req.params.id);
@@ -552,8 +692,9 @@ export class KitRuntimeController extends BaseController {
         res.status(HttpStatusCode.NOT_FOUND).json({ esito: false, content: null, error: 'Kit maschera non trovato.' });
         return;
       }
-      await salvaTipiDiExport(kit.id, tipi);
-      res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera({ ...kit, tipiDiExportInKit: tipi }), error: "" });
+      const tipi = await this.cambiaTipiDiExport(req, res, this.kitDaCambiare(kit), richiesti, nuovi => salvaTipiDiExport(kit.id, nuovi));
+      if (!tipi) return;
+      res.status(HttpStatusCode.OK).json({ esito: true, content: await this.vistaKitMaschera(req, { ...kit, tipiDiExportInKit: tipi }), error: "" });
     } catch (error: unknown) {
       this.handleError(res, error);
     }

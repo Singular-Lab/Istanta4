@@ -19,6 +19,10 @@ vi.mock("./hooks/useKitLogic", () => ({
 }));
 // TASK-2a519749: la sezione Kit maschera ha i suoi test; qui conta solo quando compare
 vi.mock("./SezioneKitMaschera", () => ({ default: ({ idRuntime }: { idRuntime: string }) => <div>Sezione kit maschera di {idRuntime}</div> }));
+// TASK-4a7463f3: anche la sezione dei tipi di export ha i suoi test
+vi.mock("./SezioneTipiDiExport", () => ({
+  default: ({ idRuntime, onSalvati }: { idRuntime: string; onSalvati: () => void }) => <button onClick={onSalvati}>Tipi di export di {idRuntime}</button>,
+}));
 vi.mock("./SezioneSitoWeb", () => ({ default: ({ idKit }: { idKit: string }) => <div>Sezione sito web di {idKit}</div> }));
 const utente = vi.hoisted(() => ({ tipo: "Superadmin" as string }));
 vi.mock("@/context/UserContext", () => ({ useUser: () => ({ user: { tipo: utente.tipo } }) }));
@@ -57,8 +61,9 @@ describe("Dettaglio kit", () => {
 });
 
 const apri = (kit: Record<string, unknown>) => {
+  const loader = vi.fn(() => ({ kit }));
   const router = createMemoryRouter(
-    [{ path: "/promozioni/in-corso/dettagli/:idPromo/kits/:idKit", loader: () => ({ kit }), element: <DettaglioKit /> }],
+    [{ path: "/promozioni/in-corso/dettagli/:idPromo/kits/:idKit", loader, element: <DettaglioKit /> }],
     { initialEntries: ["/promozioni/in-corso/dettagli/p1/kits/rt-ss"] }
   );
   render(
@@ -66,6 +71,7 @@ const apri = (kit: Record<string, unknown>) => {
       <RouterProvider router={router} />
     </QueryClientProvider>
   );
+  return loader;
 };
 
 // Il sito delle offerte riguarda i soli volantini; se è configurato lo decide la sezione
@@ -120,5 +126,44 @@ describe("Dettaglio kit: sezione Kit maschera", () => {
     apri({ ...FIGLIO, lavorazioneStarted: false });
 
     await vi.waitFor(() => expect(screen.queryByText(/Sezione kit maschera/)).not.toBeInTheDocument());
+  });
+});
+
+// TASK-4a7463f3: i tipi di export si cambiano su ogni kit avviato; quelli di un kit maschera dalla sua sezione
+describe("Dettaglio kit: sezione Tipi di export", () => {
+  const AVVIATO = { guidId: "rt-ss", titolo: "Volantino SS LA", tipo: "AUTOMATICO", lavorazioneStarted: true };
+
+  it.each(["Superadmin", "Agenzia"])("%s la vede su un kit avviato, e dopo un salvataggio la pagina rilegge il kit", async (tipo) => {
+    utente.tipo = tipo;
+    const loader = apri(AVVIATO);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tipi di export di rt-ss" }));
+
+    await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+  });
+
+  it("sul figlio di un kit maschera c'è solo la sezione Kit maschera", async () => {
+    utente.tipo = "Superadmin";
+    apri({ ...AVVIATO, kitMaschera: { id: "km-1", pilota: false } });
+
+    await screen.findByText("Sezione kit maschera di rt-ss");
+    expect(screen.queryByRole("button", { name: /Tipi di export di/ })).not.toBeInTheDocument();
+  });
+
+  it("non c'è su un kit non ancora avviato", async () => {
+    utente.tipo = "Superadmin";
+    apri({ ...AVVIATO, lavorazioneStarted: false });
+
+    await screen.findByText("Prima dell'avvio");
+    expect(screen.queryByRole("button", { name: /Tipi di export di/ })).not.toBeInTheDocument();
+  });
+
+  it("un utente non di produzione non la vede", async () => {
+    utente.tipo = "GDO";
+    // La sezione Sito web, per ogni utente, dice che la pagina è arrivata
+    apri({ ...AVVIATO, tipiExport: [{ id_tipiexport: "t-vol", nome_tipiexport: "Volantino", codice_tipiexport: "VOL" }] });
+
+    await screen.findByText("Sezione sito web di rt-ss");
+    expect(screen.queryByRole("button", { name: /Tipi di export di/ })).not.toBeInTheDocument();
   });
 });
