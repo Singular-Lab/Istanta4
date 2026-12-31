@@ -5,7 +5,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
 import { creaKitRuntime, creaReferenza, creaWorkspace, type KitDiProva } from '../../../__tests__/integrazione/dati';
 import type { FilterCondition, FilterConditionContesto, PageLayoutItem, ReferenzeIstanta } from '../../../../lib/types';
-import type { IWebPliantService } from '../../interfaces/IWebPliantService';
 import { PromoRepository } from '../../repositories/PromoRepository';
 import { FUSO_WEBPLIANT } from '../../utils/visibilitaWebpliant';
 import { ReferenzeService } from '../ReferenzeService';
@@ -34,7 +33,7 @@ describeConDatabase('ReferenzeService.getFilteredReferenze sul database', () => 
   usaDatabase();
   // Come nel container: il repository delle promo legge il DB. WebPliantService non serve a questa
   // lettura e resta finto.
-  const service = new ReferenzeService(new PromoRepository(), {} as unknown as IWebPliantService);
+  const service = new ReferenzeService(new PromoRepository());
 
   beforeEach(async () => {
     await svuotaTabelle('gdo', 'promo', 'runtime_kit', 'referenze', 'workspace_webpliant');

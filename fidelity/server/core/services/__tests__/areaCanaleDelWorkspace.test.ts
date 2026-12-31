@@ -6,7 +6,6 @@ import type { IAreaService } from '../../interfaces/IAreaService';
 import type { ICanaleService } from '../../interfaces/ICanaleService';
 import type { IGdoService } from '../../interfaces/IGdoService';
 import type { ITipoExportService } from '../../interfaces/ITipoExportService';
-import type { IWebPliantService } from '../../interfaces/IWebPliantService';
 import { Area } from '../../models/aree';
 import { Canale } from '../../models/canali';
 import { Referenze } from '../../models/referenze';
@@ -58,7 +57,7 @@ const areeCercate = (kit: ReturnType<typeof database>['kit']) =>
   ((kit.mock.calls[0][0]?.where as Record<string, Record<symbol, string[]>>).id_area)[Op.in];
 
 const referenzeService = () =>
-  new ReferenzeService({ findAllWithOptions: vi.fn().mockResolvedValue(PROMO) } as unknown as IPromoRepository, {} as unknown as IWebPliantService);
+  new ReferenzeService({ findAllWithOptions: vi.fn().mockResolvedValue(PROMO) } as unknown as IPromoRepository);
 
 const webPliantService = () => new WebPliantService(
   { findById: vi.fn().mockResolvedValue(PROMO[0]) } as unknown as IPromoRepository,

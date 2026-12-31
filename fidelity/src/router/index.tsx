@@ -1,4 +1,3 @@
-import { Suspense, lazy } from "react";
 import {
     RouteObject,
     redirect,
@@ -6,22 +5,12 @@ import {
     type ShouldRevalidateFunctionArgs,
 } from "react-router-dom";
 
-// Stati della vetrina caricati solo quando servono: portano con sé il CSS del tema wp
-const PaginaNonTrovataPubblica = lazy(() =>
-  import("@/pages/WebpliantLayout/StatiPubblici").then((m) => ({ default: m.PaginaNonTrovataPubblica }))
-);
-const ErroreRottaPubblica = lazy(() =>
-  import("@/pages/WebpliantLayout/StatiPubblici").then((m) => ({ default: m.ErroreRottaPubblica }))
-);
-
-
 import { RouteErrorFallback } from "@/components/AppErrorFallback";
 import ErrorPage from "@/components/ErrorPage";
 import NotFoundPage from "@/components/NotFoundPage";
 import { PERCORSI_SPOSTATI } from "../../lib/accessi/gestioneInterna";
 import { PERIODI_CONSULTAZIONE, percorsoPop, percorsoVolantini } from "../../lib/consultazione/periodi";
 import { PAGINA_ANTEPRIMA_KIT, PAGINA_SITO_WEB } from "../../lib/sitoWeb/percorsi";
-import { ID_LAYOUT_WEBPLIANT, ID_VOLANTINO_WEBPLIANT } from '../ssr/webpliant';
 
 type LoaderFunctionsModule = typeof import("./loaderFunctions");
 
@@ -40,7 +29,6 @@ const funzioneCaricamentoAuthAD = createLazyLoader("funzioneCaricamentoAuthAD");
 const funzioneCaricamentoDettagliFineLavorazione = createLazyLoader("funzioneCaricamentoDettagliFineLavorazione");
 const funzioneCaricamentoDettagliOrdiniDiStampa = createLazyLoader("funzioneCaricamentoDettagliOrdiniDiStampa");
 const funzioneCaricamentoDettagliTemplateWhatsappAdmin = createLazyLoader("funzioneCaricamentoDettagliTemplateWhatsappAdmin");
-const funzioneCaricamentoEditWorkspace = createLazyLoader("funzioneCaricamentoEditWorkspace");
 const funzioneCaricamentoGestioneSetupWhatsappSuperAdmin = createLazyLoader("funzioneCaricamentoGestioneSetupWhatsappSuperAdmin");
 const funzioneCaricamentoGestioneTemplatesWhatsappAdmin = createLazyLoader("funzioneCaricamentoGestioneTemplatesWhatsappAdmin");
 const funzioneCaricamentoGestioneWhatsappSuperAdmin = createLazyLoader("funzioneCaricamentoGestioneWhatsappSuperAdmin");
@@ -50,12 +38,8 @@ const funzioneCaricamentoModificaRicetta = createLazyLoader("funzioneCaricamento
 const funzioneCaricamentoNuovoODS = createLazyLoader("funzioneCaricamentoNuovoODS");
 const funzioneCaricamentoODSCompletati = createLazyLoader("funzioneCaricamentoODSCompletati");
 const funzioneCaricamentoODSInCorso = createLazyLoader("funzioneCaricamentoODSInCorso");
-const funzioneCaricamentoRicetta = createLazyLoader("funzioneCaricamentoRicetta");
 const funzioneCaricamentoStoricoLavorazioni = createLazyLoader("funzioneCaricamentoStoricoLavorazioni");
 const funzioneCaricamentoTuttiIfFilesOrdiniDiStampa = createLazyLoader("funzioneCaricamentoTuttiIfFilesOrdiniDiStampa");
-const funzioneCaricamentoVolantinoWebPliant = createLazyLoader("funzioneCaricamentoVolantinoWebPliant");
-const funzioneCaricamentoWebpliant = createLazyLoader("funzioneCaricamentoWebpliant");
-const funzioneCaricamentoWebpliantLayout = createLazyLoader("funzioneCaricamentoWebpliantLayout");
 const funzioneCaricamentoWorkspace = createLazyLoader("funzioneCaricamentoWorkspace");
 const funzioneDettagliKit = createLazyLoader("funzioneDettagliKit");
 const funzioneDettagliKitManualiInCorso = createLazyLoader("funzioneDettagliKitManualiInCorso");
@@ -167,18 +151,8 @@ const routes: RouteObject[] = [
       {
         path: "barcode-reader",
         lazy: async () => {
-          const [{ default: BarCodeReaderComponent }, { GestioneReferenzeProvider }] = await Promise.all([
-            import("@/pages/BarCodeReader"),
-            import("@/context/GestioneReferenzeContext"),
-          ]);
-          // Fuori da WebPliant manca il provider che BoxRef usa per mostrare la referenza scansionata
-          return {
-            Component: () => (
-              <GestioneReferenzeProvider>
-                <BarCodeReaderComponent />
-              </GestioneReferenzeProvider>
-            ),
-          };
+          const { default: BarCodeReaderComponent } = await import("@/pages/BarCodeReader");
+          return { Component: BarCodeReaderComponent };
         },
       },
       // GESTIONE INTERNA: pagine di amministrazione, separate da quelle pensate per il cliente
@@ -689,7 +663,7 @@ const routes: RouteObject[] = [
           return { Component: ImpostazioniGdo };
         },
       },
-      // Elenco dei workspace WebPliant; l'editor è a schermo intero, fuori dal layout
+      // Elenco dei workspace WebPliant, in sola lettura
       {
         path: "webliant/workspace",
         lazy: async () => {
@@ -708,10 +682,7 @@ const routes: RouteObject[] = [
           const { default: WebPliantDisponibili } = await import(
             "@/pages/WebPliantDisponibili"
           );
-          return {
-            Component: WebPliantDisponibili,
-            loader: funzioneCaricamentoWebpliant,
-          };
+          return { Component: WebPliantDisponibili };
         },
       },
 
@@ -1059,99 +1030,11 @@ const routes: RouteObject[] = [
     }],
   },
 
-  // NODO /webpliant con error boundary e catch-all locale
-  {
-    path: "/webpliant",
-    id: ID_LAYOUT_WEBPLIANT,
-    errorElement: (
-      <Suspense fallback={null}>
-        <ErroreRottaPubblica />
-      </Suspense>
-    ),
-    // Vetrina pubblica: i loader stanno fuori da lazy, così le API partono insieme ai chunk delle
-    // pagine invece di aspettarli (React Router esegue loader statico e lazy in parallelo)
-    loader: funzioneCaricamentoWebpliantLayout,
-    lazy: async () => {
-      const [{ default: WebpliantLayout }, { LoadingWebpliant }] = await Promise.all([
-        import("@/pages/WebpliantLayout/index"),
-        import("@/pages/WebpliantLayout/LoadingWebpliant"),
-      ]);
-      return {
-        Component: () => <WebpliantLayout />,
-        HydrateFallback: LoadingWebpliant,
-      };
-    },
-    children: [
-      {
-        path: "volantino",
-        id: ID_VOLANTINO_WEBPLIANT,
-        loader: funzioneCaricamentoVolantinoWebPliant,
-        lazy: async () => {
-          const { default: WebPliant } = await import("@/pages/WebPliant");
-          return { Component: WebPliant };
-        },
-      },
-      {
-        path: "barcode-reader",
-        lazy: async () => {
-          const { default: BarCodeReaderComponent } = await import(
-            "@/pages/BarCodeReader"
-          );
-          return { Component: BarCodeReaderComponent };
-        },
-      },
-      {
-        path: "volantino/ricetta",
-        loader: funzioneCaricamentoRicetta,
-        lazy: async () => {
-          const { default: Ricette } = await import("@/pages/WebPliant/Ricette");
-          return { Component: Ricette };
-        },
-      },
-      {
-        path: "wishlist",
-        lazy: async () => {
-          const { default: WishlistWebpliant } = await import(
-            "@/pages/WishlistWebpliant"
-          );
-          return { Component: WishlistWebpliant };
-        },
-      },
-      {
-        path: "ricerca",
-        lazy: async () => {
-          const { default: WebpliantRicerca } = await import(
-            "@/pages/WebpliantRicerca"
-          );
-          return { Component: WebpliantRicerca };
-        },
-      },
-      {
-        path: "*",
-        loader: throw404,
-        errorElement: (
-          <Suspense fallback={null}>
-            <PaginaNonTrovataPubblica />
-          </Suspense>
-        ),
-      },
-
-    ],
-  },
-
   // Altre top-level routes
-  // Editor del workspace WebPliant, aperto in una nuova scheda dalla pagina Workspace WebPliant
+  // I workspace WebPliant sono in sola lettura: i segnalibri del vecchio editor portano all'elenco
   {
     path: "webliant/workspace/editor",
-    lazy: async () => {
-      const { default: CreazioneWebPliant } = await import(
-        "@/pages/CreazioneWebPliant"
-      );
-      return {
-        Component: CreazioneWebPliant,
-        loader: funzioneCaricamentoEditWorkspace,
-      };
-    },
+    loader: () => redirect("/webliant/workspace"),
   },
   {
     path: "login",

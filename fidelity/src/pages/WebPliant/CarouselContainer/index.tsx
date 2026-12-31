@@ -4,11 +4,8 @@ import { haTesto } from '@/utils/testoFormattato';
 import styleWp from "@/assets/css/webpliant/stylewp\.module\.scss";
 import EmptyState from '@/components/EmptyState';
 import Spinner from '@/components/Base/Spinner';
-import { CaricamentoPubblico } from '@/pages/WebpliantLayout/StatiPubblici';
-import { useDatiWebpliantPagina } from '@/ssr/webpliant';
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
 import parse from 'html-react-parser';
 import React, {
     memo,
@@ -16,18 +13,15 @@ import React, {
     useEffect,
     useMemo,
     useReducer,
-    useRef,
     useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { v4 as uuid } from 'uuid';
-import { TIPO_PAGINA } from '../../../../lib/enums';
 import { ServerCall } from '../../../../lib/server_call';
-import { Config, DataFields, PageLayoutItem, PaginaWebPliant, ReferenzeIstanta } from '../../../../lib/types';
+import { Config, PageLayoutItem, ReferenzeIstanta } from '../../../../lib/types';
 import { CarouselState, carouselReducer } from '../carouselReducer';
 import CarouselSwiper from '../CarouselSwiper';
-import { ConGestoreParametriWebpliant } from '../gestoreParametri';
 
 /** Risposta di /get_filtered_referenze quando si chiede anche la scritta di validità (conValidita). */
 type ReferenzeConValidita = { referenze: ReferenzeIstanta[]; validita: string };
@@ -35,61 +29,40 @@ type ReferenzeConValidita = { referenze: ReferenzeIstanta[]; validita: string };
 interface CarouselContainerProps {
   item: PageLayoutItem;
   config: Config;
-  refsWishlist?: DataFields[] | null;
-  pagine: PaginaWebPliant[];
-  isEditor?: boolean;
-  idAreaProps?: string;
-  idCanaleProps?: string;
+  idAreaProps: string;
+  idCanaleProps: string;
   /** Il workspace, dove l'indirizzo della pagina non lo dice. */
   idWorkspaceProps?: string;
 }
 
+/** Il carosello com'è oggi, nelle anteprime dei workspace WebPliant: mostra soltanto. */
 const CarouselContainer: React.FC<CarouselContainerProps> = memo(function CarouselContainer({
   item,
   config,
-  refsWishlist,
-  pagine,
-  isEditor,
   idAreaProps,
   idCanaleProps,
   idWorkspaceProps,
 }) {
 
   const { t } = useTranslation();
-  const location = useLocation();
-  const datiSsr = useDatiWebpliantPagina();
-  const iniziale = datiSsr?.blocchi[item.id];
-  const [fetchedReferenze, setFetchedReferenze] = useState<ReferenzeIstanta[]>(iniziale?.referenze ?? []);
-  const [isLoading, setIsLoading] = useState(!iniziale);
+  const [parametri] = useSearchParams();
+  const [fetchedReferenze, setFetchedReferenze] = useState<ReferenzeIstanta[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const [state, dispatch] = useReducer(carouselReducer, {
     tabs: [],
     activeTab: '',
     referenzeGroupedBy: [[]],
-  } as CarouselState, stato => iniziale
-    ? carouselReducer(stato, { type: 'INIT', payload: { referenze: iniziale.referenze, item } })
-    : stato);
-  const [dataScrittaRef, setDataScrittaRef] = useState<string>(iniziale?.validita ?? '');
+  } as CarouselState);
+  const [dataScrittaRef, setDataScrittaRef] = useState('');
 
-  const url = new URL(location.pathname + location.search, 'http://ssr.local');
-  const idCanale = idCanaleProps ?? url.searchParams.get('idCanale');
-  const idArea = idAreaProps ?? url.searchParams.get('idArea');
-  const idGDO = url.searchParams.get('idGDO');
-  const idPV = url.searchParams.get('idPV');
-  const idSitemap = url.searchParams.get('idSitemap');
-  const idWorkspace = idWorkspaceProps ?? url.searchParams.get('id');
-  const date = url.searchParams.get("date") || datiSsr?.giorno || dayjs().format("YYYY-MM-DD");
+  const idCanale = idCanaleProps;
+  const idArea = idAreaProps;
+  const idWorkspace = idWorkspaceProps ?? parametri.get('id');
 
   const itemMemo = useMemo(() => item, [item]);
-  const linkCache = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
-    if (iniziale) {
-      setFetchedReferenze(iniziale.referenze);
-      setDataScrittaRef(iniziale.validita);
-      setIsLoading(false);
-      return;
-    }
     const fetchReferenze = async () => {
       setIsLoading(true);
       try {
@@ -99,10 +72,8 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
           idWorkspace,
           idArea,
           idCanale,
-          idPV,
-          dataSelezionata: date,
           item,
-          isEditor,
+          isEditor: true,
           conValidita: true,
         });
         if (response) {
@@ -121,64 +92,8 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
     };
 
     fetchReferenze();
-  }, [itemMemo, idWorkspace, idArea, idCanale, idPV, date, iniziale]);
+  }, [itemMemo, idWorkspace, idArea, idCanale]);
 
-  const createDinamicLink = useCallback(
-    ({
-      idWorkspace,
-      idArea,
-      idCanale,
-      idGDO,
-      idPV,
-      idPagina,
-      idSitemap
-    }: {
-      idWorkspace: string;
-      idArea: string;
-      idCanale: string;
-      idGDO: string;
-      idPV: string;
-      idPagina: string | undefined;
-      idSitemap: string | undefined;
-    }) => {
-      const cacheKey = `${idWorkspace}-${idArea}-${idCanale}-${idGDO}-${idPV}-${idPagina}-${idSitemap}`;
-
-      // Use cached result if available
-      if (linkCache.current.has(cacheKey)) {
-        return linkCache.current.get(cacheKey);
-      }
-
-      const sp = new URLSearchParams();
-
-      // If no page ID provided, default to homepage
-      if (!idPagina) {
-        const homepage = pagine.find((s) => s.tipo === TIPO_PAGINA.HOMEPAGE);
-        if (homepage) {
-          sp.set('idPagina', homepage.id.toString());
-        }
-      }
-
-      // Add parameters
-      if (idWorkspace) sp.set('id', idWorkspace);
-      if (idArea) sp.set('idArea', idArea);
-      if (idCanale) sp.set('idCanale', idCanale);
-      if (idGDO) sp.set('idGDO', idGDO);
-      if (idPV) sp.set('idPV', idPV);
-      if (idPagina) sp.set('idPagina', idPagina);
-      if (idSitemap) {
-        sp.set('idSitemap', idSitemap);
-      } else {
-        sp.delete('idSitemap');
-      }
-
-      const result = `/webpliant/volantino?${  sp.toString()}`;
-
-      // Cache the result
-      linkCache.current.set(cacheKey, result);
-      return result;
-    },
-    [pagine]
-  );
   useEffect(() => {
     if (!isLoading) {
         dispatch({ type: 'INIT', payload: { referenze: fetchedReferenze, item: itemMemo } });
@@ -336,23 +251,19 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
   if (isLoading) {
     return (
         <div className="w-full h-96 flex justify-center items-center">
-            {isEditor ? <Spinner mostraEtichetta /> : <CaricamentoPubblico />}
+            <Spinner mostraEtichetta />
         </div>
     )
   }
 
   if (fetchedReferenze.length === 0) {
-    if(isEditor) {
-      return (
-        <EmptyState
-          icon="GalleryHorizontal"
-          title="Carosello"
-          description="Imposta i filtri in modo corretto per visualizzare le referenze"
-        />
-      )
-    }else{
-      return null;
-    }
+    return (
+      <EmptyState
+        icon="GalleryHorizontal"
+        title="Carosello"
+        description="Imposta i filtri in modo corretto per visualizzare le referenze"
+      />
+    );
   }
   if (item.type !== 'carousel') {
     return null;
@@ -446,7 +357,6 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
                     referenze={group}
                     item={itemMemo}
                     config={config}
-                    refsWishlist={refsWishlist}
                   />
                 </TabPanel>
               ))}
@@ -462,18 +372,7 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
         )}
         {itemMemo.content?.pulsante_mostra_tutto && (
           <div className="text-center mt-4">
-            <Link
-              to={
-                createDinamicLink({
-                  idWorkspace: idWorkspace ?? '',
-                  idArea: idArea ?? '',
-                  idCanale: idCanale ?? '',
-                  idGDO: idGDO ?? '',
-                  idPV: idPV ?? '',
-                  idPagina: itemMemo.content?.pulsante_mostra_tutto.idPaginaCollegata,
-                  idSitemap: idSitemap ?? undefined,
-                }) || '/'
-              }
+            <span
               style={{
                 color:"white",
               }}
@@ -486,7 +385,7 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
              )}
             >
               {itemMemo.content?.pulsante_mostra_tutto.label}
-            </Link>
+            </span>
           </div>
         )}
       </section>
@@ -494,13 +393,4 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
   );
 });
 
-/** Fuori dal layout del volantino (anteprima dell'editor) un gestore dei parametri per carosello, non uno per card. */
-const CarouselContainerConGestore: React.FC<CarouselContainerProps> = memo(function CarouselContainerConGestore(props) {
-  return (
-    <ConGestoreParametriWebpliant>
-      <CarouselContainer {...props} />
-    </ConGestoreParametriWebpliant>
-  );
-});
-
-export default CarouselContainerConGestore;
+export default CarouselContainer;

@@ -43,29 +43,6 @@ export interface IUserService {
   get_all_account(userId: string): Promise<any[]>;
   resolveGdoRuoloKey(userId: string): Promise<string | undefined>;
 
-  // WebPliant operations
-  generaNuovaSessioneWebpliant(meta: any): Promise<any>;
-  generaNuovoInserimentoWishlistWebpliant(wishlistData: {
-    idCanale: string;
-    idArea: string;
-    idPv: string;
-    idWorkspace: string;
-    idPagina: string;
-    meta: any;
-  }): Promise<any>;
-  getAllReferenzeFromWishlistId(id: string): Promise<any[]>;
-  getParamsWishlistId(id: string): Promise<{
-    idArea: string;
-    idCanale: string;
-    idPv: string;
-    idWorkspace: string;
-    idPagina: string;
-  }>;
-  getURLWebpliant(id: string): Promise<string>;
-  checkWishlistId(id: string, idArea: string, idCanale: string, idPv: string): Promise<boolean>;
-  insertReferenzaInWishlist(idWishList: string, referenza: any): Promise<any>;
-  deleteWishlistItem(wishlistId: string, codice: string): Promise<any>;
-
   // Additional methods needed
   registerUtentePuntoVendita(idUtente: string, idPuntoVendita: string): Promise<any>;
   registerUtenteGDO(utenteGDO: any): Promise<any>;

@@ -17,7 +17,6 @@ export interface IReferenzeService {
   sincronizzaCampoNonTradotto(campo: string, tradotto: string): Promise<{ referenze: number; kit: number }>;
 
   /** Ricerca */
-  ricercaReferenzePromo(data: { query: string; idWorkspace: string; idArea: string; idCanale: string }): Promise<any[]>;
   getAllReferenzePromoInCorso(filtri: {
     idArea: string;
     idCanale: string;

@@ -8,7 +8,6 @@ import Sezione from "@/components/Base/Sezione";
 import PermissionGate from "@/components/PermissionGate";
 import { useNotification } from "@/context/NotificationContext";
 import { useSalvaSitoWeb } from "@/query/impostazioniGdo";
-import { useIndirizziSito } from "@/query/sitoWeb";
 import beautify from "js-beautify";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -74,11 +73,10 @@ function EditorStiliJson({
   return <EditorCodice etichetta="Stili dei box (JSON)" linguaggio="json" valore={testo} onChange={scrivi} />;
 }
 
-/** Icona della pagina, titolo e descrizione, stili dei box e CSS del sito web dei volantini. */
+/** Icona della pagina, titolo e descrizione, stili dei box e CSS del vecchio WebPliant. */
 function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"] }) {
   const { showNotification } = useNotification();
   const salva = useSalvaSitoWeb();
-  const fase = useIndirizziSito().data?.fase;
   const salvato = useMemo(() => aspettoDa(sitoWeb), [sitoWeb]);
   const { bozza, setBozza, modificata } = useBozza(salvato);
   const [scheda, setScheda] = useState<Scheda>("visuale");
@@ -119,7 +117,7 @@ function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"
       className="scroll-mt-24"
       icona="Palette"
       titolo="Aspetto del sito web"
-      descrizione="L'icona e il titolo della pagina, gli stili dei box referenza e il CSS del sito web dei volantini."
+      descrizione="L'icona e il titolo della pagina, gli stili dei box referenza e il CSS del vecchio WebPliant."
       azioni={
         <Button
           variant="primary"
@@ -133,17 +131,15 @@ function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"
       }
     >
       <div className="flex flex-col gap-6">
-        {(fase === "programmato" || fase === "in-linea") && (
-          <Alert variant="soft-warning" icona="Info" titolo="Vale solo per il vecchio WebPliant" className="px-4 py-3 text-sm">
-            Logo, colori e caratteri del nuovo sito delle offerte si scelgono a parte.
-            <PermissionGate permission={PERMESSI.WEBPLIANT.CURA_SITO}>
-              {" "}
-              <Link to={paginaSitoWeb("insegna")} target="_blank" rel="noopener noreferrer" className="font-medium underline">
-                Apri l'insegna del sito web
-              </Link>
-            </PermissionGate>
-          </Alert>
-        )}
+        <Alert variant="soft-warning" icona="Info" titolo="Vale solo per il vecchio WebPliant" className="px-4 py-3 text-sm">
+          Il vecchio WebPliant non è più pubblico. Logo, colori e caratteri del sito delle offerte si scelgono a parte.
+          <PermissionGate permission={PERMESSI.WEBPLIANT.CURA_SITO}>
+            {" "}
+            <Link to={paginaSitoWeb("insegna")} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+              Apri l'insegna del sito web
+            </Link>
+          </PermissionGate>
+        </Alert>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
           <div className="flex flex-col">
             <span className="mb-2 inline-block">Icona della pagina</span>

@@ -1,7 +1,5 @@
 import { ServerCall } from "../../lib/server_call";
 import type {
-    Config,
-    ConfigWebpliant,
     DESIGN_KIT,
     FileItemKit,
     GDOWhatsappTemplateAttributes,
@@ -9,7 +7,6 @@ import type {
     OrdiniDiStampaAttributes,
     PuntiVenditaAttributes,
     RUNTIME_KIT,
-    ReferenzeIstanta,
     Ricette,
     TipiDiExportAttributes
 } from "../../lib/types";
@@ -46,136 +43,6 @@ import type { AreaResponseDTO, CanaleResponseDTO, ContrattoTipografiaResponseDTO
 
 
 
-export const funzioneCaricamentoVolantinoWebPliant = async ({ request }: { request: any }) => {
-  const url = new URL(request.url);
-  const idWorkspace = url.searchParams.get("id") || "";
-  const idArea = url.searchParams.get("idArea") || "";
-  const idCanale = url.searchParams.get("idCanale") || "";
-  const idGDO = url.searchParams.get("idGDO") || "";
-  const date = url.searchParams.get("date") || "";
-  // Total steps include 3 richieste (eventualmente più un ulteriore step per il CSS)
-  const totalSteps = 4;
-
-
-  const workspacePromise = ServerCall.get<{
-    nomeWorkspace: string;
-    idArea: string;
-    idCanale: string;
-    idGDO: string;
-    idWorkspace: string;
-    webpliant: Array<{
-      id: number;
-      type: string;
-      content: {
-        title: string;
-        subtitle: string;
-        filters: Array<{ field: string; operator: string; value: string }>;
-        src: string;
-        text: string;
-      };
-    }>;
-  }>(`/prendiWorkspaceDaID/${idWorkspace}?isEditor=false`);
-
-  const configPromise = ServerCall.get<ConfigWebpliant>("/get_config");
-
-  const referenzePromise = ServerCall.get<Array<{
-    id: number;
-    foto: string;
-    descrizione: string;
-    prezzo_promo: string;
-    prezzo_origine: string;
-    sconto: string;
-    meccanica: string;
-    mastro: string;
-    customData: any;
-    prezzo_promo_principale: string;
-    prezzo_promo_secondario: string;
-  }>>(
-    `/getReferenzeWebPliant?id=${idWorkspace}&gdo=${idGDO}&idArea=${idArea}&idCanale=${idCanale}&date=${date}`
-  );
-
-  const results = await Promise.allSettled([
-    workspacePromise,
-    configPromise,
-    referenzePromise,
-  ]);
-
-  const [dataWebPliant, config, referenze] = results.map((result) => {
-    if (result.status === "fulfilled") {
-      return result.value;
-    } else {
-      console.error("Errore durante la chiamata:", result.reason);
-      return null;
-    }
-  });
-
-
-  return { dataWebPliant, config, referenze };
-};
-
-export const funzioneCaricamentoWebpliantLayout = async ({ request }: { request: Request }) => {
-  const url = new URL(request.url);
-  const idWorkspace = url.searchParams.get("id") || "";
-
-  // Workspace e configurazione li chiede anche il loader della pagina, in parallelo: ServerCall.get
-  // condivide le GET identiche in corso, quindi partono una volta sola
-  const workspacePromise = ServerCall.get<{
-    nomeWorkspace: string;
-    idArea: string;
-    idCanale: string;
-    idGDO: string;
-    idWorkspace: string;
-    webpliant: Array<{
-      id: number;
-      type: string;
-      content: {
-        title: string;
-        subtitle: string;
-        filters: Array<{ field: string; operator: string; value: string }>;
-        src: string;
-        text: string;
-      };
-    }>;
-  }>(`/prendiWorkspaceDaID/${idWorkspace}?isEditor=false`);
-
-  // E la stessa risposta di useFetchConfig: il layout la mette nella cache di React Query
-  const configPromise = ServerCall.get<Config>("/get_config");
-
-  // Il CSS non dipende da workspace e configurazione: parte insieme a loro, non dopo
-  const stiliPromise = ServerCall.get<string>("/getStiliToText");
-
-  // Il nuovo sistema gestisce automaticamente sessioni e wishlist
-  // Non è più necessario gestire questo nel loader
-
-  const [workspaceResult, configResult, stiliResult] = await Promise.allSettled([workspacePromise, configPromise, stiliPromise]);
-  const [dataWebPliant, config] = [workspaceResult, configResult].map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  ) as [Awaited<typeof workspacePromise> | null, Config | null];
-
-  if (stiliResult.status === "rejected") {
-    console.error("Errore durante il caricamento dei CSS dal server:", stiliResult.reason);
-  }
-  return { dataWebPliant, config, css: stiliResult.status === 'fulfilled' ? stiliResult.value : '' };
-};
-
-export const funzioneCaricamentoRicetta = async ({ request }: { request: Request }) => {
-  const url = new URL(request.url);
-  const idRicetta = url.searchParams.get("id") || "";
-  const totalSteps = 2;
-
-
-  const ricettaPromise = ServerCall.get<Ricette>(`/get_ricetta?id=${idRicetta}`);
-  const referenzeRicettaPromise = ServerCall.get<ReferenzeIstanta[]>(`/get_referenze_ricetta?id=${idRicetta}`);
-  const configPromise = ServerCall.get<ConfigWebpliant>("/get_config");
-
-  const results = await Promise.allSettled([ricettaPromise, configPromise, referenzeRicettaPromise]);
-  const [ricetta, config, referenzeRicetta] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-
-  return { ricetta, config, referenzeRicetta };
-};
-
 export const funzioneCaricamentoWorkspace = async () => {
   const totalSteps = 4;
 
@@ -195,21 +62,6 @@ export const funzioneCaricamentoWorkspace = async () => {
 
   return { aree, canali, workspaces, puntiVendita };
 };
-
-export const funzioneCaricamentoWebpliant = async () => {
-  const totalSteps = 1;
-
-
-  const allDataPromise = ServerCall.put<any[]>("/datoMassivoPerWebPliant", {});
-
-  const results = await Promise.allSettled([allDataPromise]);
-  const [allData] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-  return { allData };
-};
-
-
 
 export const funzioneLavorazioniInCorso = async () => {
   const totalSteps = 1;
@@ -361,67 +213,6 @@ export const funzioneDettagliKit = async ({ request }: { request: Request }) => 
   );
   return { kit };
 }
-
-export const funzioneCaricamentoEditWorkspace: LoaderFunction = async ({ request }: LoaderFunctionArgs) => {
-  const url = new URL(request.url);
-  const idWorkspace = url.searchParams.get("id") || "";
-  // Qui ci sono 2 richieste, quindi totalSteps è 2 (non è necessario chiamare updateProgress() all'esterno)
-  const totalSteps = 3;
-
-
-  const workspacePromise = ServerCall.get<{
-    nomeWorkspace: string;
-    idWorkspace: string;
-    idGDO: string;
-    idCanale: string;
-    idArea: string;
-    webpliant: Element[];
-  }>(`/prendiWorkspaceDaID/${idWorkspace}?isEditor=true`);
-  const configPromise = ServerCall.get<ConfigWebpliant>("/get_config");
-  const linksPromise = ServerCall.get<{ id: string; nome: string }[]>("/getIdsWorkspace");
-  const contenutiAggiuntiviPromise = ServerCall.get<any[]>("/getAllContenutiAggiuntivi");
-  const listaUtentiOperatoriPromise = ServerCall.get<any[]>("/getAllUtentiOperatori");
-
-  const promosPromise = ServerCall.get<PromoResponseDTO[]>("/promo/timeline");
-  const results = await Promise.allSettled([workspacePromise, linksPromise, configPromise, contenutiAggiuntiviPromise, listaUtentiOperatoriPromise, promosPromise]);
-  const [dataWorkspace, linkWorkspaces, config, contenutiAggiuntivi, listaUtentiOperatori, promos] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-  const styleId = "webpliant-styles";
-
-  const loadStyles = async () => {
-    const existingStyle = document.getElementById(styleId);
-
-    // Se il tag <style> esiste già e il numero di stili è maggiore di uno, rimuovilo
-    if (existingStyle && document.querySelectorAll(`#${styleId}`).length > 1) {
-      console.log("Più di uno stile trovato, rimuovendo...");
-      existingStyle.remove();
-    }
-
-    // Crea un nuovo tag <style>
-    const style = document.createElement("style");
-    style.id = styleId; // Assegna un ID al tag <style>
-    document.head.appendChild(style);
-
-    let stylesContent = "";
-
-    try {
-      // Carica CSS dal server
-      const cssServerCall = await ServerCall.get<string>("/getStiliToText");
-      stylesContent += cssServerCall;
-    } catch (error) {
-      console.error("Errore durante il caricamento dei CSS dal server:", error);
-    }
-
-    // Applica lo stile al documento
-    style.innerHTML = stylesContent;
-  };
-
-  await loadStyles();
-
-
-  return { dataWorkspace, linkWorkspaces, config, contenutiAggiuntivi, listaUtentiOperatori, promos };
-};
 
 export const funzioneCaricamentoImpostazioniTipografia = async () => {
   const totalSteps = 1;

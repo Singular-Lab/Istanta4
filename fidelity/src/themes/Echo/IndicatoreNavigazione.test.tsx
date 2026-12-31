@@ -8,7 +8,7 @@ import IndicatoreNavigazione from "./IndicatoreNavigazione";
 const testoAttesa = "Caricamento pagina...";
 let router: ReturnType<typeof createMemoryRouter> | undefined;
 
-function monta(paginaIniziale = "/") {
+function monta() {
   let completa!: () => void;
   const attesa = new Promise<null>((resolve) => {
     completa = () => resolve(null);
@@ -32,10 +32,9 @@ function monta(paginaIniziale = "/") {
         { index: true, element: <h1>Pagina iniziale</h1> },
         { path: "lenta", loader: () => attesa, element: <h1>Contenuto lento</h1> },
         { path: "rapida", element: <h1>Contenuto rapido</h1> },
-        { path: "webpliant", element: <h1>WebPliant</h1> },
       ],
     },
-  ], { initialEntries: [paginaIniziale] });
+  ], { initialEntries: ["/"] });
   render(<RouterProvider router={router} />);
 
   return () => act(async () => {
@@ -108,14 +107,5 @@ describe("IndicatoreNavigazione", () => {
 
     await completa();
     expect(screen.getByRole("heading", { name: "Contenuto rapido" })).toBeVisible();
-  });
-
-  it("lascia a WebPliant il suo indicatore", async () => {
-    const completa = monta("/webpliant");
-    apriDalMenu("Pagina lenta");
-    trascorrono(200);
-
-    expect(screen.queryByText(testoAttesa)).not.toBeInTheDocument();
-    await completa();
   });
 });

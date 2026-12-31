@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { IWebPliantService } from '../../interfaces/IWebPliantService';
 import { Referenze } from '../../models/referenze';
 import type { IPromoRepository } from '../../repositories/PromoRepository';
 import { primaReferenzaPerCodice, ReferenzeService } from '../ReferenzeService';
@@ -25,7 +24,7 @@ const riga = (id: string, dataFields?: unknown): Riga => (dataFields === undefin
 
 function crea(righe: Riga[]) {
   vi.spyOn(Referenze, 'findAll').mockResolvedValue(righe as unknown as Awaited<ReturnType<typeof Referenze.findAll>>);
-  return new ReferenzeService({} as unknown as IPromoRepository, {} as unknown as IWebPliantService);
+  return new ReferenzeService({} as unknown as IPromoRepository);
 }
 
 afterEach(() => {

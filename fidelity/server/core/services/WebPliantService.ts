@@ -1,7 +1,6 @@
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 import { Op, type WhereOptions } from 'sequelize';
-import { v4 as uuidv4 } from 'uuid';
 import { STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO } from '../../../lib/enums';
 import { BadRequestError, DatabaseError, NotFoundError, wrapDatabaseError, wrapNotFoundError } from '../../../lib/errors';
 import {
@@ -88,53 +87,8 @@ export class WebPliantService implements IWebPliantService {
   ) { }
 
   /* ------------------------------------------------------------------ */
-  /*  Workspace CRUD                                                     */
+  /*  Workspace, in sola lettura                                         */
   /* ------------------------------------------------------------------ */
-
-  async aggiungiWorkspaceWebPliant(data: any): Promise<boolean> {
-    try {
-      if (!data.idWorkspace) {
-        data.idWorkspace = uuidv4();
-      }
-      // Clonazione: l'elenco dei workspace non porta le pagine, quindi si copiano qui dal workspace di partenza
-      const origine = data.idWorkspaceOrigine
-        ? await this.prendiWorkspaceDaID(data.idWorkspaceOrigine, true)
-        : data;
-      const result = await WorkspaceWebpliant.create({
-        id: data.idWorkspace || uuidv4(),
-        id_area: data.idArea,
-        id_canale: data.idCanale,
-        id_gdo: data.idGDO || data.idGdo,
-        id_pv: data.idPV || null,
-        nome_workspace: data.nomeWorkspace,
-        webpliant: origine.webpliant || [],
-        sitemap: origine.sitemap || []
-      } as any);
-      return !!result;
-    } catch (error) {
-      if (error instanceof NotFoundError) throw error;
-      throw wrapDatabaseError(new Error("Errore durante l'aggiunta del workspace WebPliant"), {
-        message: "Errore durante l'aggiunta del workspace WebPliant",
-        operation: 'create',
-        entity: 'WorkspaceDataWebPliant',
-        details: { error }
-      });
-    }
-  }
-
-  async eliminaWorkspaceWebPliant(id: string): Promise<boolean> {
-    try {
-      const result = await WorkspaceWebpliant.destroy({ where: { id }, limit: 1 });
-      return !!result;
-    } catch (error) {
-      throw wrapDatabaseError(new Error("Errore durante l'eliminazione del workspace WebPliant"), {
-        message: "Errore durante l'eliminazione del workspace WebPliant",
-        operation: 'delete',
-        entity: 'WorkspaceDataWebPliant',
-        details: { error }
-      });
-    }
-  }
 
   async getAllWorkspaceWebPliant(): Promise<any[]> {
     try {
@@ -285,30 +239,6 @@ export class WebPliantService implements IWebPliantService {
           details: { error },
         });
       }
-    }
-  }
-
-  async creaWebPliantWorkspace(data: DataWebPliant): Promise<any> {
-    try {
-      const pgData: any = {
-        id: data.idWorkspace,
-        id_area: data.idArea || (data as any).id_area,
-        id_canale: data.idCanale || (data as any).id_canale,
-        id_gdo: data.idGDO || (data as any).idGdo || (data as any).id_gdo,
-        nome_workspace: data.nomeWorkspace || (data as any).nome_workspace,
-        webpliant: data.webpliant,
-        sitemap: data.sitemap,
-      };
-      await WorkspaceWebpliant.upsert(pgData as any);
-      return true;
-    } catch (error) {
-      console.error('Errore durante la creazione del workspace webpliant:', error);
-      throw wrapDatabaseError(new Error("Errore durante la creazione del workspace webpliant"), {
-        message: "Errore durante la creazione del workspace webpliant",
-        operation: 'create',
-        entity: 'WorkspaceDataWebPliant',
-        details: { error }
-      });
     }
   }
 

@@ -42,7 +42,6 @@ describe("BarCodeReader", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    window.history.replaceState({}, "", "/");
   });
 
   it("senza permesso per la fotocamera lo dice, con il titolo della pagina", async () => {
@@ -67,16 +66,5 @@ describe("BarCodeReader", () => {
 
     expect(container.querySelector(".mt-20, .mx-9")).toBeNull();
     expect(container.querySelector(".box")).not.toBeNull();
-  });
-
-  it("nella vetrina pubblica resta nel tema della vetrina, senza la struttura operatore", async () => {
-    window.history.replaceState({}, "", "/webpliant/barcode-reader");
-    const { container } = render(<BarCodeReader />);
-
-    const errore = await screen.findByRole("alert");
-    expect(errore).toHaveTextContent("Fotocamera non disponibile");
-    expect(errore).toHaveTextContent("Accesso alla fotocamera negato.");
-    expect(screen.getByRole("heading", { level: 1, name: "Lettore codici a barre" })).not.toHaveClass("title-page");
-    expect(container.querySelector(".box")).toBeNull();
   });
 });

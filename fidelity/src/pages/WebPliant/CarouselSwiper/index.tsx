@@ -1,7 +1,6 @@
 import styleWp from '@/assets/css/webpliant/stylewp.module.scss';
 import Lucide from '@/components/Base/Lucide';
 import BoxRef from '@/pages/WebPliant/BoxRef';
-import { useDatiWebpliantPagina } from '@/ssr/webpliant';
 import clsx from 'clsx';
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import 'swiper/css';
@@ -12,7 +11,7 @@ import 'swiper/css/zoom';
 import { Navigation, Pagination, Virtual, Zoom } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Swiper as SwiperType } from 'swiper/types';
-import { Config, DataFields, ReferenzeIstanta } from '../../../../lib/types';
+import { Config, ReferenzeIstanta } from '../../../../lib/types';
 
 // Custom CSS for pagination animation
 const paginationStyles = `
@@ -48,17 +47,14 @@ interface CarouselSwiperProps {
   referenze: ReferenzeIstanta[];
   item: any;
   config: Config;
-  refsWishlist?: DataFields[] | null;
 }
 
 const CarouselSwiper: React.FC<CarouselSwiperProps> = memo(function CarouselSwiper({
   referenze,
   item,
   config,
-  refsWishlist,
 }) {
   const [swiperInstance, setSwiperInstance] = useState<SwiperType>();
-  const datiSsr = useDatiWebpliantPagina();
   const swiperRef = useRef<any>(null);
 
   // Store stable reference to slideIds to prevent unnecessary re-renders
@@ -69,10 +65,6 @@ const CarouselSwiper: React.FC<CarouselSwiperProps> = memo(function CarouselSwip
   // Prop stabili per BoxRef (memo): lo stile senza sfondo si crea una volta, non per card e per render
   const stileCard = item.content?.customStyles;
   const stileCardConFotoSfondo = useMemo(() => ({ ...stileCard, backgroundColor: "" }), [stileCard]);
-  const codiciInWishlist = useMemo(
-    () => (refsWishlist ? new Set(refsWishlist.map((ref) => ref.codice_referenza)) : undefined),
-    [refsWishlist]
-  );
 
   const handleNext = useCallback(() => {
     if (swiperRef.current && swiperRef.current.swiper) {
@@ -116,7 +108,7 @@ const CarouselSwiper: React.FC<CarouselSwiperProps> = memo(function CarouselSwip
         key={item.id}
         modules={[Virtual, Pagination, Navigation, Zoom]}
         // pagination={paginationOptions}
-        virtual={!datiSsr}
+        virtual
         slideBlankClass="swiper-slide-blank"
         spaceBetween={50}
         direction="horizontal"
@@ -165,7 +157,6 @@ const CarouselSwiper: React.FC<CarouselSwiperProps> = memo(function CarouselSwip
               style={referenza.fotoExtra?.some((foto) => foto.tipo === 5)
                 ? stileCardConFotoSfondo
                 : stileCard}
-              isInWishlist={codiciInWishlist?.has(referenza.dataFields.codice_referenza)}
             />
           </SwiperSlide>
         ))}

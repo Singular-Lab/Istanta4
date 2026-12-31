@@ -22,7 +22,6 @@ export function configureSecurityHeaders(app: Express): void {
     scriptSrc: [
       "'self'",
       "https://cdn.jsdelivr.net",
-      "https://www.googletagmanager.com",
       "'wasm-unsafe-eval'", // Richiesto da @react-pdf/renderer (fontkit/harfbuzz via WebAssembly)
     ],
     fontSrc: [

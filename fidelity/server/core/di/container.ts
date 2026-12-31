@@ -532,10 +532,7 @@ function bindServices() {
     () => new RaccoglitoreKitService()
   );
   container.bind<IReferenzeService>(TYPES.ReferenzeService).toDynamicValue(
-    (context) => new ReferenzeService(
-      context.get<IPromoRepository>(TYPES.PromoRepository),
-      context.get<IWebPliantService>(TYPES.WebPliantService)
-    )
+    (context) => new ReferenzeService(context.get<IPromoRepository>(TYPES.PromoRepository))
   );
   container.bind<IWebPliantService>(TYPES.WebPliantService).toDynamicValue(
     (context) => new WebPliantService(

@@ -17,7 +17,7 @@ function makeService() {
   const transaction = vi.spyOn(sequelize, 'transaction').mockImplementation((async (callback: any) => callback(transazione)) as any);
   // Il riepilogo del kit per le pagine dei punti vendita (analisi_kit) si toglie nella stessa transazione
   const togliRiepilogo = vi.spyOn(AnalisiKit, 'destroy').mockResolvedValue(1);
-  return { service: new ReferenzeService({} as any, {} as any), transaction, togliRiepilogo };
+  return { service: new ReferenzeService({} as any), transaction, togliRiepilogo };
 }
 
 afterEach(() => {

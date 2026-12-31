@@ -248,23 +248,6 @@ export class ConfigService implements IConfigService {
     }
   }
 
-  async getColoreDaStile(): Promise<string> {
-    try {
-      const configDoc = await trovaConfigInstallazione({ raw: true }) as any;
-      if (configDoc == undefined) {
-        return "";
-      } else {
-        return configDoc.webpliant?.color_gdo ?? "";
-      }
-    } catch (error: any) {
-      throw wrapDatabaseError(error, {
-        message: "Errore durante il recupero dei formati",
-        operation: 'findOne',
-        entity: 'ConfigWebpliant',
-      });
-    }
-  }
-
   async saveConfigWebPliantFromVolantino(configWebpliant: Config & { id: string }, guidId: string): Promise<any> {
     try {
       const find = await ConfigModel.findOne({ where: { id: configWebpliant.id } });

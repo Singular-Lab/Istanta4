@@ -1,13 +1,10 @@
 import { DataWebPliant, ReferenzeIstanta } from '../../../lib/types';
 
 export interface IWebPliantService {
-  /** Workspace CRUD */
-  aggiungiWorkspaceWebPliant(data: any): Promise<boolean>;
-  eliminaWorkspaceWebPliant(id: string): Promise<boolean>;
+  /** Workspace, in sola lettura */
   getAllWorkspaceWebPliant(): Promise<any[]>;
   getAllWorkspaceWebPliantDaIdGdo(id: string): Promise<any[]>;
   prendiWorkspaceDaID(id: string, isEditor: boolean): Promise<DataWebPliant>;
-  creaWebPliantWorkspace(data: DataWebPliant): Promise<any>;
   tuttiIWorkspaceDaGDO(idUtente: string): Promise<any>;
   getIdsWorkspace(idUtente: string): Promise<any>;
 

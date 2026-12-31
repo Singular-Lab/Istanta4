@@ -1,7 +1,7 @@
 const CON_PROTOCOLLO = /^(https?:\/\/|mailto:|tel:)\S+$/i;
 const EMAIL = /^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]{2,}$/;
 const SITO = /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i;
-/** Pagina dello stesso sito, per esempio /webpliant/volantino. */
+/** Pagina dello stesso sito, per esempio /offerte. */
 const PERCORSO = /^\/(?!\/)\S*$/;
 
 /**

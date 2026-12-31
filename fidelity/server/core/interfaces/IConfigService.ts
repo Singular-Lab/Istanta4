@@ -7,7 +7,6 @@ export interface IConfigService {
     saveConfig(config: Config): Promise<Config>;
     caricaStiliInConfig(id: string, stili: string): Promise<any>;
     getConfigWebPliantFromVolantino(): Promise<ConfigWebpliant>;
-    getColoreDaStile(): Promise<string>;
     saveConfigWebPliantFromVolantino(config: Config, guidId: string): Promise<any>;
     saveDashBoardConfig(dashboard: Dashboard, role: TIPO_UTENTI): Promise<any>;
     getDashBoardConfig(role: TIPO_UTENTI): Promise<Dashboard>;

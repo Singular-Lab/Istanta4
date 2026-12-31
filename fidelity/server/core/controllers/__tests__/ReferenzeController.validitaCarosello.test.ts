@@ -33,7 +33,7 @@ import { WebPliantController } from '../WebPliantController';
 
 // Il carosello del volantino chiedeva le referenze e poi rimandava al server tutte quelle ricevute
 // (PUT /getDataValiditaPerCarosello) per avere la scritta di validita: con conValidita arriva insieme
-// alle referenze, calcolata con la stessa logica. Chi non la chiede (bundle in cache) riceve l'elenco.
+// alle referenze, calcolata con la stessa logica. Chi non la chiede riceve l'elenco.
 
 const item = { id: 'carosello-1', type: 'carousel', content: { options: { validita: { auto: true } } } };
 

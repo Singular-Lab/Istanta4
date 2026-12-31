@@ -5,6 +5,7 @@ task T8 in corso (la versione in `package.json` resta 2.18.002). T1–T8 sono i 
 Fidelity del 2026-10-28. Nessun commit I20-… del periodo tocca `fidelity/`.
 
 ### Sicurezza
+- **Pagine e API pubbliche del vecchio WebPliant** (TASK-a004aab5): `/webpliant/*` e le sue API senza accesso non ci sono piu'. I vecchi indirizzi portano al sito delle offerte se e' in linea, altrimenti rispondono 410 senza dati. Configurazione, workspace e referenze filtrate chiedono l'accesso e un permesso.
 - **`tar` 8.2.3** (TASK-3e8eea81): da 8.0.4, per GHSA-q6pp-gp3x-fc7h e GHSA-qxp6-2fh7-hvwj. Solo `yarn.lock`.
 - **Credenziali fuori dai log** (T1, PR #322): `registerUser` non scrive più nel log il corpo della richiesta, che conteneva la password, e il logger sostituisce con `[REDACTED]` i valori delle chiavi riservate (password, secret, token, api key, authorization, cookie, private key) in qualunque oggetto registrato.
 - **Token CSRF** (T1, PR #322): il segreto viene da `CSRF_SECRET` o, se manca, da `SESSION_SECRET`, mai più da un valore fisso nel codice; firme e token si confrontano a tempo costante. `/api/external` non è più esente in blocco: le sue route a sessione (chiavi API, statistiche, template) seguono la regola comune.
@@ -126,6 +127,7 @@ Fidelity del 2026-10-28. Nessun commit I20-… del periodo tocca `fidelity/`.
 - **Dashboard Category** (T8): le promo eliminate non compaiono più fra quelle in corso.
 
 ### Rimosso
+- **Vecchio WebPliant** (TASK-a004aab5): volantino pubblico con SSR, ricerca, wishlist, lettore di codici pubblico, consenso ai cookie e Google Analytics (`react-ga4`). I workspace restano in sola lettura; editor, tabelle e permessi si tolgono in un task successivo.
 - **Vecchi script dello schema** (T4a/T4b, PR #332, #333): gli SQL di `server/core/db/scripts` e `server/core/db/definitions/migrations`, sostituiti dalle migrazioni, e `migrateMomentiLinear.ts`.
 - **Pagine superate** (PR #295, #303, #342): `MaterialiDocumentale` e `MaterialiDocumentalePromo` (i vecchi indirizzi portano ai Volantini), `DettaglioPubblicazioneKit`, `KitViewTabs`, il foglio `istanta2.css`.
 - **Documenti superati** (T8): `docs/AuthProvider-EntraID.md`, `docs/backend-corporate-foundation.md`, `docs/rollback-corporate-foundation.md` e i README segnaposto di `server/src/modules/*` spostati in `docs/archivio/`, con un `README.md` che spiega perché e cosa li sostituisce.

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FieldType } from '../../../../lib/enums';
 import { BadRequestError } from '../../../../lib/errors';
 import type { FilterCondition, FilterConditionContesto, PageLayoutItem } from '../../../../lib/types';
-import type { IWebPliantService } from '../../interfaces/IWebPliantService';
 import { Referenze } from '../../models/referenze';
 import { RuntimeKit } from '../../models/runtime_kit';
 import { WorkspaceWebpliant } from '../../models/workspace_webpliant';
@@ -52,7 +51,7 @@ async function filtra(
   vi.spyOn(RuntimeKit, 'findAll').mockResolvedValue(PROMO.map((p) => ({ id: `kit-${p.id_promo}` })) as unknown as Awaited<ReturnType<typeof RuntimeKit.findAll>>);
   vi.spyOn(Referenze, 'findAll').mockResolvedValue(righe as unknown as Awaited<ReturnType<typeof Referenze.findAll>>);
   const promoRepository = { findAllWithOptions: vi.fn().mockResolvedValue(PROMO) } as unknown as IPromoRepository;
-  const service = new ReferenzeService(promoRepository, {} as unknown as IWebPliantService);
+  const service = new ReferenzeService(promoRepository);
 
   // Il pubblico indica sempre area e canale (spec referenze-webpliant): a1/c1 se il caso non li sceglie
   const idArea = 'idArea' in opzioni ? opzioni.idArea : 'a1';
@@ -231,7 +230,7 @@ describe('ReferenzeService.getFilteredReferenze: una referenza per codice', () =
 
 describe('ReferenzeService.getFilteredReferenze: richiesta non valida', () => {
   it('senza l\'elemento della pagina e\' una richiesta non valida (400), non un errore interno', async () => {
-    const service = new ReferenzeService({} as unknown as IPromoRepository, {} as unknown as IWebPliantService);
+    const service = new ReferenzeService({} as unknown as IPromoRepository);
 
     const errore = await service.getFilteredReferenze('w1', OGGI, undefined, undefined, undefined, undefined as unknown as PageLayoutItem, false)
       .catch((e: unknown) => e);

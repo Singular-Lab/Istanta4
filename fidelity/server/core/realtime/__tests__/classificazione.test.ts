@@ -187,7 +187,6 @@ describe('censimento delle route dei controller', () => {
         "POST /api/promo/:idPromo/export/indesign-json",
         "POST /api/promo/:idPromo/export/xlsx",
         "POST /api/regia-web/kit/:idKit/prova",
-        "POST /api/ricercaReferenzePromo",
         "POST /api/scoreboard/multi-promo",
         "POST /api/scoreboard/promo/:idPromo",
         "POST /api/scoreboard/query",

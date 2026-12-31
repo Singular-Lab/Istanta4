@@ -313,7 +313,7 @@ export const AREE: DefinizioneArea[] = [
     id: 'webpliant',
     sezione: 'produzione',
     nome: 'WebPliant',
-    descrizione: 'Configurazione dei workspace dei volantini digitali e consultazione dei WebPliant disponibili.',
+    descrizione: 'Workspace del vecchio WebPliant in sola lettura, indirizzi e cura del sito delle offerte.',
     icona: 'MonitorSmartphone',
     accesso: { codice: P.WEBPLIANT.VISUALIZZA, nome: 'Consultare i WebPliant', descrizione: 'Vedere i WebPliant disponibili.' },
     azioni: [

@@ -2,7 +2,6 @@ import dayjs from 'dayjs';
 import { Op } from 'sequelize';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageLayoutItem } from '../../../../lib/types';
-import type { IWebPliantService } from '../../interfaces/IWebPliantService';
 import { RuntimeKit } from '../../models/runtime_kit';
 import { WorkspaceWebpliant } from '../../models/workspace_webpliant';
 import type { IPromoRepository } from '../../repositories/PromoRepository';
@@ -40,7 +39,7 @@ async function consulta(isEditor: boolean, data: string = oggi) {
   vi.spyOn(WorkspaceWebpliant, 'findOne').mockResolvedValue({ id: 'w1' } as unknown as Awaited<ReturnType<typeof WorkspaceWebpliant.findOne>>);
   const findAllKit = vi.spyOn(RuntimeKit, 'findAll').mockResolvedValue([] as unknown as Awaited<ReturnType<typeof RuntimeKit.findAll>>);
   const findAllWithOptions = vi.fn().mockResolvedValue(promo);
-  const service = new ReferenzeService({ findAllWithOptions } as unknown as IPromoRepository, {} as unknown as IWebPliantService);
+  const service = new ReferenzeService({ findAllWithOptions } as unknown as IPromoRepository);
 
   await service.getFilteredReferenze('w1', data, 'a1', 'c1', undefined, { content: {} } as unknown as PageLayoutItem, isEditor);
 

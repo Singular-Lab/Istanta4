@@ -6,7 +6,6 @@ import express, { NextFunction, Request, Response } from 'express';
  * un body enorme non viene letto prima di sapere chi lo manda.
  */
 export const ROUTE_JSON_GRANDE = new Set([
-  '/api/salva_workspace_webpliant',
   '/api/saveWebpliantConfig',
   // Impostazioni GDO: logo dell'header e icona del sito web
   '/api/impostazioni-gdo/sito-web'

@@ -29,10 +29,17 @@ describe("Impostazioni GDO e Workspace WebPliant", () => {
     expect(rotta("/webliant/workspace").lazy).toBeDefined();
   });
 
-  it("l'editor del workspace è a schermo intero, fuori dal layout", () => {
-    const [prima] = corrispondenze("/webliant/workspace/editor");
-    expect(prima.route.path).toBe("webliant/workspace/editor");
-    expect(prima.route.lazy).toBeDefined();
+  it("l'editor dismesso porta all'elenco dei workspace", async () => {
+    const risposta = await vaiA("http://localhost/webliant/workspace/editor?id=ws-1");
+
+    expect(risposta.status).toBe(302);
+    expect(risposta.headers.get("Location")).toBe("/webliant/workspace");
+  });
+
+  it("il vecchio WebPliant pubblico non è una pagina dell'app", () => {
+    for (const percorso of ["/webpliant", "/webpliant/volantino", "/webpliant/ricerca", "/webpliant/wishlist", "/webpliant/barcode-reader"]) {
+      expect(rotta(percorso).path, percorso).toBe("*");
+    }
   });
 
   it("la vecchia pagina dei workspace porta a Workspace WebPliant", async () => {
@@ -49,7 +56,7 @@ describe("Impostazioni GDO e Workspace WebPliant", () => {
     expect(risposta.headers.get("Location")).toBe("/impostazioni-gdo");
   });
 
-  it("il vecchio indirizzo dell'editor apre il nuovo editor con lo stesso workspace", async () => {
+  it("il vecchio indirizzo dell'editor passa da quello nuovo, che porta all'elenco", async () => {
     const risposta = await vaiA("http://localhost/webliant/impostazioni-webpliant/workspace?id=ws-1");
 
     expect(risposta.status).toBe(302);

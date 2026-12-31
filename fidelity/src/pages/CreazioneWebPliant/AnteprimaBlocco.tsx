@@ -3,10 +3,9 @@ import Spinner from "@/components/Base/Spinner";
 import parse from "html-react-parser";
 import { lazy, memo, Suspense, useMemo, type ReactNode } from "react";
 import type { Config, PageLayoutItem } from "../../../lib/types";
-import { GestoreParametriPresente } from "../WebPliant/gestoreParametri";
 import { definizioneBlocco } from "./blocchi";
 
-// I componenti del WebPliant pubblico, caricati solo quando nella pagina c'è un blocco che li usa
+// I componenti delle pagine WebPliant, caricati solo quando nella pagina c'è un blocco che li usa
 const CarouselContainer = lazy(() => import("@/pages/WebPliant/CarouselContainer"));
 const VideoBanner = lazy(() => import("@/pages/WebPliant/VideoBanner"));
 const RicetteContent = lazy(() => import("@/pages/WebPliant/RicetteContent"));
@@ -40,7 +39,7 @@ function AnteprimaBlocco({ elemento, config, idArea, idCanale, idWorkspace }: An
   const { type, content } = elemento;
 
   const carosello = useMemo(
-    () => ({ item: elemento, config, refsWishlist: [], pagine: [], isEditor: true, idAreaProps: idArea, idCanaleProps: idCanale, idWorkspaceProps: idWorkspace }),
+    () => ({ item: elemento, config, idAreaProps: idArea, idCanaleProps: idCanale, idWorkspaceProps: idWorkspace }),
     [elemento, config, idArea, idCanale, idWorkspace]
   );
 
@@ -54,10 +53,7 @@ function AnteprimaBlocco({ elemento, config, idArea, idCanale, idWorkspace }: An
     case "carousel":
       return (
         <Suspense fallback={attesa}>
-          {/* Senza gestore dei parametri: un'anteprima non deve creare sessione e wishlist di un visitatore */}
-          <GestoreParametriPresente>
-            <CarouselContainer {...carosello} />
-          </GestoreParametriPresente>
+          <CarouselContainer {...carosello} />
         </Suspense>
       );
     case "video":

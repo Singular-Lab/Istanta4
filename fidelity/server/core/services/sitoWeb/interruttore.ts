@@ -18,7 +18,7 @@ const dataDiAvvio = async (idGdo: string | null): Promise<string | null> => {
 export const sitoConfigurato = async (idGdo: string | null): Promise<boolean> =>
   (await dataDiAvvio(idGdo)) !== null;
 
-/** La data di avvio e' arrivata, sul giorno di Roma: il sito mostra le offerte e il vecchio editor si ferma. */
+/** La data di avvio e' arrivata, sul giorno di Roma: il sito mostra le offerte. */
 export const sitoInLinea = async (idGdo: string | null): Promise<boolean> => {
   const avvio = await dataDiAvvio(idGdo);
   return avvio !== null && avvio <= giornoDiRoma(new Date());

@@ -10,7 +10,7 @@ import {
   type DatiPagina, ID_DATI_SITO, ID_RADICE_SITO, type OffertaInPagina, type PaginaVolantino, type RenderSito,
 } from '../../../lib/sitoWeb/tipi';
 import { validitaOfferta } from '../../../lib/sitoWeb/offerte';
-import { serializzaDatiSsr } from '../../../src/ssr/webpliant';
+import { serializzaDatiSsr } from '../../../src/ssr/serializza';
 import { log } from '../logger';
 import { creaLimitePagineSito } from '../middleware/rateLimiter';
 import { sitoInLinea } from '../services/sitoWeb/interruttore';
