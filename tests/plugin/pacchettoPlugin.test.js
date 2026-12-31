@@ -6,7 +6,7 @@
  * clienti. Lo script prende il cliente da plugin/clienteAttivo.json, chiede conferma, copia i file
  * tracciati del Plugin piu' la sola cartella del cliente, toglie dall'ipconfig le voci "local" e
  * chiude tutto in uno zip con estensione .ccx, <id>_<app>.ccx come lo chiama UXP Developer Tool.
- * Il .ccx va poi in <id>_<app>_<versione con _>.zip, che si carica su FTP con il manifest.json
+ * Il .ccx va poi in <id>_<app>_<versione>.zip (la versione tiene i punti), che si carica su FTP con il manifest.json
  * sciolto che gli sta accanto.
  *
  * Qui: gli script lanciati in un repository finto, in una cartella temporanea, e il .ccx letto
@@ -141,7 +141,7 @@ function repositoryFinto(script, { ipconfig = IPCONFIG_EDRO, monta = true, manif
 }
 
 const CCX = "dist/plugin/Edro21/PluginProva_ID.ccx";
-const ZIP = "dist/plugin/Edro21/PluginProva_ID_2_1_14.zip";
+const ZIP = "dist/plugin/Edro21/PluginProva_ID_2.1.14.zip";
 
 for (const script of SCRIPT) {
 
@@ -202,7 +202,8 @@ test(`${script.nome} con -v scrive la versione nel pacchetto e nel nome, non in 
         const esito = r.lancia(["-v", "2.1.16"]);
         assert.strictEqual(esito.codice, 0, esito.uscita);
         assert.match(esito.uscita, /versione: {2}2\.1\.16 {3}\(nel manifest: 2\.1\.14\)/);
-        assert.ok(r.esiste("dist/plugin/Edro21/PluginProva_ID_2_1_16.zip"));
+        assert.ok(r.esiste("dist/plugin/Edro21/PluginProva_ID_2.1.16.zip"));
+        assert.ok(!r.esiste("dist/plugin/Edro21/PluginProva_ID_2_1_16.zip"), "la versione non prende i trattini bassi");
         const zip = leggiZip(r.percorso(CCX));
         const manifest = zip.json("manifest.json");
         assert.strictEqual(manifest.version, "2.1.16");
@@ -281,7 +282,7 @@ test(`${script.nome} chiude il .ccx nello zip da caricare su FTP e gli mette acc
     try {
         const esito = r.lancia();
         assert.strictEqual(esito.codice, 0, esito.uscita);
-        assert.match(esito.uscita, /da caricare su FTP:\r?\n {3}dist\/plugin\/Edro21\/PluginProva_ID_2_1_14\.zip\r?\n {3}dist\/plugin\/Edro21\/manifest\.json/);
+        assert.match(esito.uscita, /da caricare su FTP:\r?\n {3}dist\/plugin\/Edro21\/PluginProva_ID_2\.1\.14\.zip\r?\n {3}dist\/plugin\/Edro21\/manifest\.json/);
 
         const zipFtp = leggiZip(r.percorso(ZIP));
         assert.deepStrictEqual(zipFtp.nomi, ["PluginProva_ID.ccx"], "nello zip c'e' solo il .ccx, alla radice");
@@ -343,7 +344,7 @@ test(`${script.nome} ricrea il pacchetto da capo, senza residui del giro precede
         const esito = r.lancia(["-v", "2.1.15"]);
         assert.strictEqual(esito.codice, 0, esito.uscita);
         assert.ok(!r.esiste(ZIP), "lo zip del giro prima se ne va con la cartella");
-        assert.ok(r.esiste("dist/plugin/Edro21/PluginProva_ID_2_1_15.zip"));
+        assert.ok(r.esiste("dist/plugin/Edro21/PluginProva_ID_2.1.15.zip"));
         assert.ok(!leggiZip(r.percorso(CCX)).nomi.includes("residuo.js"));
     }
     finally {
