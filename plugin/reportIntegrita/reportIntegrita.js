@@ -5148,6 +5148,14 @@ const ReportIntegrita = {
             return;
         }
 
+        //IST-682: le regole del CssFramework si riscaricano dal server, una volta, come fanno Reimpagina e
+        //l'impaginazione dei filtri. I box si impaginano come operazione massiva, che non le riscarica: con
+        //il Plugin aperto da prima di un aggiornamento del CssFramework uscivano con la copia locale vecchia
+        //(LBL_Titolari sul lato destro del box invece che al 5,993%), e un Reimpagina li rimetteva giusti.
+        if (typeof CssFramework !== "undefined" && CssFramework != null) {
+            CssFramework.richiediDiScaricareFramework();
+        }
+
         const totale = queue.length;
         let completati = 0;
         const startedAt = Date.now();
