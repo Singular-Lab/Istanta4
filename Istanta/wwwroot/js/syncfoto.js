@@ -490,27 +490,44 @@ class SyncFoto {
         this.filesToSync = [];
         let me = this;
         let recs = $("#tblResult > tbody").children();
+        //TASK-bf5029a5: tutte le righe, partano o no, per le foto da post produrre che restano ferme.
+        let righe = [];
 
         recs.each(function () {
             //Se è selezionato
             let _id = $(this).attr("id");
 
             //console.log("Analizzo rec in lista " + _id);
+            let rec = (me.syncOp && me.syncOp.files ? me.syncOp.files : []).find(f => f.idRecView == _id);
+            let parte = false;
 
             if ($(this).attr("selezionato") == "1") {
                 if ($(this).attr("synced") != "1" && $(this).css("display") != "none" && $(this).find("#chSync").is(':checked')) {
-                    
+
                     let md5 = _id.split("_")[1];
                     console.log(md5 + "---> approvato");
-                    let rec = me.syncOp.files.find(f => f.md5 == md5 && f.idRecView==_id);
+                    rec = me.syncOp.files.find(f => f.md5 == md5 && f.idRecView==_id);
                     console.log(rec);
                     me.filesToSync.push(rec);
+                    parte = true;
                 }
+            }
+            if (rec != null) {
+                righe.push({ rec: rec, sincronizza: parte, synced: $(this).attr("synced") == "1" });
             }
         });
 
+        this.fermeDaPostProdurre = SyncFoto.fermeDaPostProdurre(righe);
+
         console.log("SYNC files preparati");
         console.log(this.filesToSync);
+
+        //TASK-bf5029a5: senza foto da sincronizzare il registro non si scrive; le foto da post produrre
+        //restano da scaricare da questa schermata, e lo si dice.
+        let avviso = SyncFoto.avvisoSenzaFotoDaSincronizzare(this.filesToSync.length, this.fermeDaPostProdurre.length);
+        if (avviso != null) {
+            mostraMessaggio(avviso, "warning");
+        }
 
         this.syncZip(0, 20);
     }
@@ -542,7 +559,13 @@ class SyncFoto {
                 obj.originDir = "fromUri";
 
             obj.totalFilesScanned = this.lastCountFilesScanned;
-                
+
+            //TASK-bf5029a5: le foto da post produrre che non partono vanno nel registro una volta sola, con il primo invio.
+            let ferme = SyncFoto.fermeDelPrimoInvio(from, this.fermeDaPostProdurre);
+            if (ferme != null) {
+                obj.fermeDaPostProdurre = ferme;
+            }
+
             console.log("Sincronizzo da " + from + " to " + (from+count));
             Call.do("SyncFoto", "SyncPacchettoFoto/" + $("#ChOverwrite").is(':checked') , "PUT", obj, this, function (result, me) {
                 console.log(result);
@@ -1076,25 +1099,25 @@ class SyncFoto {
                 let myDir = rec.dir;
 
                 if (myDir == lastGroup.dir) {
-                    lastGroup.list = lastGroup.list.concat(rec.fileSynced);
+                    lastGroup.list = lastGroup.list.concat(SyncFoto.vociDelRegistro(rec));
                     //reduce
-                    lastGroup.list = [...new Map(lastGroup.list.map(item => [item.filename, item])).values()];
+                    lastGroup.list = SyncFoto.unisciVociDelRegistro(lastGroup.list);
                 }
                 else {
                     if (lastGroup.dir == "") {
 
-                        lastGroup.list = lastGroup.list.concat(rec.fileSynced);
+                        lastGroup.list = lastGroup.list.concat(SyncFoto.vociDelRegistro(rec));
                         //reduce
-                        lastGroup.list = [...new Map(lastGroup.list.map(item => [item.filename, item])).values()];
+                        lastGroup.list = SyncFoto.unisciVociDelRegistro(lastGroup.list);
 
                     }
                     else {
                         arrDef.push({ dir: lastGroup.dir, list: lastGroup.list, dataRegistrazione: lastGroup.dataRegistrazione, url: lastGroup.url, totalFilesScanned: lastGroup.totalFilesScanned });
 
                         //Registro
-                        lastGroup.list = rec.fileSynced;
+                        lastGroup.list = SyncFoto.vociDelRegistro(rec);
                         //reduce
-                        lastGroup.list = [...new Map(lastGroup.list.map(item => [item.filename, item])).values()];
+                        lastGroup.list = SyncFoto.unisciVociDelRegistro(lastGroup.list);
                     }
                 }
 
@@ -1135,7 +1158,7 @@ class SyncFoto {
                 for (const el2 of el.list) {
                     let rec = $($("#template_file").clone().html());
                     rec.find(".nomeFileLabel").text(el2.filename);
-                    rec.find(".statoFilelabel").text(el2.daPostProdurre?"Da post produrre":statoToString(el2.stato));
+                    rec.find(".statoFilelabel").text(SyncFoto.etichettaVoceDelRegistro(el2, statoToString));
                     rec.attr("stato", el2.stato);
                     rec.attr("dpp", el2.daPostProdurre);
                     rec.attr("ziporigindir", el2.zipOriginDir);
@@ -1395,6 +1418,84 @@ class SyncFoto {
     /// che servono e se partiranno nel sync. righe: { rec, sincronizza }.
     static fotoPerAnteprima(righe) {
         return (righe || []).map(r => Object.assign(SyncFoto.campiDellaFoto(r.rec), { sincronizza: r.sincronizza === true }));
+    }
+
+    /// TASK-bf5029a5: le foto del report da post produrre che in questo sync non partono (gia' in uscita, gia' in
+    /// archivio con la sovrascrittura spenta, non scelte o nascoste dal filtro), con i soli campi del registro.
+    /// Non quelle gia' sincronizzate in un giro precedente: sono gia' nel suo registro. righe: { rec, sincronizza, synced }.
+    static fermeDaPostProdurre(righe) {
+        let visti = new Set();
+        let ferme = [];
+        (righe || []).forEach(r => {
+            let f = r && r.rec;
+            if (f == null || r.sincronizza === true || r.synced === true || f.daPostProdurre !== true
+                || f.filename == null || String(f.filename).trim() === "") {
+                return;
+            }
+            let chiave = String(f.filename).toLowerCase();
+            if (visti.has(chiave)) {
+                return;
+            }
+            visti.add(chiave);
+            ferme.push({
+                filename: f.filename,
+                zipDirOrigin: f.zipDirOrigin == null ? "" : f.zipDirOrigin,
+                stato: (f.stato == null || isNaN(Number(f.stato))) ? 0 : Number(f.stato),
+                daPostProdurre: true
+            });
+        });
+        return ferme;
+    }
+
+    /// TASK-bf5029a5: le foto ferme da mandare con un invio del sync, in JSON: solo con il primo (from 0), cosi'
+    /// il registro le conta una volta. Null quando non vanno mandate.
+    static fermeDelPrimoInvio(from, ferme) {
+        if (Number(from) !== 0 || ferme == null || ferme.length === 0) {
+            return null;
+        }
+        return JSON.stringify(ferme);
+    }
+
+    /// TASK-bf5029a5: senza foto da sincronizzare il sync non chiama Istanta e il registro non si scrive. Se ci
+    /// sono foto da post produrre, l'avviso dice dove scaricarle; altrimenti null.
+    static avvisoSenzaFotoDaSincronizzare(daSincronizzare, ferme) {
+        if (Number(daSincronizzare) > 0 || !(Number(ferme) > 0)) {
+            return null;
+        }
+        return "Nessuna foto da sincronizzare: il registro non è stato scritto. Le foto da post produrre si scaricano da questa schermata con il filtro «Ancora da post produrre».";
+    }
+
+    /// TASK-bf5029a5: le righe di un registro: le sincronizzate e le foto da post produrre rimaste ferme, segnate
+    /// non sincronizzate. I registri precedenti non hanno le ferme.
+    static vociDelRegistro(meta) {
+        let sincronizzate = (meta && meta.fileSynced) ? meta.fileSynced : [];
+        let ferme = (meta && meta.fermeDaPostProdurre) ? meta.fermeDaPostProdurre : [];
+        return sincronizzate.concat(ferme.map(f => Object.assign({}, f, { daPostProdurre: true, nonSincronizzata: true })));
+    }
+
+    /// TASK-bf5029a5: una riga per nome, come prima; fra una sincronizzata e una ferma con lo stesso nome resta
+    /// la sincronizzata, altrimenti l'ultima letta.
+    static unisciVociDelRegistro(voci) {
+        let perNome = new Map();
+        (voci || []).forEach(v => {
+            if (v == null) {
+                return;
+            }
+            let presente = perNome.get(v.filename);
+            if (presente != null && presente.nonSincronizzata !== true && v.nonSincronizzata === true) {
+                return;
+            }
+            perNome.set(v.filename, v);
+        });
+        return [...perNome.values()];
+    }
+
+    /// TASK-bf5029a5: la scritta dello stato di una riga del registro.
+    static etichettaVoceDelRegistro(voce, statoInTesto) {
+        if (voce && voce.daPostProdurre) {
+            return voce.nonSincronizzata ? "Da post produrre (non sincronizzata)" : "Da post produrre";
+        }
+        return statoInTesto ? statoInTesto(voce ? voce.stato : null) : "";
     }
 
     /// TASK-c0dd1af9: i campi di una foto della scansione che servono ad AnteprimaSync e ConsolidaSelezione.

@@ -1709,6 +1709,11 @@ namespace Istanta.Models
         public string? dir;
         public int totalFilesScanned;
         public List<ShortSyncFile>? fileSynced;
+        /// <summary>
+        /// TASK-bf5029a5: le foto da post produrre che in questo sync non sono partite: nel registro
+        /// "Da post produrre (non sincronizzata)", contate con le sincronizzate. Null nei registri precedenti.
+        /// </summary>
+        public List<ShortSyncFile>? fermeDaPostProdurre;
     }
 
     public class RevisioneSelezioneFotoFromIndd
@@ -2585,6 +2590,12 @@ namespace Istanta.Models
         public bool isScan { get; set; }
         public int totalFilesScanned { get; set; }
         public List<SyncFile>? files { get; set; }
+        /// <summary>
+        /// TASK-bf5029a5: solo nel primo invio del sync, le foto del report da post produrre che non partono,
+        /// in JSON: vanno nel registro, non a Olimpo. Un campo solo perche' come elenco del form oltre le 1024
+        /// foto il binder lo scarterebbe (TASK-c0dd1af9). Vedi SyncFotoController.FermeDaPostProdurre.
+        /// </summary>
+        public string? fermeDaPostProdurre { get; set; }
         public string? error { get; set; }
         public string? originDir { get; set; }
     }

@@ -1290,7 +1290,9 @@ namespace Istanta.Controllers
                         }
                     }
 
-                    StringResult esitoReg = registraAttivitaMassivaDiSyncFoto(new RevisioneSyncFoto{ dir=op.originDir, fileSynced = _listRegistro, totalFilesScanned = op.totalFilesScanned });
+                    //TASK-bf5029a5: con il primo invio la pagina manda le foto da post produrre che non partono.
+                    StringResult esitoReg = registraAttivitaMassivaDiSyncFoto(new RevisioneSyncFoto{ dir=op.originDir, fileSynced = _listRegistro, totalFilesScanned = op.totalFilesScanned,
+                        fermeDaPostProdurre = FermeDaPostProdurre(op.fermeDaPostProdurre, op.files) });
                     Int32 id_att;
                     Int32.TryParse(esitoReg.Esito, out id_att);
                     if (id_att<=0)
@@ -1627,6 +1629,9 @@ namespace Istanta.Controllers
                 .ToDictionary(g => g.Key, g => g.First());
 
             bool nuova(StatoSyncFile s) => s == StatoSyncFile.Syncable || s == StatoSyncFile.SyncableAsNew;
+            //TASK-bf5029a5: un grezzo gia' in uscita e da post produrre (la scansione lo segna AlreadyExist solo
+            //quando e' in uso) resta in uscita: "Nessuna modifica" o "Resta selezionata" lo facevano sembrare a posto.
+            bool grezzoInUscita(FotoInAnteprima f) => f.stato == StatoSyncFile.AlreadyExist && f.tipo == TipoFoto.Foto && f.daPostProdurre;
             var esiti = new List<string>();
             for (int i = 0; i < elenco.Count; i++)
             {
@@ -1638,7 +1643,8 @@ namespace Istanta.Controllers
                 }
                 if (prevalenti.Any(p => ReferenceEquals(p, simulate[i])))
                 {
-                    esiti.Add(f.stato == StatoSyncFile.AlreadyExist ? "Resta selezionata" : "Diverrà selezionata");
+                    esiti.Add(grezzoInUscita(f) ? EsitoGrezzoInUscita
+                        : f.stato == StatoSyncFile.AlreadyExist ? "Resta selezionata" : "Diverrà selezionata");
                     continue;
                 }
                 if (f.tipo == TipoFoto.Foto && (f.sincronizza || f.stato == StatoSyncFile.AlreadyExist)
@@ -1664,9 +1670,55 @@ namespace Istanta.Controllers
                     esiti.Add("Non più selezionata");
                     continue;
                 }
-                esiti.Add("Nessuna modifica");
+                esiti.Add(grezzoInUscita(f) ? EsitoGrezzoInUscita : "Nessuna modifica");
             }
             return esiti;
+        }
+
+        /// <summary>TASK-bf5029a5: l'esito di un grezzo gia' in uscita e da post produrre che resta in uscita.</summary>
+        public const string EsitoGrezzoInUscita = "Resta in uscita (grezzo da post produrre)";
+
+        /// <summary>
+        /// TASK-bf5029a5: le foto del report da post produrre che non partono nel sync (gia' in uscita, gia' in
+        /// archivio con la sovrascrittura spenta, non scelte), da scrivere nel registro accanto alle sincronizzate
+        /// perche' l'operatore le ritrovi anche dopo aver chiuso la pagina. Solo quelle da post produrre, una per
+        /// nome, e nessuna che parta in questo invio. Non vanno a Olimpo e non toccano l'archivio. Pura.
+        /// </summary>
+        public static List<ShortSyncFile> FermeDaPostProdurre(string? fermeJson, IEnumerable<SyncFile>? inviate)
+        {
+            List<SyncFile>? ferme = null;
+            if (!string.IsNullOrWhiteSpace(fermeJson))
+            {
+                try
+                {
+                    ferme = JsonConvert.DeserializeObject<List<SyncFile>>(fermeJson);
+                }
+                catch (JsonException)
+                {
+                    //Un elenco illeggibile non deve far perdere il registro delle foto sincronizzate.
+                    ferme = null;
+                }
+            }
+            return FermeDaPostProdurre(ferme, inviate);
+        }
+
+        public static List<ShortSyncFile> FermeDaPostProdurre(IEnumerable<SyncFile>? ferme, IEnumerable<SyncFile>? inviate)
+        {
+            var nomiInviati = new HashSet<string>((inviate ?? Enumerable.Empty<SyncFile>())
+                .Where(f => f != null && !string.IsNullOrWhiteSpace(f.filename))
+                .Select(f => f.filename), StringComparer.OrdinalIgnoreCase);
+            return (ferme ?? Enumerable.Empty<SyncFile>())
+                .Where(f => f != null && f.daPostProdurre && !string.IsNullOrWhiteSpace(f.filename) && !nomiInviati.Contains(f.filename))
+                .GroupBy(f => f.filename, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .Select(f => new ShortSyncFile
+                {
+                    filename = f.filename,
+                    zipOriginDir = f.zipDirOrigin ?? "",
+                    stato = f.stato,
+                    daPostProdurre = true
+                })
+                .ToList();
         }
 
         /// <summary>
