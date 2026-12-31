@@ -13,21 +13,6 @@
         "brotli": 28
       }
     },
-    "webpliant-volantino": {
-      "moduli": [
-        "src/pages/WebpliantLayout/index.tsx",
-        "src/pages/WebPliant/index.tsx",
-        "src/router/loaderFunctions.ts"
-      ],
-      "js": {
-        "gzip": 419,
-        "brotli": 359
-      },
-      "css": {
-        "gzip": 101,
-        "brotli": 76
-      }
-    },
     "login": {
       "moduli": [
         "src/pages/HubLogin/index.tsx"

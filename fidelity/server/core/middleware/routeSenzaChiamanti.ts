@@ -12,8 +12,8 @@
  * quella ({@link rimuovibileDal}).
  *
  * Non marcare le route chiamate da altri sistemi anche se l'inventario non ne trova traccia
- * (Istanta, plugin /api/external/*, /api/auth/ephemeral/*, IdP, display, /health, /metrics, WebPliant
- * pubblico): il loro nome e' un contratto. Il censimento in __tests__/routeSenzaChiamanti.test.ts
+ * (Istanta, plugin /api/external/*, /api/auth/ephemeral/*, IdP, display, /health, /metrics): il
+ * loro nome e' un contratto. Il censimento in __tests__/routeSenzaChiamanti.test.ts
  * confronta questo elenco con le route che montano davvero il middleware.
  */
 
@@ -155,6 +155,18 @@ export const ROUTE_SENZA_CHIAMANTI: readonly RouteSenzaChiamanti[] = [
     percorso,
     motivo: `Le viste Volantini e POP leggono ${sostituta}`,
     marcataIl: '2026-11-06',
+  })),
+  // ─── Editor dei workspace WebPliant dismesso: i workspace si consultano e basta ───
+  ...([
+    ['GET', '/api/getIdsWorkspace'],
+    ['PUT', '/api/getDataValiditaPerCarosello'],
+    ['GET', '/api/get_field_options_filtri'],
+    ['PUT', '/api/getCampiDaRaggruppamento'],
+  ] as const).map(([metodo, percorso]): RouteSenzaChiamanti => ({
+    metodo,
+    percorso,
+    motivo: 'La chiamava solo l\'editor dei workspace WebPliant, che non si apre piu\': i workspace sono in sola lettura',
+    marcataIl: '2026-12-31',
   })),
 ];
 

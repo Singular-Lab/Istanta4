@@ -68,10 +68,7 @@ const MAI_DA_MARCARE = [
   'GET /api/display/files',
   'GET /api/display/info',
   'POST /api/dispositivi/heartbeat',
-  // Pubbliche e documentate (WebPliant, webhook)
-  'GET /api/getConfigWebPliantFromVolantino',
-  'GET /api/getColorGDO',
-  'GET /api/getURLWebpliant',
+  // Pubbliche e documentate (webhook)
   'GET /api/webhooks/eventi/disponibili',
   'POST /api/webhooks/ricevi',
 ];

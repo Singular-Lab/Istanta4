@@ -18,7 +18,6 @@
     "/recupero-password",
     "/reset-password",
     "/auth",
-    "/webpliant",
     "/display",
     "/embed",
     "/preview",

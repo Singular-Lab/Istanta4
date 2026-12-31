@@ -61,15 +61,15 @@ vi.mock('../logger', () => ({
 }));
 
 import {
-  LIMITE_IMMAGINI_SITO_MINUTO, LIMITE_PAGINE_SITO_MINUTO, LIMITE_PROXY_OLIMPO_MINUTO, LIMITE_SSR_WEBPLIANT_MINUTO,
+  LIMITE_IMMAGINI_SITO_MINUTO, LIMITE_PAGINE_SITO_MINUTO, LIMITE_PROXY_OLIMPO_MINUTO,
 } from '../middleware/rateLimiter';
 import { GDO } from '../models/gdo';
 import { SitoWebGdo } from '../models/sito_web_gdo';
 import { createHttpApp } from '../server';
 
 /**
- * Le risorse pubbliche pesanti montate dall'app, fuori da /api: il proxy delle letture Olimpo, il volantino
- * pubblico generato sul server e il sito delle offerte hanno un limite di richieste per IP, con 429 e Retry-After oltre il limite.
+ * Le risorse pubbliche pesanti montate dall'app, fuori da /api: il proxy delle letture Olimpo e il sito delle
+ * offerte hanno un limite di richieste per IP, con 429 e Retry-After oltre il limite.
  */
 
 beforeEach(() => {
@@ -97,35 +97,6 @@ describe('proxy delle letture Olimpo', () => {
     expect(res.status).toBe(429);
     expect(res.body.details).toMatchObject({ limitType: 'api' });
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
-  });
-});
-
-describe('volantino pubblico generato sul server', () => {
-  const volantino = (app: Awaited<ReturnType<typeof createHttpApp>>, query = 'idPagina=p1') =>
-    request(app).get(`/webpliant/volantino?${query}`).set('Accept', 'text/html');
-
-  it(`oltre ${LIMITE_SSR_WEBPLIANT_MINUTO} pagine al minuto per IP: 429 con Retry-After`, async () => {
-    redis.fissi.set('rl:ssr-webpliant-ip:', LIMITE_SSR_WEBPLIANT_MINUTO + 1);
-    const app = await createHttpApp();
-
-    const res = await volantino(app);
-
-    expect(res.status).toBe(429);
-    expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
-  });
-
-  it('dentro il limite la pagina passa al rendering', async () => {
-    redis.fissi.set('rl:ssr-webpliant-ip:', LIMITE_SSR_WEBPLIANT_MINUTO);
-    const app = await createHttpApp();
-
-    expect((await volantino(app)).status).not.toBe(429);
-  });
-
-  it('le richieste che il server non genera (anteprima dell\'editor) non contano nel limite', async () => {
-    redis.fissi.set('rl:ssr-webpliant-ip:', LIMITE_SSR_WEBPLIANT_MINUTO + 1);
-    const app = await createHttpApp();
-
-    expect((await volantino(app, 'idPagina=p1&isEditor=true')).status).not.toBe(429);
   });
 });
 
@@ -173,13 +144,26 @@ describe('sito delle offerte', () => {
     expect((await chiedi(IMMAGINE)).status).not.toBe(429);
   });
 
-  it('il vecchio indirizzo conta nelle pagine solo con il sito in linea', async () => {
-    const vecchio = '/webpliant/volantino?idCanale=11111111-1111-4111-8111-111111111111&idArea=22222222-2222-4222-8222-222222222222';
-    redis.fissi.set('rl:sito-pagine-ip:', LIMITE_PAGINE_SITO_MINUTO + 1);
+  it('i vecchi indirizzi del WebPliant contano nelle pagine, con il sito in linea e no', async () => {
+    const vecchi = ['/webpliant/volantino?idCanale=11111111-1111-4111-8111-111111111111&idArea=22222222-2222-4222-8222-222222222222', '/webpliant/wishlist'];
 
-    expect((await chiedi(vecchio)).status).toBe(429);
+    for (const avvio of ['2026-01-19', null]) {
+      conDataDiAvvio(avvio);
+      redis.fissi.set('rl:sito-pagine-ip:', LIMITE_PAGINE_SITO_MINUTO + 1);
+      for (const vecchio of vecchi) expect((await chiedi(vecchio)).status).toBe(429);
+    }
+  });
+
+  it('senza il sito in linea i vecchi indirizzi del WebPliant rispondono 410, mai con la SPA', async () => {
     conDataDiAvvio(null);
-    expect((await chiedi(vecchio)).status).not.toBe(429);
+
+    for (const vecchio of ['/webpliant', '/webpliant/volantino?idPagina=p1', '/webpliant/ricerca', '/webpliant/barcode-reader']) {
+      const res = await chiedi(vecchio);
+
+      expect([res.status, res.headers['cache-control']]).toEqual([410, 'no-store']);
+      expect(res.text).toContain('Questo volantino non è più disponibile.');
+      expect(res.text).not.toContain('id="root"');
+    }
   });
 
   it('con il sito non configurato nessun limite in piu\'', async () => {

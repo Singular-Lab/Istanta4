@@ -94,7 +94,7 @@ export const PAGINE: DefinizionePagina[] = [
   // WebPliant: i workspace sono produzione, l'elenco dei volantini digitali è consultazione
   { percorso: '/webliant/webpliant-disponibili', permesso: P.WEBPLIANT.VISUALIZZA, sezione: 'visualizzazione' },
   { percorso: '/webliant/workspace', permesso: P.WEBPLIANT.CONFIGURA, sezione: 'produzione' },
-  // Editor del workspace, a schermo intero fuori dal layout: si apre dalla pagina Workspace WebPliant
+  // Indirizzo del vecchio editor: porta alla pagina Workspace WebPliant
   { percorso: '/webliant/workspace/editor', permesso: P.WEBPLIANT.CONFIGURA, sezione: 'produzione' },
   // Sito web delle offerte, un ambiente a sé: regia, volantini online, ritocchi, insegna e indirizzi
   { percorso: PAGINA_SITO_WEB, permesso: P.WEBPLIANT.CURA_SITO, sezione: 'gestione', nuovaScheda: true },

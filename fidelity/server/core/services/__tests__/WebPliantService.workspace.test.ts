@@ -1,11 +1,12 @@
 import 'dayjs/locale/it';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NotFoundError } from '../../../../lib/errors';
+import { BadRequestError, NotFoundError } from '../../../../lib/errors';
 import type { ReferenzeIstanta } from '../../../../lib/types';
 import type { IAreaService } from '../../interfaces/IAreaService';
 import type { ICanaleService } from '../../interfaces/ICanaleService';
 import type { IGdoService } from '../../interfaces/IGdoService';
 import type { ITipoExportService } from '../../interfaces/ITipoExportService';
+import { RuntimeKit } from '../../models/runtime_kit';
 import { WorkspaceWebpliant } from '../../models/workspace_webpliant';
 import type { IPromoRepository } from '../../repositories/PromoRepository';
 import { WebPliantService } from '../WebPliantService';
@@ -64,7 +65,7 @@ describe('WebPliantService.prendiWorkspaceDaID: elementi con date (keyframe)', (
   const elementi = (workspace: { webpliant: Array<{ struttura: unknown[] }> }) =>
     workspace.webpliant[0].struttura as Array<{ id: string; content: { testo: string } }>;
 
-  it('al pubblico un elemento ibrido fuori dalle sue date non arriva', async () => {
+  it('nell\'anteprima un elemento ibrido fuori dalle sue date non arriva', async () => {
     trovaWorkspace();
     const { service } = creaService();
 
@@ -73,7 +74,7 @@ describe('WebPliantService.prendiWorkspaceDaID: elementi con date (keyframe)', (
     expect(elementi(workspace).map(e => e.id)).toEqual(['ibrido-in-corso', 'normale-in-corso', 'normale']);
   });
 
-  it('al pubblico arriva il contenuto del keyframe in corso', async () => {
+  it('nell\'anteprima arriva il contenuto del keyframe in corso', async () => {
     trovaWorkspace();
     const { service } = creaService();
 
@@ -86,7 +87,7 @@ describe('WebPliantService.prendiWorkspaceDaID: elementi con date (keyframe)', (
     ]);
   });
 
-  it('all\'editor il workspace arriva cosi com\'e salvato', async () => {
+  it('in modalita\' editor il workspace arriva cosi com\'e salvato', async () => {
     trovaWorkspace();
     const { service } = creaService();
 
@@ -104,52 +105,20 @@ describe('WebPliantService.prendiWorkspaceDaID: elementi con date (keyframe)', (
   });
 });
 
-describe('WebPliantService.aggiungiWorkspaceWebPliant', () => {
-  const origine = {
-    id: 'w1', id_area: 'a1', id_canale: 'c1', id_gdo: 'g1', nome_workspace: 'Volantino',
-    webpliant: [{ id: 'p1', nome: 'Home', tipo: 'HOMEPAGE', struttura: [{ id: 'b1', type: 'text', content: { text: 'Ciao' } }] }],
-    sitemap: [{ id: 's1', titolo: 'Offerte', pagine_collegate: [] }],
-  };
-  const spiaCreate = () =>
-    vi.spyOn(WorkspaceWebpliant, 'create').mockReset().mockResolvedValue({} as never);
-  const trova = (riga: object | null) =>
-    vi.spyOn(WorkspaceWebpliant, 'findOne').mockResolvedValue(
-      structuredClone(riga) as unknown as Awaited<ReturnType<typeof WorkspaceWebpliant.findOne>>
-    );
-
-  it('la clonazione copia pagine e sitemap del workspace di partenza', async () => {
-    const create = spiaCreate();
-    trova(origine);
+describe('WebPliantService.getReferenzeWebPliant senza area o canale', () => {
+  it.each([
+    ['area e canale vuoti', '', ''],
+    ['senza canale', 'a1', undefined],
+    ['senza area ne canale', undefined, undefined],
+  ])('%s: richiesta non valida, senza leggere il database', async (_caso, idArea, idCanale) => {
+    const leggiWorkspace = vi.spyOn(WorkspaceWebpliant, 'findOne').mockReset();
+    const leggiKit = vi.spyOn(RuntimeKit, 'findAll');
     const { service } = creaService();
 
-    await service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Copia', idArea: 'a2', idCanale: 'c2', idGDO: 'g1', idWorkspaceOrigine: 'w1' });
+    await expect(service.getReferenzeWebPliant('w1', OGGI, idArea, idCanale)).rejects.toBeInstanceOf(BadRequestError);
 
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(create.mock.calls[0][0]).toMatchObject({
-      nome_workspace: 'Copia', id_area: 'a2', id_canale: 'c2', webpliant: origine.webpliant, sitemap: origine.sitemap,
-    });
-    expect((create.mock.calls[0][0] as unknown as { id: string }).id).not.toBe('w1');
-  });
-
-  it('salva il punto vendita scelto, e null se manca', async () => {
-    const create = spiaCreate();
-    const { service } = creaService();
-
-    await service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Uno', idGDO: 'g1', idPV: 'pv1', webpliant: [], sitemap: [] });
-    await service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Due', idGDO: 'g1', webpliant: [], sitemap: [] });
-
-    expect(create.mock.calls.map(([riga]) => (riga as unknown as { id_pv: string | null }).id_pv)).toEqual(['pv1', null]);
-  });
-
-  it('clonare un workspace che non esiste piu e un 404 e non crea nulla', async () => {
-    const create = spiaCreate();
-    trova(null);
-    const { service } = creaService();
-
-    await expect(
-      service.aggiungiWorkspaceWebPliant({ nomeWorkspace: 'Copia', idGDO: 'g1', idWorkspaceOrigine: 'w-assente' })
-    ).rejects.toBeInstanceOf(NotFoundError);
-    expect(create).not.toHaveBeenCalled();
+    expect(leggiWorkspace).not.toHaveBeenCalled();
+    expect(leggiKit).not.toHaveBeenCalled();
   });
 });
 

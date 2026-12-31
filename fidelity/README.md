@@ -7,27 +7,28 @@ Piattaforma enterprise per la gestione di promozioni retail con focus su GDO (Gr
 ## Panoramica
 
 Fidelity Promotion è un'applicazione full-stack che integra:
-- **Volantini digitali** - Creazione e gestione WebPliant dinamici
+- **Sito web delle offerte** - Pagine pubbliche nate dal volantino impaginato
 - **WhatsApp Business** - Campagne massive con coda BullMQ su Redis
 - **Contenuti AI** - Ricette e approfondimenti sui vini generati dal servizio AI esterno (`AI_RICETTE_API_URL`)
 - **Ordini di Stampa** - Gestione completa workflow tipografico
 - **Multi-tenant** - Supporto GDO, Agenzie, Punti Vendita
 - **Real-time** - Socket.IO per notifiche e sync
 
-Il client mantiene la navigazione SPA. Il volantino pubblico ordinario su
-`/webpliant/volantino` usa SSR selettivo: HTML con contenuti iniziali e hydration React.
-Editor/debug, date esplicite, wishlist condivise e altre pagine restano SPA.
+Il client mantiene la navigazione SPA; solo il sito delle offerte ha pagine generate sul server.
 
-### Rendering del volantino pubblico
+### Rendering del sito delle offerte
 
 `yarn build` produce `dist/client` e `dist/ssr`. Express carica il renderer da
 `dist/ssr/entry-server.js`; solo `dist/client` viene esposto come contenuto statico.
 La build SSR usa `yarn build:ssr`. Per provare il percorso SSR locale con gli
 artefatti compilati usare `yarn dev:ssr`; il normale `yarn dev` conserva Vite/HMR.
-Servono workspace, area e canale; senza pagina esplicita si usa la homepage.
-Le risposte SSR sono `no-store`, non includono configurazione privata e applicano
-i filtri pubblici di pubblicazione e visibilita alla data corrente di Roma.
-Il server non crea wishlist e non avvia Analytics durante il rendering.
+
+### Vecchio WebPliant
+
+Le pagine pubbliche `/webpliant/*` non ci sono piu'. I loro indirizzi, quelli dei QR gia' stampati, portano al
+sito delle offerte quando e' in linea; altrimenti rispondono 410 senza dati
+(`server/core/sitoPubblico/vecchioIndirizzo.ts`). I workspace si consultano in "Workspace WebPliant", in sola
+lettura: il server rifiuta creazione, modifica ed eliminazione.
 
 ### Sito web delle offerte (`/offerte`)
 
@@ -43,9 +44,8 @@ Il sito pubblico della GDO del cliente nasce dal volantino gia' impaginato: chi 
   scelta e nessun kit crea un'edizione. Mostra i volantini in corso, in arrivo e finiti da poco (60 giorni prima
   della fine dell'ultimo), e la veste si legge solo per quelli che si aprono.
   Con un cliente nell'installazione (`CLIENT_ID`) gli elenchi mostrano comunque, da subito, solo la sua GDO.
-  Fino alla data il sito dice "in arrivo"; dalla data mostra i volantini messi online, il vecchio
-  `/webpliant/volantino` rimanda li' per le insegne e le aree che ne hanno avuto uno, e i workspace WebPliant
-  non si modificano piu'. Togliere la data riporta tutto a prima.
+  Fino alla data il sito dice "in arrivo"; dalla data mostra i volantini messi online e i vecchi
+  indirizzi `/webpliant/*` rimandano li'. Togliere la data lo spegne.
 - **Edizione**: "Metti online" e "Aggiorna il sito" salvano in `edizioni_web` una copia delle offerte lette dal
   kit pubblicato. Il sito legge solo quella copia: una riesportazione non lo cambia finche' non lo si aggiorna.
 - **Veste**: titolo, colori, capitoli e testate vengono dal PDF del volantino, mai prezzi, nomi o date. Il

@@ -14,7 +14,7 @@ import localeData from 'dayjs/plugin/localeData';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import express, { type Request } from 'express';
+import express from 'express';
 import http from 'node:http';
 import path, { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -34,16 +34,11 @@ import { closeRedisClient, initializeRedisClient } from '../src/shared/cache/red
 import { metricsMiddleware } from '../src/shared/observability/metrics.js';
 import config from './config/index';
 import { sequelize } from './db/SequelizeConnector';
-import { container, TYPES } from './di';
-import type { IConfigService } from './interfaces/IConfigService';
-import type { IReferenzeService } from './interfaces/IReferenzeService';
-import type { IWebPliantService } from './interfaces/IWebPliantService';
 import { httpLogger, log } from './logger';
 import { authMiddleware } from './middleware/authMiddleware';
 import { creaProxyOlimpo } from './middleware/olimpoProxy';
 import { permissionGuard } from './middleware/permissionGuard';
-import { creaLimiteSsrWebpliant, limiteProxyOlimpo, PERCORSO_SSR_WEBPLIANT } from './middleware/rateLimiter';
-import { creaSsrWebpliant } from './middleware/ssrWebpliant';
+import { limiteProxyOlimpo } from './middleware/rateLimiter';
 import { serviClientStatico } from './middleware/staticiPrecompressi';
 import { applyErrorHandler, applyMiddlewares } from './middlewares';
 import {
@@ -57,14 +52,12 @@ import { AuditLogService } from './services/AuditLogService';
 import { initializeBackgroundServices } from './services/startup';
 import { concludiPubblicazioni } from './services/sitoWeb/codaPubblicazioni';
 import { fermaLetturaVesti } from './services/sitoWeb/veste/lavoroVeste';
-import { WebpliantSsrService } from './services/WebpliantSsrService';
 import { sessionMiddleware } from './session';
 import { creaSitoPubblico } from './sitoPubblico';
-import { rimandaVecchioIndirizzo } from './sitoPubblico/vecchioIndirizzo';
+import { PERCORSI_VECCHIO_WEBPLIANT, rispondiVecchioIndirizzo } from './sitoPubblico/vecchioIndirizzo';
 import { asyncHandler } from './utils/asyncHandler';
 import { PREFISSO_PROXY_OLIMPO } from './utils/urlOlimpo';
 import { getWhatsappQueueWorker } from './workers/WhatsappQueueWorker';
-import { eRichiestaWebpliantSsr } from '../../src/ssr/webpliant';
 
 // -------------- impostazioni runtime -------------------
 
@@ -75,15 +68,6 @@ const projectRoot = path.resolve(__dirname_current, '../../'); // server/core/ -
 log.debug('Project root resolved', { context: 'Bootstrap', projectRoot });
 export const resolvePathFromProjectRoot = (p: string) =>
   path.resolve(projectRoot, p);
-
-const isProd = process.env.NODE_ENV === 'production';
-const isStaging = process.env.NODE_ENV === "test";
-
-/** Le richieste che creaSsrWebpliant genera sul server (le stesse condizioni): le sole che contano nel suo limite. */
-const eRenderingWebpliant = (req: Request): boolean =>
-  ['GET', 'HEAD'].includes(req.method)
-  && Boolean(req.accepts('html'))
-  && eRichiestaWebpliantSsr(new URL(req.originalUrl, 'http://ssr.local'));
 
 export async function createHttpApp() {
   const app = express();
@@ -156,25 +140,8 @@ export async function createHttpApp() {
       return renderer.renderSito(dati);
     },
   }));
-  // Con il sito in linea il vecchio volantino pubblico rimanda li'
-  app.get(PERCORSO_SSR_WEBPLIANT, rimandaVecchioIndirizzo);
-  // Il volantino pubblico generato sul server legge promo e referenze a ogni pagina: limite per IP
-  app.get(PERCORSO_SSR_WEBPLIANT, creaLimiteSsrWebpliant(eRenderingWebpliant));
-  app.use(creaSsrWebpliant({
-    cartellaClient: clientBuildPath,
-    carica: url => new WebpliantSsrService(
-      container.get<IWebPliantService>(TYPES.WebPliantService),
-      container.get<IReferenzeService>(TYPES.ReferenzeService),
-      container.get<IConfigService>(TYPES.ConfigService),
-    ).carica(url),
-    render: async dati => {
-      const renderer = await import(urlRenderer);
-      return renderer.renderWebpliant(dati);
-    },
-  }));
-  log.info('Rendering SSR del volantino pubblico configurato', {
-    ambiente: isProd ? 'production' : isStaging ? 'test' : 'development',
-  });
+  // Il vecchio WebPliant pubblico: rimanda al sito delle offerte, o dice che il volantino non c'e' piu'
+  app.get(PERCORSI_VECCHIO_WEBPLIANT, rispondiVecchioIndirizzo);
   // if (isProd || isStaging) {
   // Asset con hash in cache per un anno, index.html sempre rivalidato, .br/.gz della build
   // serviti cosi' come sono; poi il fallback della SPA (index.html per le rotte del client)

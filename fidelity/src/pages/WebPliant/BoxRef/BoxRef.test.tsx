@@ -1,55 +1,48 @@
 // @vitest-environment jsdom
-import { render } from "@testing-library/react";
-import { useEffect } from "react";
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ReferenzeIstanta } from "../../../../lib/types";
+import type { Config, ReferenzeIstanta } from "../../../../lib/types";
 
-const finti = vi.hoisted(() => ({ gestoriMontati: 0, dispatch: vi.fn() }));
+const finti = vi.hoisted(() => ({ dispatch: vi.fn() }));
 
-vi.mock("../../../../lib/server_call", () => ({ ServerCall: { put: vi.fn() } }));
+vi.mock("../../../../lib/server_call", () => ({ ServerCall: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
 vi.mock("@/stores/hooks", () => ({ useAppDispatch: () => finti.dispatch }));
-vi.mock("@/context/GestioneReferenzeContext", () => ({ useGestioneReferenze: () => ({ setReferenza: vi.fn() }) }));
-vi.mock("@/stores/webpliantParamsStore", () => ({ useSessionWishlistIdWebpliant: () => "wl-1" }));
-vi.mock("@/hooks/useWebpliantParamsManager", () => ({
-  useWebpliantParamsManager: () => {
-    useEffect(() => {
-      finti.gestoriMontati++;
-    }, []);
-    return {};
-  },
+vi.mock("./ref", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ref")>()),
+  generaContenutoDinamico: ({ referenza }: { referenza: ReferenzeIstanta }) => <article>{String(referenza.dataFields.descrizione)}</article>,
 }));
 
-import { ConGestoreParametriWebpliant, GestoreParametriPresente } from "../gestoreParametri";
+import { ServerCall } from "../../../../lib/server_call";
 import BoxRef from ".";
 
-const referenza = (codice: string) =>
-  ({ foto: ["f"], fotoExtra: [], groupElements: [], dataFields: { codice_referenza: codice } }) as unknown as ReferenzeIstanta;
-
-const card = (codice: string) => <BoxRef key={codice} referenza={referenza(codice)} config={undefined} />;
+const CONFIG = { webpliant: { stili: [{ condizioni: "default", struttura: {} }] } } as unknown as Config;
+const card = (codice: string) => (
+  <BoxRef
+    key={codice}
+    referenza={{ foto: ["f"], fotoExtra: [], groupElements: [], dataFields: { codice_referenza: codice, descrizione: `Prodotto ${codice}` } } as unknown as ReferenzeIstanta}
+    config={CONFIG}
+  />
+);
 
 afterEach(() => {
-  finti.gestoriMontati = 0;
-  finti.dispatch.mockReset();
+  vi.clearAllMocks();
 });
 
-// Ogni card montava un proprio useWebpliantParamsManager (7 effetti, un timer, useLocation): con N
-// card N gestori che inizializzavano gli stessi parametri e chiedevano ognuno la sessione
-describe("BoxRef e il gestore dei parametri", () => {
-  it("sotto il layout del volantino le card non creano gestori", () => {
-    render(<GestoreParametriPresente>{["r1", "r2", "r3"].map(card)}</GestoreParametriPresente>);
+// Le anteprime dei workspace e il lettore di codici a barre: nessun contesto attorno, nessuna wishlist
+describe("BoxRef", () => {
+  it("si disegna da sola, senza provider attorno e senza chiamate al server", () => {
+    render(<>{["r1", "r2", "r3"].map(card)}</>);
 
-    expect(finti.gestoriMontati).toBe(0);
+    expect(screen.getAllByRole("article").map((box) => box.textContent)).toEqual(["Prodotto r1", "Prodotto r2", "Prodotto r3"]);
+    for (const metodo of [ServerCall.get, ServerCall.post, ServerCall.put]) expect(metodo).not.toHaveBeenCalled();
   });
 
-  it("in un contenitore fuori dal layout (anteprima dell'editor) c'e un solo gestore per tutte le card", () => {
-    render(<ConGestoreParametriWebpliant>{["r1", "r2", "r3"].map(card)}</ConGestoreParametriWebpliant>);
-
-    expect(finti.gestoriMontati).toBe(1);
-  });
-
-  it("una card da sola fuori dal volantino (lettore di codici a barre) ha ancora il suo gestore", () => {
+  it("non ha pulsanti per la wishlist, e il doppio clic non chiama il server", () => {
     render(card("r1"));
 
-    expect(finti.gestoriMontati).toBe(1);
+    expect(screen.queryByRole("button", { name: /wishlist|lista|preferit/i })).not.toBeInTheDocument();
+    fireEvent.doubleClick(screen.getByRole("article"));
+    for (const metodo of [ServerCall.get, ServerCall.post, ServerCall.put]) expect(metodo).not.toHaveBeenCalled();
   });
 });

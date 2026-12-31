@@ -49,12 +49,10 @@ export class ConfigController extends BaseController {
   }
 
   protected setupRoutes(): void {
-    this.router.get('/getStiliToText', this.getStiliToText.bind(this));
-    this.router.get('/get_config', this.get_config.bind(this));
+    // Serve alle anteprime dei workspace WebPliant e al lettore di codici a barre
+    this.router.get('/get_config', authMiddleware, permissionGuard(['webpliant.visualizza', 'strumenti.visualizza']), this.get_config.bind(this));
     this.router.post('/saveConfig', authMiddleware, permissionGuard('impostazioni.modifica_generali'), routeDeprecata, this.saveConfig.bind(this));
     this.router.post('/caricaStiliInConfig', authMiddleware, permissionGuard('impostazioni.modifica_generali'), uploadCss.single('file'), this.caricaStiliInConfig.bind(this));
-    this.router.get('/getConfigWebPliantFromVolantino', this.getConfigWebPliantFromVolantino.bind(this));
-    this.router.get('/getColorGDO', this.getColorGDO.bind(this));
     this.router.post('/saveWebpliantConfig', authMiddleware, permissionGuard('impostazioni.modifica_generali'), jsonGrande, this.saveWebpliantConfig.bind(this));
     this.router.post('/saveDashBoardConfig', authMiddleware, permissionGuard(PERMESSI.SISTEMA.CONFIGURAZIONE), routeDeprecata, this.saveDashBoardConfig.bind(this));
     this.router.get('/getDashBoardConfig', authMiddleware, routeDeprecata, this.getDashBoardConfig.bind(this));
@@ -72,13 +70,10 @@ export class ConfigController extends BaseController {
     this.router.put('/funzionalita', authMiddleware, permissionGuard('impostazioni.modifica_generali'), this.saveFunzionalita.bind(this));
   }
 
-  private async get_config(req: Request, res: Response): Promise<void> {
+  private async get_config(_req: Request, res: Response): Promise<void> {
     try {
       const config = await this.configService.get_config();
-      // Senza sessione la chiedono solo le pagine pubbliche di WebPliant: dashboard, regole
-      // del menabo', funzionalita' e avvisi restano a chi ha fatto l'accesso
-      const risposta = req.session?.id_utente ? config : { webpliant: config.webpliant, color: config.color };
-      this.sendResponse(res, HttpStatusCode.OK, risposta);
+      this.sendResponse(res, HttpStatusCode.OK, config);
     } catch (error: any) {
       this.handleError(res, error);
     }
@@ -129,32 +124,6 @@ export class ConfigController extends BaseController {
       const minified = ServerUtils.minifyCSS(file.buffer.toString('utf8'));
       await this.configService.caricaStiliInConfig(id, minified);
       res.status(HttpStatusCode.OK).json({ message: "File elaborato e cancellato con successo" });
-    } catch (error: any) {
-      this.handleError(res, error);
-    }
-  }
-
-  private async getConfigWebPliantFromVolantino(req: Request, res: Response): Promise<void> {
-    try {
-      const config = await this.configService.getConfigWebPliantFromVolantino();
-      this.sendResponse(res, HttpStatusCode.OK, config);
-    } catch (error: any) {
-      this.handleError(res, error);
-    }
-  }
-
-  private async getStiliToText(req: Request, res: Response): Promise<void> {
-    try {
-      const result = await this.configService.getStiliToText();
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error: any) {
-      this.handleError(res, error);
-    }
-  }
-  private async getColorGDO(req: Request, res: Response): Promise<void> {
-    try {
-      const color = await this.configService.getColoreDaStile();
-      res.status(HttpStatusCode.OK).json(color);
     } catch (error: any) {
       this.handleError(res, error);
     }

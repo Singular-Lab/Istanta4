@@ -1,14 +1,8 @@
 import styleWp from "@/assets/css/webpliant/stylewp.module.scss";
-import wishAPNG from "@/assets/images/webpliant/ani_wish.apng";
-import cuore from "@/assets/images/webpliant/cuore.png";
-import iconaWishlistRed from "@/assets/images/webpliant/ico_wish_red.png";
-import iconaWishlistWhite from "@/assets/images/webpliant/ico_wish_white.png";
 import rotatingStar from "@/assets/images/webpliant/rot_star.gif";
 import Lucide from "@/components/Base/Lucide";
-import { useGestioneReferenze } from "@/context/GestioneReferenzeContext";
 import { Events, GRAVITA_PROBLEMA } from "@/stores/errorSlice";
 import { useAppDispatch } from "@/stores/hooks";
-import { useSessionWishlistIdWebpliant } from "@/stores/webpliantParamsStore";
 import { urlFoto } from "@/utils/helper";
 import clsx from "clsx";
 import { motion } from "framer-motion";
@@ -22,15 +16,12 @@ import React, {
     useState,
 } from "react";
 import { v4 as uuidv4 } from "uuid";
-import { ServerCall } from "../../../../lib/server_call";
 import {
     Config,
-    DataFields,
     ForcedStyles,
     ReferenzeIstanta,
     StileBoxReferenza
 } from "../../../../lib/types";
-import { ConGestoreParametriWebpliant } from "../gestoreParametri";
 import { segnapostoCss } from "../segnaposto";
 import styleBox from "./boxref.module.scss";
 import { contentReducer, generaContenutoDinamico } from "./ref";
@@ -48,65 +39,9 @@ export interface BoxReferenzeProps extends React.HTMLAttributes<HTMLDivElement> 
     dataDiPartenza: string;
     dataDiScadenza: string;
   };
-  isInWishlist?: boolean;
   options?: {
     removeBackground?: boolean;
     removeBorder?: boolean;
-  }
-}
-
-// Funzione per creare un singolo cuoricino
-
-function createHeart(button: HTMLButtonElement): void {
-  // Get button position
-  const rect = button.getBoundingClientRect();
-
-  // Create heart element
-  const heart = document.createElement('div');
-  heart.className = 'heart';
-
-  // Calculate position relative to viewport
-  const startX = rect.left + Math.random() * rect.width;
-  const startY = rect.top + rect.height / 2;
-
-  // Fixed positioning based on viewport
-  heart.style.position = 'fixed';
-  heart.style.left = `${startX}px`;
-  heart.style.top = `${startY}px`;
-
-  // Add heart to body
-  document.body.appendChild(heart);
-
-  // Random animation duration
-  const animationDuration = 1.2 + Math.random() * 0.6;
-  heart.style.animation = `floatHeart ${animationDuration}s ease-out forwards`;
-
-  // Remove heart element after animation
-  setTimeout(() => {
-    heart.remove();
-  }, animationDuration * 1000);
-}
-
-// Funzione per generare più cuoricini al click
-
-
-function generateHearts(button: HTMLButtonElement): void {
-  // Aggiungi classe per l'animazione del bottone
-  button.classList.add('button-clicked');
-
-  // Rimuovi la classe dopo che l'animazione è completata
-  setTimeout((): void => {
-    button.classList.remove('button-clicked');
-  }, 300);
-
-  // Crea più cuoricini (5-8)
-  const heartsCount: number = 5 + Math.floor(Math.random() * 6);
-
-  for (let i = 0; i < heartsCount; i++) {
-    // Ritarda leggermente la creazione di ogni cuoricino
-    setTimeout((): void => {
-      createHeart(button);
-    }, i * 60);
   }
 }
 
@@ -118,35 +53,14 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
   config,
   forzaturaBox,
   forcedStyles,
-  isInWishlist,
   options,
   style,
   ...divProps
 }) => {
   const appDispatch = useAppDispatch();
   const containerRef = useRef<HTMLDivElement>(null);
-  const { setReferenza } = useGestioneReferenze();
-  const buttonRef = useRef<HTMLButtonElement>(null); // Riferimento al pulsante
   //NOTE : extraLogoRenderedRef NON DEVE ESSERE TOCCATO
   // Ref per controllare il rendering dei loghi extra (assicurarsi che siano renderizzati una sola volta)
-  const [isInWishListState, setIsInWishListState] = useState(isInWishlist || false);
-
-  // Solo lettura: il gestore dei parametri è uno per pagina (vedi ConGestoreParametriWebpliant),
-  // non uno per card
-  const sessionWishlistId = useSessionWishlistIdWebpliant();
-  const ids = { sessionWishlistId }; // Compatibilità temporanea
-
-
-
-
-
-  // useEffect(() => {
-  //   // Se la referenza è già presente nella wishlist, aggiorna lo stato
-  //   const isInWishlist = checkReferenzeIsInWishlist(referenza.dataFields);
-  //   setIsInWishListState(isInWishlist);
-
-  // }, [referenza,checkReferenzeIsInWishlist]);
-
   const extraLogoRenderedRef = useRef(false);
   useEffect(() => {
     extraLogoRenderedRef.current = false;
@@ -170,25 +84,6 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
     },
     [appDispatch]
   );
-  const saveReferenza = async (referenza: DataFields, fotos: string[]) => {
-    try {
-      // Register the store (this is idempotent - only creates if needed)
-      const refConFoto = {
-        ...referenza,
-        foto: fotos,
-      };
-      const result = await ServerCall.put("/insertReferenzaInWishlist", { referenza: refConFoto, idWishList: ids.sessionWishlistId });
-
-      // Emetti evento per notificare l'aggiunta dell'elemento
-      const { wishlistEvents } = await import('@/utils/wishlistEvents');
-      wishlistEvents.emit('item-added', refConFoto, ids.sessionWishlistId);
-
-
-    } catch (error) {
-      console.error("Errore durante l'inserimento nella wishlist:", error);
-    }
-  };
-
   // 1) Unisce i dati personalizzati
 
 
@@ -267,104 +162,6 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
   // 4) Usa un reducer per gestire il content
   const [state, dispatch] = useReducer(contentReducer, { fullContent: null, miniContent: null });
 
-  // Aggiungi lo stile CSS per l'animazione dei cuoricini all'inizio del componente
-  useEffect(() => {
-    // Create style only if it doesn't exist
-    const styleId = 'heart-animation-style';
-    if (!document.getElementById(styleId)) {
-      const style = document.createElement('style');
-      style.id = styleId;
-      style.innerHTML = `
-        /* Heart style */
-        .heart {
-          position: fixed;
-          width: 20px;
-          height: 20px;
-          /* Alternative: use an image instead of SVG */
-          background-image: url('${cuore}');
-          background-size: contain;
-          background-repeat: no-repeat;
-          pointer-events: none;
-          z-index: 9999999;
-          opacity: 1;
-          transform: scale(0);
-        }
-
-        /* Improved animation */
-        @keyframes floatHeart {
-          0% {
-            opacity: 1;
-            transform: scale(0) translateY(0);
-          }
-          15% {
-            opacity: 1;
-            transform: scale(1.2) translateY(-5px);
-          }
-          30% {
-            opacity: 1;
-            transform: scale(1) translateY(-15px);
-          }
-          70% {
-            opacity: 0.8;
-            transform: scale(0.8) translateY(-30px) rotate(10deg);
-          }
-          100% {
-            opacity: 0;
-            transform: scale(0.5) translateY(-50px) rotate(30deg);
-          }
-        }
-
-        /* Button animation */
-        @keyframes buttonPulse {
-          0% {
-            transform: scale(1);
-          }
-          50% {
-            transform: scale(1.05);
-          }
-          100% {
-            transform: scale(1);
-          }
-        }
-
-        .button-clicked {
-          animation: buttonPulse 0.3s ease-in-out;
-        }
-      `;
-      document.head.appendChild(style);
-    }
-  }, []);
-
-  const handleAddToCart = async () => {
-    try {
-      await saveReferenza(referenza.dataFields, urlFoto(referenza.foto));
-
-      // Animazione di aggiunta al carrello
-      const button = buttonRef.current;
-      if (button) {
-        // Genera cuoricini
-        generateHearts(button);
-
-        // Manteniamo anche l'animazione originale
-        button.classList.add(styleBox.addingToCart);
-        setTimeout(() => {
-          button.classList.remove(styleBox.addingToCart);
-        }, 1000); // Durata dell'animazione
-      }
-    } catch (error) {
-      console.error("Errore nel salvare la referenza:", error);
-      appDispatch({
-        type: 'developerConsole/addErrore',
-        payload: {
-          id: uuidv4(),
-          event: Events.ERRORE_SALVATAGGIO_REFERENZA,
-          message: `Errore nel salvare la referenza: ${error}`,
-          gravita: GRAVITA_PROBLEMA.CRITICA,
-          type: 'REFERENZA',
-        },
-      });
-    }
-  };
   // 5) Costruisci il contenuto dinamico se esiste struttura
   const memoizedContent = useMemo(() => {
     if (!struttura) return null;
@@ -531,9 +328,6 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
   return (
     <div
       ref={containerRef}
-      onDoubleClick={() => {
-        setReferenza(referenza)
-      }}
       data-tooltip={`ciccio-tooltip-${referenza.dataFields.codice_referenza}`}
       {...divProps}
       style={{
@@ -584,9 +378,6 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
               },
             })}
           <div style={{ position: "absolute", top: "25%", width: "30px", height: "auto", left: "0px" }}>
-            <div style={{ position: "relative", marginBottom: "5px", backgroundColor: "steelblue" }}>
-              <img src={wishAPNG} alt="Ricetta abbinata" className="icon-gdo" loading="lazy" decoding="async" />
-            </div>
             {/* <div style={{ position: "relative", marginBottom: "5px", backgroundColor: "coral" }}>
               <img src={focusAPNG} alt="Ricetta abbinata" className="icon-gdo" />
             </div> */}
@@ -636,120 +427,10 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
                         <span className="ref_descrizionetitolo">{group.descrizione_uno} {group.descrizione_tre}</span>
                         <span className="ref_descrizionegrammatura">&nbsp;{group.descrizione_peso}</span>
                       </div>
-                      <div className={"right"} style={{minWidth:"35px"}}>
-                        <button className={"wishlist-button"} onClick={async (e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const button = e.currentTarget;
-
-                          // Genera cuoricini
-                          generateHearts(button);
-                          await saveReferenza(group, urlFoto(referenza.foto));
-                          // Manteniamo anche l'animazione originale
-                          if (buttonRef.current) {
-                            buttonRef.current.classList.add(styleBox.addingToCart);
-                            setTimeout(() => {
-                              buttonRef.current?.classList.remove(styleBox.addingToCart);
-                            }, 1000);
-                          }
-                        }}>
-                          <img style={{ height: 30, verticalAlign: "middle" }} src={iconaWishlistRed} alt="Aggiungi alla Wishlist" loading="lazy" decoding="async" />
-                        </button>
-                      </div>
                     </div>
                   ))}
                   </>
               )}
-
-
-              {(() => {
-                // mi devi fare un calcolo per vedere se ci sono piu di un contenuto fra tutti quelli che processo
-                const contenutiLength = (referenza.contenutiAggiuntivi?.length || 0) + (referenza.groupElements?.length || 0);
-                const buttonText = isInWishListState
-                  ? "Prodotto già nella tua wishlist!"
-                  : "Aggiungi il prodotto alla tua wishlist!";
-                const buttonIcon = isInWishListState ? iconaWishlistRed : iconaWishlistWhite;
-
-                const handleWishlistClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (!isInWishListState) {
-                    await handleAddToCart();
-                    setIsInWishListState(true);
-                  }
-                };
-
-                // if (contenutiLength > 1) {
-                //   return (
-                //     <footer
-                //       className={styleWp["wp-flip_container_footer"]}
-                //       style={{ position: "sticky", bottom: 0, marginTop: "auto" }}
-                //     >
-                //       <div className={styleWp["wp-flip_container_wish_wrapper"]} style={{ position: "sticky", bottom: 0 }}>
-                //         <div className={styleWp["wp-flip_container_wish"]}>
-                //           <a href="#" style={{ textDecoration: "none" }}>
-                //             <motion.button
-                //               ref={buttonRef}
-                //               onClick={handleWishlistClick}
-                //               disabled={isInWishListState}
-                //               data-ignore-flip="true"
-                //             >
-                //               <img
-                //                 alt="Wishlist"
-                //                 style={{
-                //                   height: 25,
-                //                   verticalAlign: "middle",
-                //                   marginRight: 5,
-                //                 }}
-                //                 src={buttonIcon}
-                //               />
-                //               {buttonText}
-                //             </motion.button>
-                //           </a>
-                //         </div>
-                //       </div>
-                //     </footer>
-                //   );
-                // }
-                if (referenza.groupElements.length <= 1) {
-                  return (
-                    <div
-                      style={{ textAlign: "center", marginTop: "15px", height: "30%" }}
-                      className=""
-                    >
-                      <a href="#" style={{ textDecoration: "none" }}>
-                        <button
-                          className={clsx(
-                            styleWp["wp-flip_wish_button_big"],
-                            styleWp["wp-d-flex"],
-                            styleWp["wp-align-items-center"],
-                            styleWp["wp-justify-content-center"],
-                            "flex-col"
-                          )}
-                          ref={buttonRef}
-                          onClick={handleWishlistClick}
-                          disabled={isInWishListState}
-                          data-ignore-flip="true"
-                        >
-                          <img
-                            alt="Wishlist"
-                            loading="lazy"
-                            decoding="async"
-                            style={{
-                              height: "50%",
-                              verticalAlign: "middle",
-                              marginRight: "5px",
-                              objectFit: "contain",
-                            }}
-                            src={buttonIcon}
-                          />
-                          {buttonText}
-                        </button>
-                      </a>
-                    </div>
-                  );
-                }
-              })()}
             </div>
 
           </div>
@@ -759,11 +440,4 @@ const BoxRef: React.FC<BoxReferenzeProps> = ({
   );
 };
 
-/** Fuori dal layout del volantino la card porta con sé un gestore dei parametri, come prima. */
-const BoxRefConGestore: React.FC<BoxReferenzeProps> = (props) => (
-  <ConGestoreParametriWebpliant>
-    <BoxRef {...props} />
-  </ConGestoreParametriWebpliant>
-);
-
-export default React.memo(BoxRefConGestore);
+export default React.memo(BoxRef);

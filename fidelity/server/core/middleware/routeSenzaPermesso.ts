@@ -11,13 +11,13 @@
 export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export type MotivoSenzaPermesso =
-  /** Con la sessione, l'utente su sé stesso: profilo, notifiche, menu e permessi propri, hub, wishlist. */
+  /** Con la sessione, l'utente su sé stesso: profilo, notifiche, menu e permessi propri, hub. */
   | 'utente'
   /** Con la sessione, dati di riferimento per i moduli di ogni pagina. */
   | 'riferimento'
   /** Senza sessione: accesso, recupero della password, metodi di accesso. */
   | 'accesso'
-  /** Senza sessione: WebPliant pubblico e risorse pubbliche della GDO. */
+  /** Senza sessione: icona della GDO, traduzioni e documentazione dei webhook. */
   | 'pubblica'
   /** Altri sistemi, con la loro autenticazione o un contratto documentato: plugin, display, Istanta, DB1, webhook. */
   | 'integrazione';
@@ -64,10 +64,6 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   r('GET', '/api/get_quick_search_settings', 'utente', 'pagine della ricerca veloce: le voci le filtra il menu dell\'utente'),
   r('GET', '/api/ricerca-veloce', 'utente', 'ricerca veloce: ogni risultato filtrato con il permesso della pagina che lo apre'),
   r('GET', '/api/promo/ping', 'utente', 'controllo della sessione'),
-  r('PUT', '/api/generaNuovaSessioneWebpliant', 'utente', 'wishlist WebPliant dell\'utente'),
-  r('PUT', '/api/generaNuovoInserimentoWishlistWebpliant', 'utente', 'wishlist WebPliant dell\'utente'),
-  r('PUT', '/api/insertReferenzaInWishlist', 'utente', 'wishlist WebPliant dell\'utente'),
-  r('POST', '/api/deleteWishlistItem', 'utente', 'wishlist WebPliant dell\'utente'),
 
   // ─── Dati di riferimento ──────────────────────────────────────────────────────
   r('GET', '/api/get_all_gdo', 'riferimento'),
@@ -102,20 +98,8 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   r('POST', '/api/auth/ephemeral/complete', 'accesso', 'accesso del plugin'),
 
   // ─── Pubbliche ────────────────────────────────────────────────────────────────
-  r('GET', '/api/get_config', 'pubblica'),
-  r('GET', '/api/getStiliToText', 'pubblica'),
-  r('GET', '/api/getColorGDO', 'pubblica'),
   r('GET', '/api/gdo/icona', 'pubblica'),
   r('GET', '/api/t/', 'pubblica', 'traduzioni'),
-  r('GET', '/api/getConfigWebPliantFromVolantino', 'pubblica', 'WebPliant pubblico'),
-  r('GET', '/api/getURLWebpliant', 'pubblica', 'WebPliant pubblico'),
-  pesante(r('GET', '/api/getAllReferenzeFromWishlistId', 'pubblica', 'WebPliant pubblico')),
-  r('GET', '/api/getParamsWishlistId', 'pubblica', 'WebPliant pubblico'),
-  r('GET', '/api/checkWishlistId', 'pubblica', 'WebPliant pubblico'),
-  pesante(r('GET', '/api/prendiWorkspaceDaID/:idWorkspace', 'pubblica', 'WebPliant pubblico')),
-  pesante(r('GET', '/api/getReferenzeWebPliant', 'pubblica', 'WebPliant pubblico')),
-  pesante(r('POST', '/api/ricercaReferenzePromo', 'pubblica', 'WebPliant pubblico')),
-  pesante(r('POST', '/api/get_filtered_referenze', 'pubblica', 'WebPliant pubblico')),
   r('GET', '/api/webhooks/eventi/disponibili', 'pubblica', 'documentazione dei webhook'),
 
   // ─── Integrazioni ─────────────────────────────────────────────────────────────

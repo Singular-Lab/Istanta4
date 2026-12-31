@@ -6,9 +6,6 @@ import { FORME_CAPITOLO } from "../lib/sitoWeb/regia/tipi";
 import type { DatiPagina } from "../lib/sitoWeb/tipi";
 import { FORME_PAGINA } from "../lib/sitoWeb/veste/tipi";
 
-// Le rotte dell'app servono solo al vecchio volantino (src/ssr/webpliant.test.tsx)
-vi.mock("./router", () => ({ default: [] }));
-
 import { renderSito } from "./entry-server";
 import { capitoloDiProva, immagineDiProva, offerteDiProva, paginaDiProva, schedaDiProva, SFOGLIABILE_DI_PROVA, vesteDiProva } from "./sito/datiDiProva";
 import { PaginaSito } from "./sito/PaginaSito";

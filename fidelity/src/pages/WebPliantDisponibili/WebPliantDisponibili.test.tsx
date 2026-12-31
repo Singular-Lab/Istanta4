@@ -7,8 +7,12 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IndirizziSito } from "../../../lib/sitoWeb/tipi";
 
+const finti = vi.hoisted(() => ({ permessi: new Set<string>() }));
+
 vi.mock("@/components/SessionChecker", () => ({ default: (Componente: any) => Componente }));
-vi.mock("../../components/Base/QRCodeViewer", () => ({ default: () => null }));
+vi.mock("@/context/PermissionContext", () => ({
+  usePermissionContext: () => ({ hasPermission: (codice: string) => finti.permessi.has(codice), loading: false }),
+}));
 vi.mock("../../../lib/server_call", () => ({ ServerCall: { get: vi.fn() } }));
 
 // Gli indirizzi restano relativi, come in produzione
@@ -17,23 +21,13 @@ vi.hoisted(() => vi.stubEnv("VITE_API_URL", "/api"));
 import { ServerCall } from "../../../lib/server_call";
 import WebPliantDisponibili from ".";
 
-const apri = (allData: unknown[]) => {
-  const router = createMemoryRouter([{ path: "/", loader: () => ({ allData }), element: <WebPliantDisponibili /> }]);
+const apri = () => {
+  const router = createMemoryRouter([{ path: "/", element: <WebPliantDisponibili /> }]);
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider router={router} />
     </QueryClientProvider>
   );
-};
-
-const SENZA_WORKSPACE = {
-  idKit: "k1",
-  nomeCanale: "Volantino",
-  nomeArea: "Nord",
-  data_inizio_promo_corrente: "2026-03-09T00:00:00",
-  data_fine_promo_corrente: "2026-03-22T00:00:00",
-  disattivo_mancanza_workspace: true,
-  messaggio: "Nessun workspace configurato",
 };
 
 const SITO: IndirizziSito = {
@@ -59,46 +53,46 @@ const sito = (risposta: IndirizziSito) => vi.mocked(ServerCall.get).mockReset().
 
 describe("WebPliantDisponibili", () => {
   beforeEach(() => {
+    finti.permessi = new Set(["webpliant.visualizza"]);
     sito({ fase: "spento", indirizzi: [] });
   });
 
-  it("ha l'intestazione di pagina comune e senza dati mostra lo stato vuoto", async () => {
-    const { container } = apri([]);
+  it.each(["spento", "programmato"] as const)("con il sito %s dice che non è in linea, senza indirizzi, QR o workspace", async (fase) => {
+    sito({ ...SITO, fase });
+    apri();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Webpliant disponibili" })).toHaveClass("title-page");
-    expect(screen.getByRole("heading", { name: "Nessuna Webpliant disponibile" })).toBeInTheDocument();
-    expect(container.querySelector(".p-6")).toBeNull();
-    expect(container.querySelector(".line-h")).toBeNull();
-  });
-
-  it("mostra il periodo della promo nel formato comune e il canale senza workspace come avviso", async () => {
-    apri([SENZA_WORKSPACE]);
-
-    expect(await screen.findByRole("heading", { level: 3, name: "Volantino - Nord" })).toHaveClass("title-card");
-    expect(screen.getByText(/09\/03\/2026/)).toHaveTextContent("al");
-    expect(screen.getByRole("alert")).toHaveTextContent("Nessun workspace configurato");
-    expect(screen.getByRole("link", { name: "Crea workspace" })).toHaveAttribute("href", "/webliant/workspace");
-  });
-
-  it.each([
-    ["con una data di avvio futura", () => sito({ ...SITO, fase: "programmato" })],
-    ["se gli indirizzi non arrivano", () => vi.mocked(ServerCall.get).mockReset().mockRejectedValue(new Error("rete"))],
-  ])("%s resta come prima", async (_caso, prepara) => {
-    prepara();
-    apri([SENZA_WORKSPACE]);
-
-    await waitFor(() => expect(ServerCall.get).toHaveBeenCalledWith("/sito-web/indirizzi"));
-    await Promise.allSettled(vi.mocked(ServerCall.get).mock.results.map((esito) => esito.value));
-    expect(await screen.findByRole("heading", { level: 3, name: "Volantino - Nord" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Il sito delle offerte non è in linea" })).toBeInTheDocument();
     expect(screen.queryByText(/offerte\/superstore/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /QR/ })).not.toBeInTheDocument();
+    // Le impostazioni del sito le apre solo chi lo cura
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("chi cura il sito web arriva alle sue impostazioni", async () => {
+    finti.permessi.add("webpliant.cura_sito");
+    apri();
+
+    expect(await screen.findByRole("link", { name: "Apri le impostazioni del sito web" })).toHaveAttribute("href", "/sito-web?scheda=impostazioni");
+  });
+
+  it("se gli indirizzi non arrivano lo dice, e si può riprovare", async () => {
+    const utente = userEvent.setup();
+    vi.mocked(ServerCall.get).mockReset().mockRejectedValueOnce(new Error("rete")).mockResolvedValue(SITO);
+    apri();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Indirizzi non caricati");
+    expect(screen.queryByText("Il sito delle offerte non è in linea")).not.toBeInTheDocument();
+    await utente.click(screen.getByRole("button", { name: /Riprova/ }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Superstore, Nord" })).toBeInTheDocument();
   });
 
   describe("con il nuovo sito in linea", () => {
     const scheda = async (nome: string) => (await screen.findByRole("heading", { level: 2, name: nome })).closest("li")!;
 
-    it("mostra gli indirizzi nuovi con il volantino di oggi, al posto dei vecchi", async () => {
+    it("mostra gli indirizzi con il volantino di oggi", async () => {
       sito(SITO);
-      apri([SENZA_WORKSPACE]);
+      apri();
 
       const nord = within(await scheda("Superstore, Nord"));
       expect(nord.getByText("Speciale scuola, dal 5 al 18 gennaio")).toBeInTheDocument();
@@ -111,15 +105,12 @@ describe("WebPliantDisponibili", () => {
 
       // Un nome che è già il periodo non si ripete
       expect(within(await scheda("City, Nord")).getByText("Dal 5 al 18 gennaio")).toBeInTheDocument();
-
-      expect(screen.queryByText("Nessun workspace configurato")).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "Crea workspace" })).not.toBeInTheDocument();
     });
 
     it("apre il QR dell'indirizzo scelto; senza l'indirizzo pubblico dice perché manca", async () => {
       const utente = userEvent.setup();
       sito(SITO);
-      apri([]);
+      apri();
 
       await utente.click(await screen.findByRole("button", { name: "Mostra il QR di Superstore, Nord" }));
       const finestra = await screen.findByRole("dialog", { name: "QR di Superstore, Nord" });
@@ -133,7 +124,7 @@ describe("WebPliantDisponibili", () => {
 
     it("senza indirizzi dice da dove nascono", async () => {
       sito({ fase: "in-linea", indirizzi: [] });
-      apri([SENZA_WORKSPACE]);
+      apri();
 
       expect(await screen.findByRole("heading", { name: "Nessun indirizzo" })).toBeInTheDocument();
     });

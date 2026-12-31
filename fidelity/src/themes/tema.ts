@@ -20,11 +20,9 @@ export const PREFERENZA_TEMA_PREDEFINITA: PreferenzaTema = "chiaro";
 export const CHIAVE_TEMA = "tema";
 
 /**
- * Pagine che non cambiano con il tema: il WebPliant pubblico e il display del punto vendita hanno i
- * colori che vedono i clienti. Il suo editor segue il tema, e tiene chiara solo la pagina in modifica
- * (classe sempre-chiaro).
+ * Pagine che non cambiano con il tema: il display del punto vendita ha i colori che vedono i clienti.
  */
-export const PERCORSI_SENZA_TEMA = ["/webpliant", "/display"] as const;
+export const PERCORSI_SENZA_TEMA = ["/display"] as const;
 
 export const QUERY_TEMA_SCURO = "(prefers-color-scheme: dark)";
 

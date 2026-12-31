@@ -17,14 +17,13 @@ import config from '../config';
 import { guidDaRiferimentoOlimpo, urlFotoOlimpo, urlOlimpo } from '../utils/urlOlimpo';
 import { sequelize } from '../db/SequelizeConnector';
 import { IReferenzeService } from '../interfaces/IReferenzeService';
-import { IWebPliantService } from '../interfaces/IWebPliantService';
 import { log } from '../logger';
 import { areeDellaGdo, verificaAreaCanaleDelWorkspace } from './areaCanaleDelWorkspace';
 import { AnalisiKit } from '../models/analisi_kit';
 import { ContenutiAggiuntiviReferenza } from '../models/contenuti_aggiuntivi_referenza';
 import { PromoAttributes } from '../models/promo';
 import { Referenze } from '../models/referenze';
-import { ReferenzeGruppo, type ReferenzeGruppoAttributes } from '../models/referenze_gruppo';
+import { ReferenzeGruppo } from '../models/referenze_gruppo';
 import { RuntimeKit } from '../models/runtime_kit';
 import { WorkspaceWebpliant } from '../models/workspace_webpliant';
 import type { IPromoRepository } from '../repositories/PromoRepository';
@@ -37,12 +36,6 @@ import { giornoDiRoma, visibileNelGiorno } from '../utils/visibilitaWebpliant';
 type ReferenzaGrezza = ReferenzeIstanta & {
   id_promo?: string | null;
   data_fields?: Record<string, unknown> | null;
-};
-
-/** Kit della risposta pubblica di getReferenzeWebPliant: la ricerca usa solo stato e referenze. */
-type KitConReferenze = {
-  stato_lavorazione?: string | null;
-  webpliant?: ReferenzaGrezza[] | null;
 };
 
 function datiReferenza(ref: ReferenzeIstanta): Record<string, unknown> | undefined {
@@ -76,24 +69,6 @@ export function primaReferenzaPerCodice<T extends { data_fields?: unknown }>(ref
     prime.push(referenza);
   }
   return prime;
-}
-
-/**
- * Le foto di gruppo che la ricerca pubblica puo' abbinare alle referenze dei kit: solo quelle dei
- * loro codici, non l'intera tabella. codice_referenza nel database e' testo e l'abbinamento usa
- * ===, quindi servono solo i codici di tipo stringa; senza codici non c'e' niente da leggere.
- */
-async function gruppiDeiCodici(kit: KitConReferenze[]): Promise<ReferenzeGruppoAttributes[]> {
-  const codici = new Set<string>();
-  for (const k of kit) {
-    for (const ref of Array.isArray(k.webpliant) ? k.webpliant : []) {
-      const codice = ref?.data_fields?.codice_referenza;
-      if (typeof codice === 'string') codici.add(codice);
-    }
-  }
-  if (codici.size === 0) return [];
-  const gruppi = await ReferenzeGruppo.findAll({ where: { codice_referenza: { [Op.in]: [...codici] } }, raw: true });
-  return gruppi as unknown as ReferenzeGruppoAttributes[];
 }
 
 /** Filtro di contesto: confronto senza maiuscole e spazi ai bordi; i valori assenti restano assenti. */
@@ -369,10 +344,7 @@ export function riferimentiOlimpoComeGuid<T extends object>(data: T): T {
 
 export class ReferenzeService implements IReferenzeService {
 
-  constructor(
-    private readonly promoRepository: IPromoRepository,
-    private readonly webPliantService: IWebPliantService
-  ) { }
+  constructor(private readonly promoRepository: IPromoRepository) { }
 
   // ─── Referenze CRUD ────────────────────────────────────────────────
 
@@ -494,148 +466,6 @@ export class ReferenzeService implements IReferenzeService {
 
   async sincronizzaCampoNonTradotto(campo: string, tradotto: string): Promise<{ referenze: number; kit: number }> {
     return sincronizzaCampoNonTradotto(campo, tradotto);
-  }
-
-  // ─── Ricerca ───────────────────────────────────────────────────────
-
-  async ricercaReferenzePromo(data: { query: string; idWorkspace: string; idArea: string; idCanale: string }): Promise<any[]> {
-    // Richiesta non valida: 400, non un errore di database
-    if (!data || !data.query || typeof data.query !== "string") {
-      throw new BadRequestError({ message: "Query non valida" });
-    }
-    // Ricerca pubblica: senza area e canale non si sa quali kit mostrare (spec referenze-webpliant,
-    // Referenze pubbliche per area e canale)
-    if (!testoValorizzato(data.idArea) || !testoValorizzato(data.idCanale)) {
-      throw new BadRequestError({ message: "Area e canale sono obbligatori per la ricerca" });
-    }
-
-    try {
-      const searchTerms = data.query.toLowerCase().split(" ");
-      const kitTrovati: KitConReferenze[] = await this.webPliantService.getReferenzeWebPliant(data.idWorkspace, new Date(), data.idArea, data.idCanale);
-      // Il pubblico cerca solo fra i kit PUBBLICATI (spec referenze-webpliant)
-      const kitRuntime = Array.isArray(kitTrovati)
-        ? kitTrovati.filter((kit) => kit?.stato_lavorazione === STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO)
-        : [];
-
-      if (kitRuntime.length === 0) {
-        throw wrapNotFoundError(new Error("Nessuna referenza trovata"), {
-          message: "Nessuna referenza trovata",
-          entityType: "ReferenzeIstanta",
-          entityId: data.idWorkspace
-        });
-      }
-
-      const refsGruppo = await gruppiDeiCodici(kitRuntime);
-      const referenze = await Promise.all(
-        kitRuntime.flatMap((kit) =>
-          (Array.isArray(kit.webpliant) ? kit.webpliant : []).map(async (ref: any) => {
-            ref.foto = ref.foto
-              ?.map((f: any) => typeof f === "string" ? f : f?.guidId)
-              .filter(Boolean)
-              .map((riferimento: string) => urlFotoOlimpo(riferimento, { performante: true })) || [];
-            let refGruppo = refsGruppo.find(r => r.codice_referenza === (ref as any).data_fields?.codice_referenza && r.id_area === data.idArea && r.id_canale === data.idCanale);
-            if (!refGruppo) {
-              refGruppo = refsGruppo.find(r => r.codice_referenza === (ref as any).data_fields?.codice_referenza && r.id_area === undefined && r.id_canale === undefined);
-            }
-            if (!refGruppo) {
-              refGruppo = refsGruppo.find(r => r.codice_referenza === (ref as any).data_fields?.codice_referenza && r.id_area === undefined && r.id_canale === data.idCanale);
-            }
-            if (!refGruppo) {
-              refGruppo = refsGruppo.find(r => r.codice_referenza === (ref as any).data_fields?.codice_referenza && r.id_area === data.idArea && r.id_canale === undefined);
-            }
-            if (!refGruppo) {
-              refGruppo = refsGruppo.find(r => r.codice_referenza === (ref as any).data_fields?.codice_referenza);
-            }
-            ref.fotoGruppo = refGruppo ? urlOlimpo('/foto/getThumbNailOnDemand', { guidId: refGruppo.guid_id_olympo, performante: true }) : undefined;
-            (ref as any).foto_extra = (ref as any).foto_extra?.map((f: LoghiReferenza) => ({
-              ...f,
-              guidId: urlFotoOlimpo(f.guidId, { performante: true })
-            })) || [];
-            return ref;
-          })
-        )
-      );
-
-      const calculateScore = (ref: any) => {
-        let score = 0;
-        const fieldsToCheck = [
-          { field: "descrizione_uno", exactMatchWeight: 3, partialMatchWeight: 2 },
-          { field: "descrizione_due", exactMatchWeight: 3, partialMatchWeight: 0.8 },
-          { field: "descrizione_tre", exactMatchWeight: 2, partialMatchWeight: 0.5 },
-          { field: "descrizione_peso", exactMatchWeight: 0.8, partialMatchWeight: 0.1 }
-        ];
-
-        const checkSimilarity = (searchTerm: string, fieldValue: string) => {
-          if (fieldValue === searchTerm) {
-            return { isMatch: true, isExact: true };
-          }
-
-          if (fieldValue.includes(searchTerm)) {
-            return { isMatch: true, isExact: false };
-          }
-
-          const minLength = Math.min(searchTerm.length, fieldValue.length);
-          const commonPrefix = minLength >= 4 ? searchTerm.substring(0, 4) === fieldValue.substring(0, 4) : false;
-
-          const isPluralOrSingular =
-            (searchTerm.endsWith('o') && fieldValue === `${searchTerm.slice(0, -1)}i`) ||
-            (searchTerm.endsWith('i') && fieldValue === `${searchTerm.slice(0, -1)}o`) ||
-            (searchTerm.endsWith('a') && fieldValue === `${searchTerm.slice(0, -1)}e`) ||
-            (searchTerm.endsWith('e') && fieldValue === `${searchTerm.slice(0, -1)}a`);
-
-          return {
-            isMatch: commonPrefix || isPluralOrSingular,
-            isExact: false,
-            isSimilar: true
-          };
-        };
-
-        // Referenza senza data_fields: nulla su cui cercare, si salta
-        const dataFields = datiReferenza(ref);
-        if (!dataFields) return 0;
-
-        for (const searchTerm of searchTerms) {
-          for (const { field, exactMatchWeight, partialMatchWeight } of fieldsToCheck) {
-            const fieldValue = dataFields[field];
-
-            if (typeof fieldValue !== 'string') continue;
-
-            const fieldWords = fieldValue.toLowerCase().split(/\s+/);
-
-            for (const word of fieldWords) {
-              const similarity = checkSimilarity(searchTerm, word);
-
-              if (similarity.isMatch) {
-                if (similarity.isExact) {
-                  score += searchTerm.length * exactMatchWeight;
-                } else if (similarity.isSimilar) {
-                  score += searchTerm.length * (partialMatchWeight * 0.8);
-                } else {
-                  score += searchTerm.length * partialMatchWeight;
-                }
-              }
-            }
-          }
-        }
-
-        return score;
-      };
-
-      const results = referenze
-        .map(ref => ({ ref: normalizeReferenzaFromPg(ref), score: calculateScore(ref) }))
-        .filter(item => item.score > 0)
-        .sort((a, b) => b.score - a.score);
-
-      return results;
-    } catch (error) {
-      if (error instanceof NotFoundError || error instanceof DatabaseError || error instanceof BadRequestError) throw error;
-      throw wrapDatabaseError(new Error("Errore durante la ricerca delle referenze"), {
-        message: "Errore durante la ricerca delle referenze",
-        operation: 'get',
-        entity: 'ReferenzeIstanta',
-        details: { error }
-      });
-    }
   }
 
   async getAllReferenzePromoInCorso(filtri: {

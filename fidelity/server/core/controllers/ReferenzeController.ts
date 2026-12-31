@@ -45,9 +45,8 @@ export class ReferenzeController extends BaseController {
     this.router.post('/creaContenutiAggiuntiviReferenza', authMiddleware, permissionGuard('referenze.crea_contenuti_aggiuntivi'), this.creaContenutiAggiuntiviReferenza.bind(this));
     this.router.put('/getContenutiAggiuntiviReferenza', authMiddleware, permissionGuard('referenze.visualizza'), this.getContenutiAggiuntiviReferenza.bind(this));
     this.router.get('/getAllContenutiAggiuntivi', authMiddleware, permissionGuard('referenze.visualizza'), this.getAllContenutiAggiuntivi.bind(this));
-    this.router.post('/ricercaReferenzePromo', this.ricercaReferenzePromo.bind(this));
     this.router.get('/resolveImmaginiGruppo', authMiddleware, permissionGuard('referenze.visualizza'), routeDeprecata, this.resolveImmaginiGruppo.bind(this));
-    this.router.post('/get_filtered_referenze', this.getFilteredReferenze.bind(this));
+    this.router.post('/get_filtered_referenze', authMiddleware, permissionGuard('webpliant.visualizza'), this.getFilteredReferenze.bind(this));
 
     // Referenze from ImpostazioniController
     this.router.get('/getReferenzaById', authMiddleware, permissionGuard('referenze.visualizza'), routeDeprecata, this.getReferenzaById.bind(this));
@@ -261,15 +260,6 @@ export class ReferenzeController extends BaseController {
     }
   }
 
-  private async ricercaReferenzePromo(req: Request, res: Response): Promise<void> {
-    try {
-      const result = await this.referenzeService.ricercaReferenzePromo(req.body);
-      this.sendResponse(res, HttpStatusCode.OK, result);
-    } catch (error) {
-      this.handleError(res, error as Error);
-    }
-  }
-
   private async resolveImmaginiGruppo(_req: Request, res: Response): Promise<void> {
     try {
       const result = await this.referenzeService.resolveImmaginiGruppo();
@@ -292,7 +282,7 @@ export class ReferenzeController extends BaseController {
       if (!item || typeof item !== 'object') {
         throw new BadRequestError({ message: "Elemento della pagina (item) mancante" });
       }
-      // Route pubblica: data e modalita' editor dal browser valgono solo per chi configura WebPliant
+      // Data e modalita' editor dal browser valgono solo per chi configura WebPliant
       const dataSelezionata = (await dataConsultazioneConsentita(req, res, req.body.dataSelezionata))
         ?? dayjs().format('YYYY-MM-DD');
       const isEditor = req.body.isEditor === true && await puoConfigurareWebpliant(req, res);
@@ -305,8 +295,7 @@ export class ReferenzeController extends BaseController {
         item,
         isEditor
       );
-      // Il carosello chiede con conValidita anche la scritta di validità, che prima otteneva con una
-      // seconda chiamata (PUT /getDataValiditaPerCarosello, ancora attiva per i bundle in cache).
+      // Il carosello chiede con conValidita anche la scritta di validità.
       // Senza conValidita la risposta resta l'elenco delle referenze.
       if (req.body.conValidita === true) {
         const validita = await this.validitaCarosello(item.content, referenze);

@@ -1,13 +1,12 @@
 import Spinner from "@/components/Base/Spinner";
 import { useEffect, useState } from "react";
-import { useLocation, useNavigation } from "react-router-dom";
+import { useNavigation } from "react-router-dom";
 
 const RITARDO_MS = 200;
 
 export default function IndicatoreNavigazione() {
-  const { pathname } = useLocation();
   const { state } = useNavigation();
-  const inCaricamento = state !== "idle" && !pathname.startsWith("/webpliant");
+  const inCaricamento = state !== "idle";
   const [visibile, setVisibile] = useState(false);
 
   useEffect(() => {

@@ -1,21 +1,13 @@
-import styleWp from "@/assets/css/webpliant/stylewp.module.scss";
 import Alert from '@/components/Base/Alert';
 import Button from '@/components/Base/Button';
 import Pagina from '@/components/Base/Pagina';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
-import clsx from 'clsx';
 import { useFetchConfig } from '@/query/query';
 import { BarcodeDetector } from 'barcode-detector/ponyfill';
 import React, { useEffect, useRef, useState } from 'react';
 import { ServerCall } from '../../../lib/server_call';
 import BoxRef from '../WebPliant/BoxRef';
-import {
-  CaricamentoPubblico,
-  CLASSE_TITOLO_PANNELLO_PUBBLICO,
-  CLASSE_TITOLO_PUBBLICO,
-  ErrorePubblico,
-} from '../WebpliantLayout/StatiPubblici';
 
 const BarCodeReaderComponent: React.FC = () => {
   const [barcode, setBarcode] = useState<string | null>(null);
@@ -188,17 +180,12 @@ const BarCodeReaderComponent: React.FC = () => {
     }
   }, [barcode]);
 
-  // Doppia rotta: dentro il layout operatore (/barcode-reader) e nella vetrina pubblica (/webpliant/barcode-reader)
-  const pubblica = window.location.pathname.startsWith('/webpliant');
-
   const scansione = (
     <>
       {barcode ? (
         <>
           <div className="flex flex-col items-center justify-center bg-ardesia-900 py-5 text-white">
-            <h2 className={pubblica ? clsx(CLASSE_TITOLO_PANNELLO_PUBBLICO, styleWp["wp-mb-0"], 'text-white') : 'title-section text-white'}>
-              {barcode}
-            </h2>
+            <h2 className="title-section text-white">{barcode}</h2>
             <p className="mt-3">Codice scansionato</p>
           </div>
           {referenza && (
@@ -207,19 +194,9 @@ const BarCodeReaderComponent: React.FC = () => {
               config={dataConfig.data as any}
             />
           )}
-          {pubblica ? (
-            <button
-              type="button"
-              onClick={restartScanning}
-              className={clsx(styleWp["wp-btn"], styleWp["wp-btn-primary"], 'mt-3 w-full')}
-            >
-              Scansiona un altro codice
-            </button>
-          ) : (
-            <Button type="button" variant="primary" onClick={restartScanning} className="mt-3 w-full">
-              Scansiona un altro codice
-            </Button>
-          )}
+          <Button type="button" variant="primary" onClick={restartScanning} className="mt-3 w-full">
+            Scansiona un altro codice
+          </Button>
         </>
       ) : (
         <div className="relative w-full">
@@ -239,23 +216,6 @@ const BarCodeReaderComponent: React.FC = () => {
       )}
     </>
   );
-
-  if (pubblica) {
-    return (
-      <main className="mt-20 w-full min-h-svh px-4 xl:pt-12">
-        <h1 className={clsx(CLASSE_TITOLO_PUBBLICO, styleWp["wp-mb-4"])}>Lettore codici a barre</h1>
-        <div className="mx-auto max-w-3xl">
-          {hasPermission === null ? (
-            <CaricamentoPubblico testo="Richiesta del permesso per la fotocamera..." />
-          ) : hasPermission ? (
-            scansione
-          ) : (
-            <ErrorePubblico titolo="Fotocamera non disponibile" messaggio="Accesso alla fotocamera negato." />
-          )}
-        </div>
-      </main>
-    );
-  }
 
   return (
     <Pagina titolo="Lettore codici a barre" descrizione="Inquadra il codice a barre di un prodotto per vederne la referenza">

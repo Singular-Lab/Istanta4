@@ -145,17 +145,6 @@ export class UserController extends BaseController {
     this.router.delete('/deleteUser', authMiddleware, permissionGuard('utenti.elimina'), this.deleteUser.bind(this));
     this.router.put('/updateUser', authMiddleware, permissionGuard('utenti.modifica'), this.updateUser.bind(this));
 
-    // WebPliant routes
-    this.router.put('/generaNuovaSessioneWebpliant', authMiddleware, this.generaNuovaSessioneWebpliant.bind(this));
-    this.router.put('/generaNuovoInserimentoWishlistWebpliant', authMiddleware, this.generaNuovoInserimentoWishlistWebpliant.bind(this));
-    this.router.get('/getAllReferenzeFromWishlistId', this.getAllReferenzeFromWishlistId.bind(this));
-    this.router.get('/getParamsWishlistId', this.getParamsWishlistId.bind(this));
-    this.router.get('/getURLWebpliant', this.getURLWebpliant.bind(this));
-    this.router.get('/checkWishlistId', this.checkWishlistId.bind(this));
-    this.router.put('/insertReferenzaInWishlist', authMiddleware, this.insertReferenzaInWishlist.bind(this));
-    this.router.post('/deleteWishlistItem', authMiddleware, this.deleteWishlistItem.bind(this));
-
-
     this.router.get("/autentica_utente_fico", this.autenticaUtenteFico.bind(this));
     this.router.get("/autentica_utente_ad", this.autenticaUtenteAD.bind(this));
 
@@ -840,100 +829,6 @@ export class UserController extends BaseController {
       res.status(HttpStatusCode.OK).json(result);
     } catch (error) {
       console.error('Error in updateUser:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async generaNuovaSessioneWebpliant(req: Request, res: Response): Promise<void> {
-    try {
-      const { meta } = req.body;
-      const result = await this.userService.generaNuovaSessioneWebpliant(meta || {});
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in generaNuovaSessioneWebpliant:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async generaNuovoInserimentoWishlistWebpliant(req: Request, res: Response): Promise<void> {
-    try {
-      const wishlistData = req.body;
-      const result = await this.userService.generaNuovoInserimentoWishlistWebpliant(wishlistData);
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in generaNuovoInserimentoWishlistWebpliant:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async getAllReferenzeFromWishlistId(req: Request, res: Response): Promise<void> {
-    try {
-      const { id } = req.query;
-      const result = await this.userService.getAllReferenzeFromWishlistId(id as string);
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in getAllReferenzeFromWishlistId:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async getParamsWishlistId(req: Request, res: Response): Promise<void> {
-    try {
-      const { id } = req.query;
-      const result = await this.userService.getParamsWishlistId(id as string);
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in getParamsWishlistId:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async getURLWebpliant(req: Request, res: Response): Promise<void> {
-    try {
-      const { id } = req.query;
-      const result = await this.userService.getURLWebpliant(id as string);
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in getURLWebpliant:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async checkWishlistId(req: Request, res: Response): Promise<void> {
-    try {
-      const { id, idArea, idCanale, idPv } = req.query;
-      console.log("checkWishlistId - Start", { id, idArea, idCanale, idPv });
-      const result = await this.userService.checkWishlistId(
-        id as string,
-        idArea as string,
-        idCanale as string,
-        idPv as string
-      );
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in checkWishlistId:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async insertReferenzaInWishlist(req: Request, res: Response): Promise<void> {
-    try {
-      const { referenza, idWishList } = req.body;
-      const result = await this.userService.insertReferenzaInWishlist(idWishList, referenza);
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in insertReferenzaInWishlist:', error);
-      this.handleError(res, error as Error);
-    }
-  }
-
-  private async deleteWishlistItem(req: Request, res: Response): Promise<void> {
-    try {
-      const { codice, wishlistId } = req.body;
-      const result = await this.userService.deleteWishlistItem(wishlistId, codice);
-      res.status(HttpStatusCode.OK).json(result);
-    } catch (error) {
-      console.error('Error in deleteWishlistItem:', error);
       this.handleError(res, error as Error);
     }
   }

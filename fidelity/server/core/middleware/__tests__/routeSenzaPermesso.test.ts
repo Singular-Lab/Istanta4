@@ -114,6 +114,14 @@ describe('ogni funzione governata da un permesso: censimento delle route', () =>
   });
 });
 
+describe('dati del vecchio WebPliant', () => {
+  it('nessuna route li da\' senza un permesso, nemmeno a chi ha solo la sessione', async () => {
+    const delWebpliant = /webpliant|workspace|wishlist|get_config|getColorGDO|getStiliToText|get_filtered_referenze|ricercaReferenze/i;
+
+    expect((await routeSenzaGuardiano()).filter(chiave => delWebpliant.test(chiave))).toEqual([]);
+  });
+});
+
 describe('route pubbliche pesanti: ognuna ha un limite di richieste', () => {
   afterEach(() => {
     limiti.oltre = false;
@@ -126,10 +134,8 @@ describe('route pubbliche pesanti: ognuna ha un limite di richieste', () => {
 
     expect(pesanti.map(({ metodo, percorso }) => chiaveRouteSenzaPermesso(metodo, percorso))).toEqual(expect.arrayContaining([
       'GET /api/tracciati/promo/:idPromo',
-      'POST /api/ricercaReferenzePromo',
-      'POST /api/get_filtered_referenze',
-      'GET /api/getReferenzeWebPliant',
-      'GET /api/prendiWorkspaceDaID/:idWorkspace',
+      'GET /api/display/files',
+      'POST /api/v1/q/:dato',
     ]));
     for (const { metodo, percorso } of pesanti) {
       expect(senzaPermesso.has(chiaveRouteSenzaPermesso(metodo, percorso))).toBe(true);

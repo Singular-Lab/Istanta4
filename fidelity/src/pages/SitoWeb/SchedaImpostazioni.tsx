@@ -154,14 +154,14 @@ const domandaSullaData = (data: string): OpzioniConferma => {
     return {
       ...comune,
       title: `Avviare il sito ${testoGiorno("dal", data)}?`,
-      description: "Fino a quel giorno il sito dice solo da quando arrivano le offerte. Poi le offerte sono online e nel vecchio editor WebPliant si può solo leggere.",
+      description: "Fino a quel giorno il sito dice solo da quando arrivano le offerte. Poi le offerte sono online.",
       confirmLabel: "Salva la data",
     };
   }
   return {
     ...comune,
     title: "Mettere online il sito adesso?",
-    description: "Chiunque potrà vedere le offerte dei volantini sul sito. Nel vecchio editor WebPliant si potrà solo leggere.",
+    description: "Chiunque potrà vedere le offerte dei volantini sul sito.",
     confirmLabel: "Metti online il sito",
   };
 };

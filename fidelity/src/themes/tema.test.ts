@@ -101,16 +101,14 @@ describe("tema da applicare", () => {
     expect(temaScuro(preferenza, sistema, "/volantini/attivi")).toBe(atteso);
   });
 
-  it("il WebPliant pubblico e il display del punto vendita restano chiari", () => {
-    for (const percorso of ["/webpliant", "/webpliant/volantino", "/display/files"]) {
+  it("il display del punto vendita resta chiaro", () => {
+    for (const percorso of ["/display", "/display/files"]) {
       expect(percorsoSenzaTema(percorso)).toBe(true);
       expect(temaScuro("scuro", true, percorso)).toBe(false);
     }
     // Un percorso che comincia con le stesse lettere non e' escluso
-    expect(percorsoSenzaTema("/webpliant-disponibili")).toBe(false);
-    expect(percorsoSenzaTema("/webliant/workspace")).toBe(false);
-    // L'editor dei workspace segue il tema: resta chiara solo la pagina in modifica
-    expect(temaScuro("scuro", false, "/webliant/workspace/editor")).toBe(true);
+    expect(percorsoSenzaTema("/display-contexts")).toBe(false);
+    expect(temaScuro("scuro", false, "/webliant/workspace")).toBe(true);
   });
 });
 
@@ -156,13 +154,13 @@ describe("avviaTema", () => {
     expect(scuroSuHtml()).toBe(false);
   });
 
-  it("passando al WebPliant pubblico torna chiara, e scura al ritorno", () => {
+  it("passando al display del punto vendita torna chiara, e scura al ritorno", () => {
     sistemaOperativo(false);
     const app = negozioERouter("scuro");
     avviaTema(app.negozio, app.router);
     expect(scuroSuHtml()).toBe(true);
 
-    app.vaiA("/webpliant/volantino");
+    app.vaiA("/display/files");
     expect(scuroSuHtml()).toBe(false);
 
     app.vaiA("/volantini/attivi");
@@ -199,7 +197,7 @@ describe("public/tema.js, prima di React", () => {
     ["scuro", false, "/login"],
     ["sistema", true, "/volantini/attivi"],
     ["notte", true, "/volantini/attivi"],
-    ["scuro", true, "/webpliant/volantino"],
+    ["scuro", true, "/display/files"],
     ["scuro", false, "/display/files"],
   ] as const)("con la scelta %s, sistema scuro=%s, su %s da' lo stesso tema di temaScuro", (salvata, sistema, percorso) => {
     sistemaOperativo(sistema);

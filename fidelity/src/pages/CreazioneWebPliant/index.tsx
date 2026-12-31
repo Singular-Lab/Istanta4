@@ -10,7 +10,6 @@ import Lucide from "@/components/Base/Lucide";
 import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
 import { PERMISSIONS } from "@/constants/permissions";
-import { GestioneReferenzeProvider } from "@/context/GestioneReferenzeContext";
 import { KeyframeEventProvider } from "@/context/KeyframeEventContext";
 import { useNotification } from "@/context/NotificationContext";
 import { usePermissionContext } from "@/context/PermissionContext";
@@ -280,191 +279,189 @@ function Editor({ workspace, config, contenutiAggiuntivi, listaUtentiOperatori, 
   );
 
   return (
-    <GestioneReferenzeProvider>
-      <KeyframeEventProvider keyframes={keyframes} availableComponents={elementi} onRecordModification={recordModification}>
-        <DndProvider backend={HTML5Backend}>
-          <div className={clsx("flex h-screen flex-col overflow-hidden bg-slate-100", (larghezza.inCorso || altezza.inCorso) && "select-none")}>
-            <BarraEditor
-              nome={workspace.nomeWorkspace}
-              ambito={ambito}
-              modificato={modificato}
-              salvataggioInCorso={salvataggio.isPending}
-              annullaPossibile={stato.passato.length > 0}
-              ripetiPossibile={stato.futuro.length > 0}
-              onAnnulla={annulla}
-              onRipeti={ripeti}
-              onSalva={salva}
-            />
+    <KeyframeEventProvider keyframes={keyframes} availableComponents={elementi} onRecordModification={recordModification}>
+      <DndProvider backend={HTML5Backend}>
+        <div className={clsx("flex h-screen flex-col overflow-hidden bg-slate-100", (larghezza.inCorso || altezza.inCorso) && "select-none")}>
+          <BarraEditor
+            nome={workspace.nomeWorkspace}
+            ambito={ambito}
+            modificato={modificato}
+            salvataggioInCorso={salvataggio.isPending}
+            annullaPossibile={stato.passato.length > 0}
+            ripetiPossibile={stato.futuro.length > 0}
+            onAnnulla={annulla}
+            onRipeti={ripeti}
+            onSalva={salva}
+          />
 
-            <div className="flex min-h-0 flex-1">
-              <PannelloLaterale aperto={pannello} onCambia={setPannello}>
-                {pannello === "pagine" && (
-                  <PannelloPagine
-                    pagine={pagine}
-                    indicePagina={indicePagina}
-                    onSeleziona={(indice) => esegui({ type: "SELEZIONA_PAGINA", indice })}
-                    onNuova={(nome, tipo: TIPO_PAGINA) =>
-                      esegui({ type: "AGGIUNGI_PAGINA", pagina: { id: uuidv4(), nome, tipo, struttura: [] } })
+          <div className="flex min-h-0 flex-1">
+            <PannelloLaterale aperto={pannello} onCambia={setPannello}>
+              {pannello === "pagine" && (
+                <PannelloPagine
+                  pagine={pagine}
+                  indicePagina={indicePagina}
+                  onSeleziona={(indice) => esegui({ type: "SELEZIONA_PAGINA", indice })}
+                  onNuova={(nome, tipo: TIPO_PAGINA) =>
+                    esegui({ type: "AGGIUNGI_PAGINA", pagina: { id: uuidv4(), nome, tipo, struttura: [] } })
+                  }
+                />
+              )}
+              {pannello === "blocchi" && <PannelloBlocchi onAggiungi={aggiungiInFondo} />}
+              {pannello === "sitemap" && <SitemapList sitemaps={sitemaps} setSitemaps={aggiornaSitemap} pagine={pagine} />}
+              {pannello === "contenuti" && <ContenutiAggiuntivi contenuti={contenutiAggiuntivi} />}
+            </PannelloLaterale>
+
+            <CanvasProvider value={canvas}>
+              {/* La chiave riporta in cima lo scorrimento quando si cambia pagina */}
+              <Canvas key={pagina?.id} elementi={elementi} scala={scala} onDeseleziona={deseleziona} />
+            </CanvasProvider>
+
+            <aside
+              aria-label="Impostazioni"
+              className="relative flex flex-none flex-col border-l border-slate-200 bg-white"
+              style={{ width: larghezza.misura }}
+            >
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Larghezza delle impostazioni"
+                aria-valuenow={larghezza.misura}
+                aria-valuemin={larghezza.minima}
+                aria-valuemax={larghezza.massima}
+                tabIndex={0}
+                onMouseDown={larghezza.onMouseDown}
+                onKeyDown={larghezza.onKeyDown}
+                className={clsx(
+                  "absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize transition-colors hover:bg-primary/50 focus-visible:bg-primary focus-visible:outline-none",
+                  larghezza.inCorso && "bg-primary"
+                )}
+              />
+              <div className="flex-none p-3">
+                <Segmenti
+                  etichetta="Impostazioni di"
+                  valore={scheda}
+                  onChange={setScheda}
+                  opzioni={[
+                    { valore: "blocco", etichetta: "Blocco" },
+                    { valore: "pagina", etichetta: "Pagina" },
+                  ]}
+                  className="flex w-full [&>button]:flex-1"
+                />
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-1">
+                {scheda === "pagina" && pagina && (
+                  <ImpostazioniPagina
+                    key={`${pagina.id}-${versione}`}
+                    pagina={pagina}
+                    onAggiorna={(modifiche) => esegui({ type: "AGGIORNA_PAGINA", id: pagina.id, modifiche })}
+                  />
+                )}
+                {scheda === "blocco" && blocco && (
+                  <>
+                    <div className="mb-4 flex items-center justify-between gap-2">
+                      <h2 className="title-section">{definizioneBlocco(blocco.type).nome}</h2>
+                      <IconButton icona="Trash2" etichetta="Elimina blocco" variante="danger" suggerimento="left" onClick={() => elimina(blocco.id)} />
+                    </div>
+                    <Suspense fallback={<Spinner mostraEtichetta etichetta="Caricamento impostazioni..." />}>
+                      <ElementSettings
+                        // Un altro blocco, o lo stesso dopo Annulla, riparte dal suo contenuto
+                        key={`${blocco.id}-${versione}`}
+                        element={blocco}
+                        updateElementContent={aggiornaContenuto}
+                        updateElement={aggiornaBlocco}
+                        pages={pagine}
+                        promos={promos ?? []}
+                        dataPerSelezioneRicette={ricette ?? []}
+                        dataPerTipiExport={tipiExport ?? []}
+                        dataPerKitDesign={kitDelWorkspace}
+                      />
+                    </Suspense>
+                  </>
+                )}
+                {scheda === "blocco" && !blocco && (
+                  <EmptyState
+                    compatta
+                    icon="SquareMousePointer"
+                    title="Nessun blocco selezionato"
+                    description="Fai clic su un blocco della pagina per modificarlo."
+                    azione={
+                      <Button type="button" variant="outline-secondary" size="sm" onClick={() => setPannello("blocchi")}>
+                        <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-4 w-4" />
+                        Aggiungi un blocco
+                      </Button>
                     }
                   />
                 )}
-                {pannello === "blocchi" && <PannelloBlocchi onAggiungi={aggiungiInFondo} />}
-                {pannello === "sitemap" && <SitemapList sitemaps={sitemaps} setSitemaps={aggiornaSitemap} pagine={pagine} />}
-                {pannello === "contenuti" && <ContenutiAggiuntivi contenuti={contenutiAggiuntivi} />}
-              </PannelloLaterale>
+              </div>
+            </aside>
+          </div>
 
-              <CanvasProvider value={canvas}>
-                {/* La chiave riporta in cima lo scorrimento quando si cambia pagina */}
-                <Canvas key={pagina?.id} elementi={elementi} scala={scala} onDeseleziona={deseleziona} />
-              </CanvasProvider>
-
-              <aside
-                aria-label="Impostazioni"
-                className="relative flex flex-none flex-col border-l border-slate-200 bg-white"
-                style={{ width: larghezza.misura }}
-              >
-                <div
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label="Larghezza delle impostazioni"
-                  aria-valuenow={larghezza.misura}
-                  aria-valuemin={larghezza.minima}
-                  aria-valuemax={larghezza.massima}
-                  tabIndex={0}
-                  onMouseDown={larghezza.onMouseDown}
-                  onKeyDown={larghezza.onKeyDown}
-                  className={clsx(
-                    "absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize transition-colors hover:bg-primary/50 focus-visible:bg-primary focus-visible:outline-none",
-                    larghezza.inCorso && "bg-primary"
-                  )}
-                />
-                <div className="flex-none p-3">
-                  <Segmenti
-                    etichetta="Impostazioni di"
-                    valore={scheda}
-                    onChange={setScheda}
-                    opzioni={[
-                      { valore: "blocco", etichetta: "Blocco" },
-                      { valore: "pagina", etichetta: "Pagina" },
-                    ]}
-                    className="flex w-full [&>button]:flex-1"
-                  />
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-1">
-                  {scheda === "pagina" && pagina && (
-                    <ImpostazioniPagina
-                      key={`${pagina.id}-${versione}`}
-                      pagina={pagina}
-                      onAggiorna={(modifiche) => esegui({ type: "AGGIORNA_PAGINA", id: pagina.id, modifiche })}
-                    />
-                  )}
-                  {scheda === "blocco" && blocco && (
-                    <>
-                      <div className="mb-4 flex items-center justify-between gap-2">
-                        <h2 className="title-section">{definizioneBlocco(blocco.type).nome}</h2>
-                        <IconButton icona="Trash2" etichetta="Elimina blocco" variante="danger" suggerimento="left" onClick={() => elimina(blocco.id)} />
-                      </div>
-                      <Suspense fallback={<Spinner mostraEtichetta etichetta="Caricamento impostazioni..." />}>
-                        <ElementSettings
-                          // Un altro blocco, o lo stesso dopo Annulla, riparte dal suo contenuto
-                          key={`${blocco.id}-${versione}`}
-                          element={blocco}
-                          updateElementContent={aggiornaContenuto}
-                          updateElement={aggiornaBlocco}
-                          pages={pagine}
-                          promos={promos ?? []}
-                          dataPerSelezioneRicette={ricette ?? []}
-                          dataPerTipiExport={tipiExport ?? []}
-                          dataPerKitDesign={kitDelWorkspace}
-                        />
-                      </Suspense>
-                    </>
-                  )}
-                  {scheda === "blocco" && !blocco && (
-                    <EmptyState
-                      compatta
-                      icon="SquareMousePointer"
-                      title="Nessun blocco selezionato"
-                      description="Fai clic su un blocco della pagina per modificarlo."
-                      azione={
-                        <Button type="button" variant="outline-secondary" size="sm" onClick={() => setPannello("blocchi")}>
-                          <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-4 w-4" />
-                          Aggiungi un blocco
-                        </Button>
-                      }
-                    />
-                  )}
-                </div>
-              </aside>
-            </div>
-
-            <footer className="flex h-10 flex-none items-center justify-between border-t border-slate-200 bg-white px-3">
+          <footer className="flex h-10 flex-none items-center justify-between border-t border-slate-200 bg-white px-3">
+            <Button
+              type="button"
+              size="sm"
+              aria-expanded={timelineAperta}
+              onClick={() => setTimelineAperta((aperta) => !aperta)}
+              className="border-transparent text-slate-700 hover:bg-slate-100"
+            >
+              <Lucide icon="Clock" aria-hidden="true" className="mr-1.5 h-4 w-4 text-slate-500" />
+              Timeline
+            </Button>
+            <div className="flex items-center gap-1">
+              <IconButton
+                icona="Minus"
+                etichetta="Riduci zoom"
+                misura="sm"
+                disabled={scala <= SCALA_MINIMA}
+                onClick={() => setScala((attuale) => Math.max(SCALA_MINIMA, attuale - 0.1))}
+              />
               <Button
                 type="button"
                 size="sm"
-                aria-expanded={timelineAperta}
-                onClick={() => setTimelineAperta((aperta) => !aperta)}
-                className="border-transparent text-slate-700 hover:bg-slate-100"
+                onClick={() => setScala(1)}
+                aria-label={`Zoom ${Math.round(scala * 100)}%, riporta al 100%`}
+                className="w-14 border-transparent font-normal tabular-nums text-slate-600 hover:bg-slate-100"
               >
-                <Lucide icon="Clock" aria-hidden="true" className="mr-1.5 h-4 w-4 text-slate-500" />
-                Timeline
+                {Math.round(scala * 100)}%
               </Button>
-              <div className="flex items-center gap-1">
-                <IconButton
-                  icona="Minus"
-                  etichetta="Riduci zoom"
-                  misura="sm"
-                  disabled={scala <= SCALA_MINIMA}
-                  onClick={() => setScala((attuale) => Math.max(SCALA_MINIMA, attuale - 0.1))}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setScala(1)}
-                  aria-label={`Zoom ${Math.round(scala * 100)}%, riporta al 100%`}
-                  className="w-14 border-transparent font-normal tabular-nums text-slate-600 hover:bg-slate-100"
-                >
-                  {Math.round(scala * 100)}%
-                </Button>
-                <IconButton
-                  icona="Plus"
-                  etichetta="Aumenta zoom"
-                  misura="sm"
-                  disabled={scala >= SCALA_MASSIMA}
-                  onClick={() => setScala((attuale) => Math.min(SCALA_MASSIMA, attuale + 0.1))}
-                />
-              </div>
-            </footer>
-
-            {/* La timeline è fissa in fondo alla finestra: qui le si lascia il posto */}
-            {timelineAperta && <div className="flex-none" style={{ height: altezza.misura }} />}
-          </div>
-
-          {timelineAperta && (
-            <Suspense
-              fallback={
-                <div className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center border-t border-slate-200 bg-white" style={{ height: altezza.misura }}>
-                  <Spinner size="lg" mostraEtichetta etichetta="Caricamento timeline..." />
-                </div>
-              }
-            >
-              <PromotionTimeline
-                addComponent={aggiungiDallaTimeline}
-                updateComponent={aggiornaBlocco}
-                promos={promos ?? []}
-                isVisible
-                onToggle={() => setTimelineAperta(false)}
-                selectedComponent={blocco as ComponentProps<typeof PromotionTimeline>["selectedComponent"]}
-                availableComponents={elementi}
-                timelineHeight={altezza.misura}
-                onResize={altezza.onMouseDown}
-                isResizing={altezza.inCorso}
+              <IconButton
+                icona="Plus"
+                etichetta="Aumenta zoom"
+                misura="sm"
+                disabled={scala >= SCALA_MASSIMA}
+                onClick={() => setScala((attuale) => Math.min(SCALA_MASSIMA, attuale + 0.1))}
               />
-            </Suspense>
-          )}
-        </DndProvider>
-      </KeyframeEventProvider>
-    </GestioneReferenzeProvider>
+            </div>
+          </footer>
+
+          {/* La timeline è fissa in fondo alla finestra: qui le si lascia il posto */}
+          {timelineAperta && <div className="flex-none" style={{ height: altezza.misura }} />}
+        </div>
+
+        {timelineAperta && (
+          <Suspense
+            fallback={
+              <div className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center border-t border-slate-200 bg-white" style={{ height: altezza.misura }}>
+                <Spinner size="lg" mostraEtichetta etichetta="Caricamento timeline..." />
+              </div>
+            }
+          >
+            <PromotionTimeline
+              addComponent={aggiungiDallaTimeline}
+              updateComponent={aggiornaBlocco}
+              promos={promos ?? []}
+              isVisible
+              onToggle={() => setTimelineAperta(false)}
+              selectedComponent={blocco as ComponentProps<typeof PromotionTimeline>["selectedComponent"]}
+              availableComponents={elementi}
+              timelineHeight={altezza.misura}
+              onResize={altezza.onMouseDown}
+              isResizing={altezza.inCorso}
+            />
+          </Suspense>
+        )}
+      </DndProvider>
+    </KeyframeEventProvider>
   );
 }
 

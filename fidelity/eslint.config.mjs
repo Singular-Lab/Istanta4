@@ -236,7 +236,7 @@ export default [
   },
 
   // Pagine dell'applicazione: niente comandi e campi grezzi. Restano fuori i componenti Base, che li
-  // costruiscono, il sito pubblico WebPliant con il suo tema, il sito delle offerte (Base porterebbe con
+  // costruiscono, i blocchi del vecchio WebPliant con il loro tema, il sito delle offerte (Base porterebbe con
   // se' tutte le icone dell'app) e i documenti PDF.
   {
     files: ["src/**/*.tsx"],
@@ -244,13 +244,9 @@ export default [
       "src/components/Base/**",
       "src/**/*.test.tsx",
       "src/**/*PdfDocument.tsx",
-      "src/pages/WebpliantLayout/**",
       "src/pages/WebPliant/**",
-      "src/pages/WishlistWebpliant/**",
-      "src/pages/WebpliantRicerca/**",
       "src/pages/BarCodeReader/**",
       "src/pages/DisplayPage/**",
-      "src/components/CookieConsent/**",
       "src/sito/**",
     ],
     rules: {

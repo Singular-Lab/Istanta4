@@ -28,8 +28,7 @@ import { WebPliantController } from '../WebPliantController';
 
 /*
  * Due GDO, ognuna con un kit web e il suo workspace. Con un cliente nell'installazione l'elenco dei
- * workspace e i volantini disponibili mostrano solo i suoi. Il servizio non filtra: lo stesso dato serve
- * alle promozioni in corso.
+ * workspace mostra solo i suoi. Il servizio dei kit con i loro workspace non filtra: serve alle promozioni in corso.
  */
 interface VoceMassiva { idKit: string; workspaceApplicabili: Array<{ idWorkspace: string }> }
 
@@ -81,41 +80,22 @@ describeConDatabase('WebPliantController: solo le voci del cliente', () => {
     const res = await app(locals).get('/api/allWorkspace').expect(200);
     return (res.body as Array<{ idWorkspace: string }>).map(voce => voce.idWorkspace).sort();
   };
-  const volantini = async (locals?: Record<string, unknown>) => {
-    const res = await app(locals).put('/api/datoMassivoPerWebPliant').expect(200);
-    return res.body as VoceMassiva[];
-  };
   const kitDi = (voci: VoceMassiva[]) => voci.map(voce => voce.idKit).sort();
   const tuttiIKit = () => [nostro.idRuntime, altrui.idRuntime].sort();
   const tuttiIWorkspace = () => [workspaceNostro, workspaceAltrui].sort();
 
-  it('con un cliente si vedono solo i suoi workspace e i suoi volantini', async () => {
+  it('con un cliente si vedono solo i suoi workspace', async () => {
     finti.cliente = nostro.idGdo;
-
     expect(await workspace()).toEqual([workspaceNostro]);
-    const voci = await volantini();
-    expect(kitDi(voci)).toEqual([nostro.idRuntime]);
-    expect(voci[0].workspaceApplicabili.map(voce => voce.idWorkspace)).toEqual([workspaceNostro]);
-  });
-
-  it('fra i workspace applicabili non resta quello di un\'altra GDO', async () => {
-    const doppio = await creaWorkspace({ idGdo: altrui.idGdo, idArea: nostro.idArea, idCanale: nostro.idCanale });
-    expect((await volantini()).find(voce => voce.idKit === nostro.idRuntime)?.workspaceApplicabili.map(voce => voce.idWorkspace).sort())
-      .toEqual([workspaceNostro, doppio].sort());
-
-    finti.cliente = nostro.idGdo;
-    expect((await volantini())[0].workspaceApplicabili.map(voce => voce.idWorkspace)).toEqual([workspaceNostro]);
   });
 
   it('senza cliente si vede tutto', async () => {
     expect(await workspace()).toEqual(tuttiIWorkspace());
-    expect(kitDi(await volantini())).toEqual(tuttiIKit());
   });
 
   it('una chiamata di servizio riceve tutto anche con un cliente', async () => {
     finti.cliente = nostro.idGdo;
     expect(await workspace({ authVia: 'internal' })).toEqual(tuttiIWorkspace());
-    expect(kitDi(await volantini({ authVia: 'bearer' }))).toEqual(tuttiIKit());
   });
 
   it('il servizio, letto anche dalle promozioni in corso, non filtra', async () => {

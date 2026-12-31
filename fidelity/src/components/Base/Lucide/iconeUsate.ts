@@ -1,5 +1,5 @@
 // File generato da scripts/generaIconeLucide.mjs: non modificarlo a mano.
-// Icone Lucide nominate come stringa nel codice (372): <Lucide> le risolve senza caricare la
+// Icone Lucide nominate come stringa nel codice (369): <Lucide> le risolve senza caricare la
 // mappa completa di lucide-react. Rigenera con `node scripts/generaIconeLucide.mjs`.
 export {
   Activity,
@@ -95,7 +95,6 @@ export {
   Compass,
   Component,
   Computer,
-  Cookie,
   CookingPot,
   Copy,
   Cpu,
@@ -295,7 +294,6 @@ export {
   Settings,
   Settings2,
   Shapes,
-  Share,
   Sheet,
   Shield,
   ShieldAlert,
@@ -336,7 +334,6 @@ export {
   TextAlignJustify,
   TextAlignStart,
   Ticket,
-  Timeline,
   Timer,
   ToggleLeft,
   ToggleRight,

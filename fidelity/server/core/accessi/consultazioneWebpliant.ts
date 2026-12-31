@@ -15,7 +15,7 @@ export function puoConfigurareWebpliant(req: Request, res: Response): Promise<bo
 
 /**
  * Data di consultazione richiesta dal browser, se e' lecito usarla (spec referenze-webpliant,
- * Visibilita temporale). Il pubblico vede cio' che e' visibile oggi: con una data futura vedrebbe
+ * Visibilita temporale). Le anteprime mostrano cio' che e' visibile oggi: con una data futura si vedrebbero
  * in anticipo le promo non ancora visibili. Solo chi configura WebPliant puo' indicarne un'altra.
  * Senza data richiesta restituisce undefined.
  */
@@ -24,7 +24,7 @@ export async function dataConsultazioneConsentita(req: Request, res: Response, r
     return undefined;
   }
   const oggi = dayjs().format('YYYY-MM-DD');
-  // Le pagine pubbliche mandano sempre la data di oggi: niente controllo dei permessi
+  // Le anteprime mandano sempre la data di oggi: niente controllo dei permessi
   if (richiesta === oggi) {
     return richiesta;
   }

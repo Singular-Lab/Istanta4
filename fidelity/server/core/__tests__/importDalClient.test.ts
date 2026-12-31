@@ -75,7 +75,7 @@ describe('import del server dal client', () => {
     ["const pagina = await import('../../../src/sito/PaginaSito');", 1],
     ["import type { Dati } from '../../../src/sito/PaginaSito';", 0],
     ["import { type Dati } from '../../../src/sito/PaginaSito';", 0],
-    ["import { serializzaDatiSsr } from '../../../src/ssr/webpliant';", 0],
+    ["import { serializzaDatiSsr } from '../../../src/ssr/serializza';", 0],
     // server/src, non il client
     ["import { getRedisClient } from '../../src/shared/cache/redis.client';", 0],
   ])('riconosce %s', (riga, vietati) => {

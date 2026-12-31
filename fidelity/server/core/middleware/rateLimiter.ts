@@ -96,14 +96,13 @@ export function primaRichiestaOltreIlLimite(req: Request): boolean {
 /**
  * Limite al minuto per IP di una risorsa pubblica pesante. Oltre il limite risponde 429 con Retry-After e
  * lo stesso corpo del limite generale; dentro il limite la risposta resta quella di sempre, senza
- * intestazioni RateLimit. `salta`: le richieste che non contano nel limite. `rispondi`: scrive il corpo al
- * posto del JSON (le pagine del sito delle offerte), con lo stato 429 e Retry-After gia' impostati.
+ * intestazioni RateLimit. `rispondi`: scrive il corpo al posto del JSON (le pagine del sito delle offerte),
+ * con lo stato 429 e Retry-After gia' impostati.
  */
 export function creaLimitePerIp(
   prefisso: string,
   limite: number,
   risorsa: string,
-  salta?: (req: Request) => boolean,
   rispondi?: (req: Request, res: Response) => void
 ) {
   return createBootstrapRateLimiter(prefisso, {
@@ -112,7 +111,6 @@ export function creaLimitePerIp(
     standardHeaders: false,
     legacyHeaders: false,
     keyGenerator: chiaveIp,
-    ...(salta ? { skip: salta } : {}),
     handler: (req: Request, res: Response) => {
       const retryAfter = secondiAllaRipresa(req);
       if (primaRichiestaOltreIlLimite(req)) {
@@ -141,18 +139,11 @@ export function creaLimitePerIp(
 export const LIMITE_PROXY_OLIMPO_MINUTO = 3000;
 export const limiteProxyOlimpo = creaLimitePerIp('rl:olimpo-ip:', LIMITE_PROXY_OLIMPO_MINUTO, 'proxy delle letture Olimpo');
 
-/** Volantino pubblico generato sul server (/webpliant/volantino): ogni pagina legge promo, referenze e configurazione. */
-export const PERCORSO_SSR_WEBPLIANT = '/webpliant/volantino';
-export const LIMITE_SSR_WEBPLIANT_MINUTO = 120;
-/** `eRendering`: le richieste che il server genera davvero, le sole che contano nel limite. */
-export const creaLimiteSsrWebpliant = (eRendering: (req: Request) => boolean) =>
-  creaLimitePerIp('rl:ssr-webpliant-ip:', LIMITE_SSR_WEBPLIANT_MINUTO, 'volantino pubblico generato sul server', req => !eRendering(req));
-
-/** Sito delle offerte (/offerte), senza sessione: pagine generate sul server, robots.txt e sitemap.xml. */
+/** Sito delle offerte (/offerte), senza sessione: pagine generate sul server, robots.txt, sitemap.xml e i vecchi indirizzi /webpliant. */
 export const LIMITE_PAGINE_SITO_MINUTO = 600;
 /** `paginaTroppeRichieste`: la risposta 429 in HTML, la scrive il sito (server/core/sitoPubblico). */
 export const creaLimitePagineSito = (paginaTroppeRichieste: (req: Request, res: Response) => void) =>
-  creaLimitePerIp('rl:sito-pagine-ip:', LIMITE_PAGINE_SITO_MINUTO, 'pagine del sito delle offerte', undefined, paginaTroppeRichieste);
+  creaLimitePerIp('rl:sito-pagine-ip:', LIMITE_PAGINE_SITO_MINUTO, 'pagine del sito delle offerte', paginaTroppeRichieste);
 
 /** Immagini del sito delle offerte (/offerte/immagini): una pagina aperta ne chiede molte, come il proxy di Olimpo. */
 export const LIMITE_IMMAGINI_SITO_MINUTO = 3000;

@@ -15,7 +15,6 @@ const PROTETTE_FUORI_DAL_LAYOUT = [
   "/promozioni/storico/dettagli/:idPromo/menabo",
   "/promozioni/in-corso/dettagli/:idPromo/anteprima-tracciato/:idTracciato",
   "/promozioni/storico/dettagli/:idPromo/anteprima-tracciato/:idTracciato",
-  "webliant/workspace/editor",
   "/sito-web",
   "/anteprima-sito/kit/:idKit",
 ];

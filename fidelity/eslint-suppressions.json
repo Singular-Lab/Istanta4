@@ -238,7 +238,7 @@
   },
   "server/core/controllers/ConfigController.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 19
+      "count": 16
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
@@ -408,12 +408,12 @@
       "count": 5
     },
     "no-console": {
-      "count": 20
+      "count": 11
     }
   },
   "server/core/controllers/WebPliantController.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     }
   },
   "server/core/controllers/WebhookController.ts": {
@@ -559,11 +559,6 @@
       "count": 14
     }
   },
-  "server/core/controllers/__tests__/ReferenzeController.consultazionePubblica.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 8
-    }
-  },
   "server/core/controllers/__tests__/ReferenzeController.webpliant.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 9
@@ -596,7 +591,7 @@
   },
   "server/core/controllers/__tests__/WebPliantController.isEditor.test.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 14
+      "count": 13
     }
   },
   "server/core/controllers/__tests__/WebhookController.creazione.test.ts": {
@@ -776,7 +771,7 @@
   },
   "server/core/interfaces/IReferenzeService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     }
   },
   "server/core/interfaces/ITipoExportService.ts": {
@@ -786,7 +781,7 @@
   },
   "server/core/interfaces/IUserService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 15
+      "count": 7
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -799,7 +794,7 @@
   },
   "server/core/interfaces/IWebPliantService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 9
     }
   },
   "server/core/interfaces/IWebhookService.ts": {
@@ -1382,7 +1377,7 @@
   },
   "server/core/services/ConfigService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 41
+      "count": 39
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -1550,7 +1545,7 @@
   },
   "server/core/services/ReferenzeService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 85
+      "count": 74
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -1584,13 +1579,13 @@
   },
   "server/core/services/UserService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 30
+      "count": 22
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 4
+      "count": 3
     },
     "no-console": {
-      "count": 32
+      "count": 24
     }
   },
   "server/core/services/VolantinoService.ts": {
@@ -1600,10 +1595,10 @@
   },
   "server/core/services/WebPliantService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 70
+      "count": 60
     },
     "no-console": {
-      "count": 3
+      "count": 2
     }
   },
   "server/core/services/WebhookService.ts": {
@@ -1817,7 +1812,7 @@
   },
   "server/core/services/__tests__/ReferenzeService.sostituzione.test.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
+      "count": 8
     }
   },
   "server/core/services/__tests__/RegistroLavori.test.ts": {
@@ -1999,14 +1994,6 @@
       "count": 3
     }
   },
-  "src/components/Base/Dock/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/components/Base/Dropzone/index.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -2062,11 +2049,6 @@
   },
   "src/components/Base/Lucide/risolviIconaLucide.ts": {
     "no-console": {
-      "count": 1
-    }
-  },
-  "src/components/Base/QRCodeViewer.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
       "count": 1
     }
   },
@@ -2240,16 +2222,6 @@
       "count": 2
     }
   },
-  "src/context/GestioneHeaderWebpliant.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/context/GestioneReferenzeContext.tsx": {
-    "no-console": {
-      "count": 3
-    }
-  },
   "src/context/KeyframeEventContext.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
@@ -2269,19 +2241,6 @@
   "src/context/TimeLinePromoContext.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
-    }
-  },
-  "src/hooks/useAppLoading.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/hooks/useCookieConsent.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 3
     }
   },
   "src/hooks/useDebounce.tsx": {
@@ -2324,23 +2283,6 @@
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
-    }
-  },
-  "src/hooks/useWebpliantParamsManager.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 5
-    },
-    "no-empty": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 5
     }
   },
   "src/i18n.ts": {
@@ -2979,12 +2921,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 2
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
-    "no-console": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 5
     }
@@ -3028,36 +2964,6 @@
       "count": 2
     }
   },
-  "src/pages/WebPliant/GridReferenze/index.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/pages/WebPliant/PdfVolantiniViewer/index.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
-    "no-console": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/pages/WebPliant/Ricette/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
-    },
-    "no-useless-escape": {
-      "count": 2
-    }
-  },
   "src/pages/WebPliant/RicetteContent/index.tsx": {
     "no-useless-escape": {
       "count": 2
@@ -3082,116 +2988,9 @@
       "count": 1
     }
   },
-  "src/pages/WebPliant/components/ContentRenderer.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-case-declarations": {
-      "count": 3
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/pages/WebPliant/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/WebPliant/utils.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 41
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 4
-    },
-    "no-case-declarations": {
-      "count": 1
-    }
-  },
   "src/pages/WebPliantDisponibili/WebPliantDisponibili.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/pages/WebPliantDisponibili/index.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
-    }
-  },
-  "src/pages/WebpliantLayout/DevConsole/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
-    },
-    "no-console": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/pages/WebpliantLayout/GestioneReferenze/TabContenutiAggiunitivi.tsx": {
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/pages/WebpliantLayout/GestioneReferenze/index.tsx": {
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 11
-    },
-    "no-console": {
-      "count": 6
-    },
-    "no-empty": {
-      "count": 2
-    }
-  },
-  "src/pages/WebpliantLayout/TimeLinePromo/index.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/pages/WebpliantLayout/index.tsx": {
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 18
-    },
-    "no-console": {
-      "count": 13
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 8
-    }
-  },
-  "src/pages/WishlistWebpliant/index.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 6
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
     }
   },
   "src/pages/shared/CardVolantino.tsx": {
@@ -3224,13 +3023,13 @@
   },
   "src/router/loaderFunctions.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 17
+      "count": 12
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 15
+      "count": 11
     },
     "no-console": {
-      "count": 23
+      "count": 15
     }
   },
   "src/router/pagineRimosse.routes.test.tsx": {
@@ -3241,23 +3040,6 @@
   "src/stores/errorSlice.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/stores/webpliantParamsStore.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-case-declarations": {
-      "count": 2
-    },
-    "no-console": {
-      "count": 9
-    },
-    "no-empty": {
-      "count": 4
     }
   },
   "src/themes/Echo/index.tsx": {
@@ -3313,14 +3095,6 @@
   "src/utils/validation.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/utils/wishlistEvents.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "no-console": {
-      "count": 2
     }
   }
 }
