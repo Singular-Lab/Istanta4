@@ -2,14 +2,40 @@
  * TASK-4a7463f3: i tipi di export della lavorazione aperta, riletti da Istanta.
  *
  * Il Plugin tiene in lavorazioni.json una copia del kit di quando la lavorazione e' iniziata, tipi di export
- * compresi, e la scheda Esporta offre quelli. In Fidelity i tipi di un kit avviato si possono cambiare: aprendo il
- * documento il Plugin chiede a Istanta quelli di adesso (GET FicoProcess/getTipiDiExportLavorazione) e li mette al
- * posto dei suoi. Senza una risposta valida restano quelli salvati.
+ * compresi, e la scheda Esporta offre quelli. In Fidelity i tipi di un kit avviato si possono cambiare: con il
+ * pulsante accanto alla tendina il Plugin chiede a Istanta quelli di adesso (GET FicoProcess/getTipiDiExportLavorazione)
+ * e li mette al posto dei suoi. Senza una risposta valida restano quelli salvati. TASK-a9aae73c: parte solo dal
+ * pulsante, mai da solo.
  *
  * Qui sta cio' che si decide senza InDesign e senza DOM; la richiesta e la tendina stanno in ficoProcess.
  */
 
 const TipiExportLavorazione = {
+
+    /// Com'e' finita la risincronizzazione chiesta dall'operatore.
+    ESITO: {
+        AGGIORNATI: "aggiornati",
+        INVARIATI: "invariati",
+        NON_LETTI: "non_letti",
+        DOCUMENTO_CAMBIATO: "documento_cambiato",
+        SENZA_LAVORAZIONE: "senza_lavorazione"
+    },
+
+    /// Cosa dire all'operatore per un esito: { testo, stile, secondi } di messaggioUtente.
+    messaggio(esito) {
+        switch (esito) {
+            case this.ESITO.AGGIORNATI:
+                return { testo: "Tipi di esportazione aggiornati", stile: "success", secondi: 4 };
+            case this.ESITO.INVARIATI:
+                return { testo: "I tipi di esportazione erano già aggiornati", stile: "info", secondi: 4 };
+            case this.ESITO.DOCUMENTO_CAMBIATO:
+                return { testo: "Code FIP-32 Tipi di esportazione non aggiornati: il documento è cambiato durante la lettura", stile: "warning", secondi: 8 };
+            case this.ESITO.SENZA_LAVORAZIONE:
+                return { testo: "Code FIP-32 Tipi di esportazione non aggiornati: il documento non ha una lavorazione", stile: "warning", secondi: 8 };
+            default:
+                return { testo: "Code FIP-32 Tipi di esportazione non aggiornati: lettura da Istanta non riuscita. Restano quelli di prima", stile: "warning", secondi: 8 };
+        }
+    },
 
     /// I tipi di export della risposta di Istanta; null se la risposta non li porta (lavorazione non trovata,
     /// errore, elenco vuoto o senza identificativi): chi chiama tiene i suoi.

@@ -520,12 +520,16 @@
           </div>
           <div id="TabEsporta" class="tabcontent" style="display: none; width: 100%;">
             <div class="panel" id="SyncTracciato">
-              <div class="row" style="margin-top:20px;">
+              <div class="row" style="margin-top:20px; margin-right:12px; align-items:center;">
                 <sp-picker id="cmbTipiDiExport" name="cmbTipiDiExport" onchange="ficoProcess.selezionatoTipoDiExport();">
                   <sp-menu slot="options">
                     
                   </sp-menu>
                 </sp-picker>
+                <!-- TASK-a9aae73c: rilegge da Istanta i tipi di export del kit, che in Fidelity si possono cambiare a
+                     lavorazione iniziata. Si rileggono solo da qui, mai da soli. -->
+                <sp-action-button id="risincronizzaTipiExport" name="risincronizzaTipiExport" style="flex: 0 0 auto;"
+                  title="Risincronizza i tipi di esportazione" onclick="ficoProcess.risincronizzaTipiDiExport();"><span style="display:flex;align-items:center;"><img src="images/refresh.png" style="width:16px;height:16px;object-fit:contain;"></span></sp-action-button>
               </div>
               <!-- TASK-fa294d39: export Correggo di una lavorazione maschera (kit su un canale o un'area proxy). Accesa,
                    il materiale va al solo kit pilota; spenta, a tutti i kit del kit maschera. Compare solo per Correggo

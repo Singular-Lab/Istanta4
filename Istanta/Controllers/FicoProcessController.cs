@@ -2213,8 +2213,8 @@ namespace Istanta.Controllers
         }
 
         /// <summary>
-        /// TASK-4a7463f3: i tipi di export attuali di una lavorazione. Il Plugin li rilegge aprendo il
-        /// documento, perche' i suoi sono la copia di quando la lavorazione e' iniziata.
+        /// TASK-4a7463f3: i tipi di export attuali di una lavorazione. Il Plugin li rilegge quando
+        /// l'operatore lo chiede, perche' i suoi sono la copia di quando la lavorazione e' iniziata.
         /// </summary>
         [HttpGet]
         [Route("FicoProcess/getTipiDiExportLavorazione/{idLavorazione}")]
