@@ -674,8 +674,8 @@ namespace Istanta.Models
     }
 
     /// <summary>
-    /// TASK-4a7463f3: i tipi di export attuali di una lavorazione, che il Plugin rilegge aprendo il
-    /// documento (GET FicoProcess/getTipiDiExportLavorazione/{idLavorazione}).
+    /// TASK-4a7463f3: i tipi di export attuali di una lavorazione, che il Plugin rilegge quando
+    /// l'operatore lo chiede (GET FicoProcess/getTipiDiExportLavorazione/{idLavorazione}).
     /// </summary>
     public class FicoTipiDiExportLavorazioneResult
     {

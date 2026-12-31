@@ -42,6 +42,8 @@ const FicoProcess=
     /// TASK-4a7463f3: i guid dei tipi di export che la tendina della scheda Esporta mostra adesso; null se non e'
     /// ancora stata disegnata.
     tipiExportMostrati:null,
+    /// TASK-a9aae73c: vero mentre il pulsante accanto alla tendina rilegge i tipi di export da Istanta.
+    risincronizzazioneTipiExportInCorso:false,
     /// TASK-2a519749: la finestra di avvio di un kit maschera aperta: { elemento, maschera, guidPromo, stato,
     /// inAvvio }, null se chiusa. Lo stato sta qui e non nel DOM: la finestra si ridisegna da qui a ogni mossa.
     sceltaMascheraCorrente:null,
@@ -96,6 +98,9 @@ const FicoProcess=
                 {
                     this.metaLavorazioneCorrente = {meta:metaObj, formatoDetails:formatoObj, canaleDetails:canaleObj, areaDetails:areaObj, idLavorazione:refFileLavorazione[0].id};
                 }
+                //TASK-a9aae73c: la tendina dei tipi di export si disegna quando arrivano i dati di contesto, e la
+                //lavorazione puo' essere letta dopo: al primo documento aperto, o quando si inizia un kit.
+                this.allineaTendinaTipiExport();
                 //TASK-fa294d39: la casella Esporta solo pilota segue la lavorazione aperta.
                 this.aggiornaSoloPilotaKitProxy();
                 console.log("Lavorazione trovata: " + idKitLavorazione);
@@ -786,27 +791,40 @@ const FicoProcess=
 
     /// TASK-4a7463f3: rilegge da Istanta i tipi di export della lavorazione aperta, che in Fidelity si possono
     /// cambiare a kit avviato, e aggiorna il Meta in memoria, la voce di lavorazioni.json e la tendina della scheda
-    /// Esporta. letturaLavorazione e' la promessa di checklavorazioneSelezionata: prima che finisca il Meta in memoria
-    /// puo' essere ancora quello del documento di prima.
+    /// Esporta. TASK-a9aae73c: la chiama solo il pulsante accanto alla tendina (risincronizzaTipiDiExport), mai
+    /// l'apertura del documento.
     ///
-    /// Chi la chiama non l'aspetta. Se Istanta non risponde, o nel frattempo cambia il documento, resta tutto com'era:
-    /// lo si dice in console e il lavoro prosegue. Vero se i tipi sono stati riletti.
-    aggiornaTipiDiExportLavorazione: async function (letturaLavorazione) {
+    /// Rilegge anche l'elenco dei tipi dell'installazione: uno creato a Plugin aperto li' non c'e', e la tendina non
+    /// potrebbe mostrarlo.
+    ///
+    /// Se Istanta non risponde, o nel frattempo cambia il documento, resta tutto com'era. Non lancia: restituisce com'e'
+    /// finita (TipiExportLavorazione.ESITO).
+    aggiornaTipiDiExportLavorazione: async function () {
+        const ESITO = TipiExportLavorazione.ESITO;
         const idLavorazione = idKitLavorazione;
         const documento = docInLavorazione;
+        if (!idLavorazione || documento == null) {
+            return ESITO.SENZA_LAVORAZIONE;
+        }
         try {
-            const [risposta] = await Promise.all([
+            const [risposta, installazione] = await Promise.all([
                 this.requestFicoData("FicoProcess/getTipiDiExportLavorazione/" + idLavorazione),
-                letturaLavorazione
+                this.requestFicoData("FicoProcess/getTipiDiExport")
             ]);
             if (idKitLavorazione !== idLavorazione || docInLavorazione !== documento) {
-                return false;
+                return ESITO.DOCUMENTO_CAMBIATO;
             }
 
             const tipi = TipiExportLavorazione.daRisposta(risposta);
             if (tipi == null) {
                 console.warn("TASK-4a7463f3: tipi di export della lavorazione " + idLavorazione + " non riletti: " + (risposta != null ? risposta.error : "nessuna risposta"));
-                return false;
+                return ESITO.NON_LETTI;
+            }
+
+            const corrente = this.metaLavorazioneCorrente;
+            if (corrente == null || corrente.meta == null || corrente.idLavorazione !== idLavorazione) {
+                console.warn("TASK-a9aae73c: tipi di export non aggiornati: la lavorazione " + idLavorazione + " non e' ancora in memoria");
+                return ESITO.NON_LETTI;
             }
 
             const voce = TipiExportLavorazione.voceConTipi(
@@ -815,17 +833,40 @@ const FicoProcess=
                 Utility.salvaVoceLavorazione(pathLavorazione, idMacchina(), voce);
             }
 
-            const corrente = this.metaLavorazioneCorrente;
-            if (corrente == null || corrente.meta == null || corrente.idLavorazione !== idLavorazione) {
-                return false;
+            if (installazione != null && Array.isArray(installazione.content)) {
+                this.sourceTipiExport = installazione;
             }
             corrente.meta = TipiExportLavorazione.conTipi(corrente.meta, tipi);
+            const prima = this.tipiExportMostrati;
             this.allineaTendinaTipiExport();
-            return true;
+            return TipiExportLavorazione.stessiGuid(prima, this.tipiExportMostrati) ? ESITO.INVARIATI : ESITO.AGGIORNATI;
         }
         catch (e) {
             console.warn("TASK-4a7463f3: tipi di export della lavorazione " + idLavorazione + " non riletti: " + e);
-            return false;
+            return ESITO.NON_LETTI;
+        }
+    },
+
+    /// TASK-a9aae73c: il pulsante accanto alla tendina della scheda Esporta. Resta spento finche' Istanta non ha
+    /// risposto, e poi dice all'operatore com'e' andata.
+    risincronizzaTipiDiExport: async function () {
+        if (this.risincronizzazioneTipiExportInCorso) {
+            return;
+        }
+        this.risincronizzazioneTipiExportInCorso = true;
+        const pulsante = document.getElementById("risincronizzaTipiExport");
+        if (pulsante != null) {
+            pulsante.disabled = true;
+        }
+        try {
+            const messaggio = TipiExportLavorazione.messaggio(await this.aggiornaTipiDiExportLavorazione());
+            messaggioUtente(messaggio.testo, messaggio.stile, false, messaggio.secondi);
+        }
+        finally {
+            this.risincronizzazioneTipiExportInCorso = false;
+            if (pulsante != null) {
+                pulsante.disabled = false;
+            }
         }
     },
 
@@ -1497,8 +1538,8 @@ const FicoProcess=
 
         if(this.metaLavorazioneCorrente == null || this.metaLavorazioneCorrente.meta == null || this.metaLavorazioneCorrente.meta.tipiDiExportInKit == null)
         {
-            //non siamo in una lavorazione quindi non sappiamo quali tipi di export sono validi, mostriamo tutti i tipi di export disponibili
-            res.valido = true;
+            //TASK-a9aae73c: senza la lavorazione in memoria non si sa quali tipi valgono, e non se ne offre nessuno: prima
+            //si offrivano tutti, e la tendina restava cosi'. checklavorazioneSelezionata la riallinea appena l'ha letta.
             return res;
         }
         let objTipoExport = this.sourceTipiExport.content.find(t => t.guidID == guidID);
