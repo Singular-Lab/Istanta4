@@ -292,3 +292,37 @@ test("le posizioni del kit BY: carte in alto a destra, descrizione in basso a de
     const nomi = voce.allineamenti.map(a => a.nomeGruppo);
     assert.ok(nomi.indexOf("fagiolo_BY") < nomi.indexOf("contenuto_fagiolo"));
 });
+
+/* IST-686: nella mastro nuova lo sconto effettivo grande sta subito sotto il prezzo, non sopra il barrato.
+ * Con lo sconto effettivo i prezzi non si spostano piu' in blocco con le posizioni della mastro: si impilano
+ * dal basso, riga al kg, sconto effettivo, prezzo, barrato, e il blocco si aggancia al fondo del fagiolo
+ * come prima. Senza lo sconto effettivo resta la regola di sempre. */
+
+test("con lo sconto effettivo i prezzi si impilano dal basso: riga al kg, sconto effettivo, prezzo, barrato", () => {
+    const conSconto = regola("contenuto_fagiolo_sconto_effettivo");
+    assert.ok(conSconto, "manca la regola dello sconto effettivo");
+    assert.notStrictEqual(conSconto.bloccoUnico, true);
+    //letturaLivelli 2: ogni livello sopra il precedente, il livello 1 in fondo (come Campi_DX).
+    assert.strictEqual(conSconto.letturaLivelli, 2);
+    assert.deepStrictEqual(conSconto.ordinamentoLivelli.map(l => l.elementi),
+        [["campo_offerta_KgL_sconto"], ["sconto_effettivo_grande"], ["prezzo_offerta_gruppo"], ["campo_offerta"], ["gruppo_sconto"]]);
+    conSconto.ordinamentoLivelli.forEach(l => {
+        assert.strictEqual(l.spacing, 0);
+        assert.strictEqual(l.spazioDalPrecedente, null);
+        assert.strictEqual(l.listSetCondizioni, null);
+    });
+    assert.deepStrictEqual(conSconto.listSetCondizioni.map(c => c.setCondizioni.map(s => [s.elementiDaTrovare, s.elementiDaNonTrovare])),
+        [[[["sconto_effettivo_grande"], []]]]);
+    //Agganci al fagiolo identici alla regola di sempre: il blocco resta dove stava.
+    assert.deepStrictEqual(conSconto.followAnchor, regola("contenuto_fagiolo").followAnchor);
+    assert.deepStrictEqual(conSconto.gruppoEtichette, regola("contenuto_fagiolo").gruppoEtichette);
+});
+
+test("senza lo sconto effettivo resta la regola in blocco di sempre", () => {
+    const sempre = regola("contenuto_fagiolo");
+    assert.strictEqual(sempre.bloccoUnico, true);
+    assert.deepStrictEqual(sempre.listSetCondizioni.map(c => c.setCondizioni.map(s => [s.elementiDaTrovare, s.elementiDaNonTrovare])),
+        [[[[], ["sconto_effettivo_grande"]]]]);
+    const nomi = voce.allineamenti.map(a => a.nomeGruppo);
+    assert.ok(nomi.indexOf("fagiolo_BY") < nomi.indexOf("contenuto_fagiolo_sconto_effettivo"));
+});

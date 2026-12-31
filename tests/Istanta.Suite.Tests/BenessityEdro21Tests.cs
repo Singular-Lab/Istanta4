@@ -421,7 +421,8 @@ public class BenessityEdro21Tests : IDisposable
             Assert.Equal(new[] { 1 }, kit.kit.kitTipoLavorazioniValide);
             var voce = Assert.Single(kit.operazioniPerBox);
             Assert.Equal(new[] { Edro21.BoxBenessity.Codice }, voce.nomiBox);
-            Assert.Equal(new[] { "LBL_Carte", "fagiolo_BY", "contenuto_fagiolo", "descrizione", "PosizionamentoBolli" }, voce.allineamenti.Select(a => a.nomeGruppo));
+            // IST-686: con lo sconto effettivo i prezzi si impilano con contenuto_fagiolo_sconto_effettivo.
+            Assert.Equal(new[] { "LBL_Carte", "fagiolo_BY", "contenuto_fagiolo", "contenuto_fagiolo_sconto_effettivo", "descrizione", "PosizionamentoBolli" }, voce.allineamenti.Select(a => a.nomeGruppo));
             var scala = Assert.Single(voce.postRidimensionamenti, p => p.nomeGruppo == "sconto_linea");
             Assert.Equal("180%", Assert.Single(scala.ridimensionamenti!).setScale);
         }
