@@ -219,5 +219,7 @@ test("Edro21: le margherite sono escluse dagli angoli, Loghi_DX no", () => {
     assert.ok(di("Margherita_marchio").length > 0 && di("Logo_BassieFissi").length > 0 && di("Loghi_DX").length > 0);
     di("Margherita_marchio").forEach(r => assert.deepStrictEqual(r.evitaTracciaAllineamento.esclusiDagliAngoli, ["*27_Margherita_*"]));
     di("Logo_BassieFissi").forEach(r => assert.deepStrictEqual(r.evitaTracciaAllineamento.esclusiDagliAngoli, ["*logo_BassieFissi*"]));
+    //IST-681: la margherita B&F sta a filo dell'angolo in alto a sinistra: non evita la traccia nemmeno sui lati.
+    di("Logo_BassieFissi").forEach(r => assert.strictEqual(r.evitaTracciaAllineamento.evitaTracciaBase, false));
     di("Loghi_DX").forEach(r => assert.strictEqual(r.evitaTracciaAllineamento.esclusiDagliAngoli, undefined));
 });
