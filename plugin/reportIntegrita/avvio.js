@@ -682,7 +682,75 @@ function categoriaDopoRicontrollo(categoriaAttuale, categoriaNuova) {
     if (categoriaAttuale === "recordRisolti" || CATEGORIE_DA_SISTEMARE.indexOf(categoriaAttuale) >= 0) {
         return "recordRisolti";
     }
+    //IST-683: un Nuovo impaginato dal report che non ha niente da dire resta tale; con qualcosa da
+    //dire va nella categoria che gli spetta, come ogni altro box.
+    if (categoriaAttuale === "recordNuoviRisolti") {
+        return "recordNuoviRisolti";
+    }
     return categoriaNuova;
+}
+
+/// IST-683: come risponde il server alla rilettura della scheda di un box appena impaginato: "pronta"
+/// con i record, "daRicollegare" finche' il ricollegamento partito con l'impaginazione non e' arrivato
+/// (errorCode 8: il server non lo da' ancora impaginato), "errore" altrimenti.
+function statoSchedaRiletta(errore, risultato) {
+    if (errore != null || risultato == null) {
+        return "errore";
+    }
+    if (risultato.errorCode == 8) {
+        return "daRicollegare";
+    }
+    if (risultato.error != null && risultato.error !== "") {
+        return "errore";
+    }
+    return Array.isArray(risultato.records) && risultato.records.length > 0 ? "pronta" : "errore";
+}
+
+/// IST-683: la segnalazione di un Nuovo impaginato che non si e' potuto controllare: la riga va nei
+/// Cambiati con questa, perche' un box non controllato non deve sparire dalla vista.
+const DIFFERENZA_NUOVO_NON_CONTROLLATO = {
+    label: "controllo",
+    difference: "box impaginato dal report ma non controllato: il server non ha riletto la scheda. Apri la scheda della referenza per vedere le sue segnalazioni"
+};
+
+/// IST-683: come e' stata impaginata dal report una referenza dei Nuovi.
+const COME_NUOVO_IMPAGINATO = {
+    singolo: "Impaginata",
+    inCoda: "Impagina in coda"
+};
+
+/// IST-683: la riga che il report tiene per una referenza dei Nuovi impaginata dal report (Imp. o
+/// Impagina in coda), in recordNuoviRisolti. Prima usciva solo dall'elenco a schermo e il report non
+/// la ricordava: al primo ridisegno, o riaprendolo, tornava fra i Nuovi con il box in pagina. Ha la
+/// forma delle altre righe (codice gruppo, idRec e pagina nell'elementoMappa, il dato della lista
+/// nella scheda), cosi' Elimina, svuotamenti e Reimpagina la ritrovano come le altre. raw e' il record
+/// della lista (recordInTracciato); quando una data ISO. Null senza codice gruppo.
+function recordNuovoImpaginato(raw, pagina, come, quando) {
+    const dato = raw || {};
+    const codiceGruppo = String(dato["Scatto.CodiceGruppo"] == null ? "" : dato["Scatto.CodiceGruppo"]).trim();
+    if (codiceGruppo === "") {
+        return null;
+    }
+    const valoreIdRec = dato.idRec != null ? dato.idRec : dato.IdRec;
+    const idRec = valoreIdRec == null || valoreIdRec === "" || isNaN(parseInt(valoreIdRec)) ? null : parseInt(valoreIdRec);
+    const numeroPagina = String(pagina == null ? "" : pagina).trim();
+    return {
+        codiceGruppo,
+        numeroPagina,
+        elementoMappa: {
+            codiceGruppo,
+            idRec,
+            idLavRec: 0,
+            refId: "",
+            pagina: numeroPagina,
+            paginaAttuale: numeroPagina
+        },
+        schedaRef: { records: [{ recordInTracciato: dato }] },
+        nuovoImpaginato: {
+            come: String(come == null ? "" : come).trim() || COME_NUOVO_IMPAGINATO.singolo,
+            quando: quando == null ? null : String(quando)
+        }
+    };
 }
 
 /// IST-640: la voce che una riga porta con se' fra i Risolti: come e' stata sistemata, quando
@@ -744,6 +812,10 @@ module.exports = {
     CATEGORIE_DA_SISTEMARE,
     categoriaDopoRicontrollo,
     voceRisolta,
+    COME_NUOVO_IMPAGINATO,
+    recordNuovoImpaginato,
+    statoSchedaRiletta,
+    DIFFERENZA_NUOVO_NON_CONTROLLATO,
     rigaDelBoxRifatto,
     MINUTI_LISTA_RECENTE,
     VIGILANZE_DESELEZIONE,

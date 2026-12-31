@@ -795,6 +795,39 @@ test("IST-640: col report chiuso si riscrive il suo file, la whitelist no, e lo 
     assert.strictEqual(ambiente.report._confrontoReportState, ambiente.statoDiPrima);
 });
 
+test("IST-683: i Nuovi impaginati dal report si controllano: senza niente da dire restano tali, con errori vanno nei Cambiati", async () => {
+    const ambiente = reportPerInterventi();
+    const avvio = require("../../plugin/reportIntegrita/avvio");
+    const pulita = avvio.recordNuovoImpaginato({ "Scatto.CodiceGruppo": "3397537", idRec: 31 }, "21", avvio.COME_NUOVO_IMPAGINATO.singolo, "2026-12-31T09:00:00.000Z");
+    const sporca = avvio.recordNuovoImpaginato({ "Scatto.CodiceGruppo": "1053978", idRec: 32 }, "22", avvio.COME_NUOVO_IMPAGINATO.singolo, "2026-12-31T09:00:00.000Z");
+    ambiente.contenuto.recordNuoviRisolti.push(pulita, sporca);
+    const fotoMancante = { label: "foto", difference: "foto mancante nel box: 1053978_1_AD.psd" };
+
+    const aggiornate = await interventoSuiBox(ambiente,
+        [boxRifatto(905, "3397537", 31, "21"), boxRifatto(906, "1053978", 32, "22")],
+        avvio.COME_NUOVO_IMPAGINATO.singolo,
+        { 906: [fotoMancante] });
+
+    assert.strictEqual(aggiornate, 2);
+    assert.deepStrictEqual(ambiente.fatti.riletture, ["3397537:31", "1053978:32"]);
+    //Senza niente da dire: resta fra i Nuovi impaginati, non va fra i Risolti.
+    assert.deepStrictEqual(ambiente.contenuto.recordNuoviRisolti, [pulita]);
+    assert.deepStrictEqual(ambiente.contenuto.recordRisolti, []);
+    //Con la foto mancante: nei Cambiati, alla pagina del box, con la sua segnalazione e il box nuovo.
+    assert.deepStrictEqual(ambiente.contenuto.recordCambiati, [sporca]);
+    assert.deepStrictEqual(sporca.preAnalisi.differenze, [fotoMancante]);
+    assert.strictEqual(sporca.numeroPagina, "22");
+    assert.strictEqual(sporca.elementoMappa.refId, 906);
+    //In nessuno dei due casi la referenza torna fra i Nuovi.
+    const lista = [
+        { recordInTracciato: { StatoSelezione: 1, "Scatto.CodiceGruppo": "3397537", idRec: 31 } },
+        { recordInTracciato: { StatoSelezione: 1, "Scatto.CodiceGruppo": "1053978", idRec: 32 } }
+    ];
+    assert.deepStrictEqual(ambiente.report._estraiNuoviDaLista(ambiente.contenuto, lista), []);
+    assert.strictEqual(ambiente.fatti.salvataggi, 1);
+    assert.strictEqual(ambiente.fatti.ridisegni, 1);
+});
+
 test("IST-640: senza report salvato, o con la scheda aperta dal report, non si ricontrolla e non si scrive niente", async () => {
     const senzaReport = reportPerInterventi({ aperto: false, salvato: false });
     assert.strictEqual(await interventoSuiBox(senzaReport, [boxRifatto(904, "5612157", 11)], "reimpaginaPagina"), 0);
