@@ -369,6 +369,8 @@ public class FormatMarchiFormatNuovoEdro21Tests
                 // Il logo B&F in alto a sinistra come la margherita, se non c'e' la margherita di un marchio.
                 var allineamenti = voce["allineamenti"]!.ToList();
                 var logo = allineamenti.Single(a => (string?)a["nomeGruppo"] == "Logo_BassieFissi");
+                // IST-681: a filo dell'angolo, senza rientrare per la traccia della base.
+                Assert.False((bool)logo["evitaTracciaAllineamento"]!["evitaTracciaBase"]!);
                 var ancora = logo["staticAnchor"]!.Single();
                 Assert.Equal("0", (string?)ancora["xAnchor"]!["distance"]);
                 Assert.Equal("0", (string?)ancora["yAnchor"]!["distance"]);
