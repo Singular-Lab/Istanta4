@@ -497,7 +497,9 @@ test("nel confronto originale e derivato non sono duplicati, e il derivato si gi
     assert.ok(confronto.includes("return DnaBox.idLavRecDi(candidato.elMappa) === DnaBox.idLavRecDi(schedaRef);"));
 
     assert.ok(report.includes("await ReportIntegrita.applicaConfronto(mappa, avviso.lette, versioniPrecedenti, reportIntegritaAvvio.derivatiNonRegistrati(preAnalisiMismatchNumeriPagina));"));
-    assert.strictEqual(occorrenze(report, "}, idRec, true, idLavRec);"), 2);
+    //IST-683: la terza e' l'attesa del server dopo un Nuovo impaginato dal report, anche lei col derivato.
+    assert.strictEqual(occorrenze(report, "}, idRec, true, idLavRec);"), 3);
+    assert.ok(tratto(report, "    _statoSchedaSulServer(codiceGruppo, idRec, idLavRec = 0) {", "    _aggiornaSchermataDopoIlReport(").includes("}, idRec, true, idLavRec);"));
 });
 
 /* ---- le segnalazioni ---- */

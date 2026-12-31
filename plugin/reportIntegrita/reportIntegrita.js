@@ -4758,7 +4758,8 @@ const ReportIntegrita = {
             return [];
         }
         const righe = [];
-        ["recordCambiati", "recordConErrori", "recordUsciti", "recordRisolti", "recordGiusti"].forEach(chiave => {
+        //IST-683: anche i Nuovi impaginati dal report, perche' Elimina e Reimpagina li ritrovino.
+        ["recordCambiati", "recordConErrori", "recordUsciti", "recordRisolti", "recordGiusti", "recordNuoviRisolti"].forEach(chiave => {
             (Array.isArray(report[chiave]) ? report[chiave] : []).forEach(record => righe.push({
                 record,
                 codiceGruppo: this._getRecordCodiceGruppo(record),
@@ -5152,6 +5153,9 @@ const ReportIntegrita = {
         const startedAt = Date.now();
         //Segnalazioni L2: le pagine riempite, da rileggere una volta alla fine.
         const pagineRiempite = [];
+        //IST-683: i box dei Nuovi impaginati che il report si e' segnato: alla fine si salva una volta e
+        //si controllano tutti insieme.
+        const boxNuoviImpaginati = [];
 
         try {
             await this._updateMassiveLoadingNuovi(completati, totale, startedAt);
@@ -5215,6 +5219,11 @@ const ReportIntegrita = {
                         );
 
                         impaginatiInQuestaPagina.push(rowData);
+                        //IST-683: il report se la ricorda, cosi' non torna fra i Nuovi.
+                        const boxNuovo = this._mettiFraINuoviImpaginati(rowData.raw, paginaNome, reportIntegritaAvvio.COME_NUOVO_IMPAGINATO.inCoda);
+                        if (boxNuovo != null) {
+                            boxNuoviImpaginati.push(boxNuovo);
+                        }
 
                     } catch (err) {
                         console.error("Errore durante impaginazione massiva del record:", rowData, err);
@@ -5245,7 +5254,152 @@ const ReportIntegrita = {
             hideLoading();
             //Segnalazioni L2: l'impaginazione massiva non rilegge le segnalazioni: schermata e icona, una volta.
             this._aggiornaSchermataDopoIlReport(pagineRiempite);
+            if (boxNuoviImpaginati.length > 0) {
+                this._saveCurrentReportAndWhitelist();
+            }
+            //IST-683: per ultimo, i box impaginati si controllano: con qualcosa da dire vanno nei Cambiati.
+            await this._controllaNuoviImpaginati(boxNuoviImpaginati, reportIntegritaAvvio.COME_NUOVO_IMPAGINATO.inCoda);
         }
+    },
+
+    /// IST-683: i box dei Nuovi appena impaginati dal report si controllano come dopo un Reimpagina
+    /// (boxSistematiFuoriDalReport): la scheda si rilegge dal server e si confronta con il box. Con
+    /// differenze o segnalazioni la riga passa nei Cambiati, alla sua pagina; senza, resta fra i Nuovi
+    /// impaginati (reportIntegritaAvvio.categoriaDopoRicontrollo). Il report si salva, si ridisegna e
+    /// riscrive il csv una volta. Prima si aspetta che il server abbia registrato ogni box: il
+    /// ricollegamento dell'impaginazione parte senza attesa, e una scheda chiesta subito risponde "da
+    /// ricollegare". Un box che non si e' potuto controllare va nei Cambiati con la segnalazione
+    /// DIFFERENZA_NUOVO_NON_CONTROLLATO: non deve sparire dalla vista. Non lancia.
+    async _controllaNuoviImpaginati(boxes, come) {
+        if (!Array.isArray(boxes) || boxes.length === 0) {
+            return 0;
+        }
+        let righe = [];
+        try {
+            righe = this._righeDeiBoxRifatti(this._boxRifattiConDna(boxes));
+            const registrati = [];
+            for (let i = 0; i < righe.length; i++) {
+                showLoading("Attendo il server per il controllo: " + (i + 1) + " di " + righe.length);
+                if (await this._attendiNuovoRegistrato(righe[i].dna.codiceGruppo, righe[i].dna.idRec, righe[i].dna.idLavRec)) {
+                    registrati.push(righe[i].box);
+                }
+            }
+            hideLoading();
+            if (registrati.length > 0) {
+                await this.boxSistematiFuoriDalReport(registrati, come);
+            }
+        }
+        catch (err) {
+            hideLoading();
+            console.error("IST-683: Nuovi impaginati non controllati:", err);
+        }
+        return this._nonControllatiNeiCambiati(righe.map(riga => riga.record));
+    },
+
+    /// IST-683: i Nuovi impaginati rimasti senza controllo - ancora fra i Nuovi impaginati e senza
+    /// preAnalisi, che il ricontrollo scrive solo quando riesce - vanno nei Cambiati con la
+    /// segnalazione DIFFERENZA_NUOVO_NON_CONTROLLATO; il report si salva e si ridisegna. Torna quanti.
+    _nonControllatiNeiCambiati(records) {
+        const report = this._confrontoReportState?.report;
+        if (report == null) {
+            return 0;
+        }
+        let spostati = 0;
+        (Array.isArray(records) ? records : []).forEach(record => {
+            if (record == null || record.preAnalisi != null || this._categoriaDelRecord(record) !== "recordNuoviRisolti") {
+                return;
+            }
+            record.preAnalisi = { differenze: [Object.assign({}, reportIntegritaAvvio.DIFFERENZA_NUOVO_NON_CONTROLLATO)] };
+            this._removeRecordFromArray(report.recordNuoviRisolti, record);
+            report.recordCambiati = Array.isArray(report.recordCambiati) ? report.recordCambiati : [];
+            report.recordCambiati.push(record);
+            spostati++;
+        });
+        if (spostati > 0) {
+            this._saveCurrentReportAndWhitelist();
+            if (this.reportIntegritaAperto()) {
+                this._refreshConfrontoReportUi();
+            }
+            messaggioUtente("Code CNF-99 " + spostati + " box impaginati dal report non si sono potuti controllare: sono nei Cambiati, apri la loro scheda", "warning", false, 8);
+        }
+        return spostati;
+    },
+
+    //Il server registra un box impaginato con il ricollegamento: si richiede la scheda ogni
+    //ATTESA_REGISTRAZIONE_NUOVO ms, al piu' TENTATIVI_REGISTRAZIONE_NUOVO volte (circa 10 s).
+    ATTESA_REGISTRAZIONE_NUOVO: 1000,
+    TENTATIVI_REGISTRAZIONE_NUOVO: 10,
+
+    /// IST-683: aspetta che il server dia la scheda del box appena impaginato, cioe' che il
+    /// ricollegamento partito con l'impaginazione sia arrivato. Vero quando la scheda e' pronta; falso
+    /// dopo i tentativi, o subito con un errore diverso dal "da ricollegare".
+    async _attendiNuovoRegistrato(codiceGruppo, idRec, idLavRec = 0) {
+        for (let i = 0; i < this.TENTATIVI_REGISTRAZIONE_NUOVO; i++) {
+            const stato = await this._statoSchedaSulServer(codiceGruppo, idRec, idLavRec);
+            if (stato === "pronta") {
+                return true;
+            }
+            if (stato !== "daRicollegare") {
+                return false;
+            }
+            await new Promise(resolve => setTimeout(resolve, this.ATTESA_REGISTRAZIONE_NUOVO));
+        }
+        return false;
+    },
+
+    /// IST-683: lo stato della scheda di una referenza sul server (reportIntegritaAvvio.statoSchedaRiletta).
+    _statoSchedaSulServer(codiceGruppo, idRec, idLavRec = 0) {
+        return new Promise(resolve => {
+            let risposto = false;
+            const rispondi = (stato) => {
+                if (!risposto) {
+                    risposto = true;
+                    resolve(stato);
+                }
+            };
+            setTimeout(() => rispondi("errore"), this.ATTESA_MASSIMA_RILETTURA_SCHEDA);
+            try {
+                schedaRef.getSchedaRef(codiceGruppo, (errore, risultato) => {
+                    rispondi(reportIntegritaAvvio.statoSchedaRiletta(errore, risultato));
+                }, idRec, true, idLavRec);
+            }
+            catch (err) {
+                rispondi("errore");
+            }
+        });
+    },
+
+
+    /// IST-683: una referenza dei Nuovi impaginata dal report entra fra i Nuovi impaginati
+    /// (recordNuoviRisolti), che i Nuovi contano come presenti: non torna fra i Nuovi al ridisegno ne'
+    /// riaprendo il report, e un Reimpagina con l'eliminazione del Clone non la fa ricomparire. Solo se
+    /// il suo box c'e' davvero nella pagina: un'impaginazione non riuscita non lascia traccia, e al
+    /// prossimo ridisegno la referenza e' di nuovo fra i Nuovi. Non salva e non controlla il box: lo fa
+    /// chi chiama (_controllaNuoviImpaginati). Torna il box, o null se non l'ha segnata.
+    _mettiFraINuoviImpaginati(raw, pagina, come) {
+        const state = this._confrontoReportState;
+        if (state == null || state.report == null) {
+            return null;
+        }
+        const record = reportIntegritaAvvio.recordNuovoImpaginato(raw, pagina, come, new Date().toISOString());
+        if (record == null) {
+            return null;
+        }
+        const box = this._findBoxByCodiceGruppoInPage(record.codiceGruppo, record.elementoMappa.idRec, record.numeroPagina);
+        if (box == null) {
+            console.warn("Report integrità: " + record.codiceGruppo + " non trovata a pagina " + record.numeroPagina + " dopo l'impaginazione: resta fra i Nuovi");
+            return null;
+        }
+        this._aggiornaRiferimentiBox(record, box);
+        state.report.recordNuoviRisolti = Array.isArray(state.report.recordNuoviRisolti) ? state.report.recordNuoviRisolti : [];
+        const presente = state.report.recordNuoviRisolti.findIndex(item => this._sameReportRecord(item, record));
+        if (presente >= 0) {
+            state.report.recordNuoviRisolti[presente] = record;
+        }
+        else {
+            state.report.recordNuoviRisolti.push(record);
+        }
+        return box;
     },
 
     /// Segnalazioni L2: dopo un'azione del report che rifa' dei box come operazione massiva (Fix, Impagina
@@ -5577,7 +5731,16 @@ const ReportIntegrita = {
                 false //I20-1056: dal Report Integrita' niente schermata delle segnalazioni
             );
 
+            //IST-683: il report se la ricorda, cosi' non torna fra i Nuovi; per ultimo il box si controlla,
+            //e con qualcosa da dire va nei Cambiati.
+            const boxNuovo = this._mettiFraINuoviImpaginati(rowData.raw, pagina, reportIntegritaAvvio.COME_NUOVO_IMPAGINATO.singolo);
+            if (boxNuovo != null) {
+                this._saveCurrentReportAndWhitelist();
+            }
             this._removeNuovoRowData(rowData);
+            if (boxNuovo != null) {
+                await this._controllaNuoviImpaginati([boxNuovo], reportIntegritaAvvio.COME_NUOVO_IMPAGINATO.singolo);
+            }
         } catch (err) {
             console.error("Errore durante impaginazioneSingoloIndd:", err);
         }
