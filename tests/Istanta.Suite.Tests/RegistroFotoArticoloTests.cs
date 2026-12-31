@@ -207,4 +207,81 @@ public class RegistroFotoArticoloTests
 
         Assert.Contains("var fotoPrimaria = Istanta.Models.RegistroFotoArticolo.FotoInUso(Model.Foto)\n        ?? Model.Foto.Where(", vista);
     }
+
+    // ---- TASK-78558a49: «Non metterla come primaria» dalla Scheda articolo ----
+
+    [Fact]
+    public void La_foto_non_primaria_e_un_secondo_piu_vecchia_della_piu_recente_attiva_e_la_primaria_resta()
+    {
+        var inUso = FotoDelProdotto(1, true, 0);
+        var vecchia = FotoDelProdotto(2, true, 5);
+        //Una spenta piu' recente e un logo piu' recente non contano: non possono essere in uso.
+        var spenta = FotoDelProdotto(3, false, -2);
+        var logo = FotoDelProdotto(4, true, -3, tipo: 3);
+        var nuova = FotoDelProdotto(5, true, 0);
+        var adesso = new DateTime(2026, 12, 31, 11, 0, 0);
+        var foto = new List<ArticoliFoto> { inUso, vecchia, spenta, logo, nuova };
+
+        nuova.DataModifica = RegistroFotoArticolo.DataModificaNonPrimaria(foto, nuova, null, adesso);
+
+        Assert.Equal(inUso.DataModifica!.Value.AddSeconds(-1), nuova.DataModifica);
+        Assert.Same(inUso, RegistroFotoArticolo.FotoInUso(foto));
+    }
+
+    [Fact]
+    public void Con_Seleziona_la_foto_non_primaria_diventa_quella_in_uso()
+    {
+        var inUso = FotoDelProdotto(1, true, 0);
+        var nuova = FotoDelProdotto(2, true, 0);
+        var foto = new List<ArticoliFoto> { inUso, nuova };
+        nuova.DataModifica = RegistroFotoArticolo.DataModificaNonPrimaria(foto, nuova, null, DateTime.Now);
+        Assert.Same(inUso, RegistroFotoArticolo.FotoInUso(foto));
+
+        //SchedaArticolo/AggiornaPrimario porta la data ad adesso, e basta.
+        nuova.DataModifica = DateTime.Now;
+
+        Assert.Same(nuova, RegistroFotoArticolo.FotoInUso(foto));
+    }
+
+    [Fact]
+    public void Senza_altre_foto_attive_la_foto_non_primaria_diventa_quella_in_uso()
+    {
+        var spenta = FotoDelProdotto(1, false, 0);
+        var nuova = FotoDelProdotto(2, true, 3);
+        var adesso = new DateTime(2026, 12, 31, 11, 0, 0);
+        var foto = new List<ArticoliFoto> { spenta, nuova };
+
+        nuova.DataModifica = RegistroFotoArticolo.DataModificaNonPrimaria(foto, nuova, null, adesso);
+
+        Assert.Equal(adesso, nuova.DataModifica);
+        Assert.Same(nuova, RegistroFotoArticolo.FotoInUso(foto));
+        Assert.Equal(adesso, RegistroFotoArticolo.DataModificaNonPrimaria(null, null, null, adesso));
+    }
+
+    [Fact]
+    public void La_riga_gia_in_uso_ricaricata_come_non_primaria_tiene_la_sua_data()
+    {
+        var inUso = FotoDelProdotto(1, true, 0);
+        var altra = FotoDelProdotto(2, true, 4);
+        var foto = new List<ArticoliFoto> { inUso, altra };
+        var data = inUso.DataModifica;
+
+        Assert.Equal(data, RegistroFotoArticolo.DataModificaNonPrimaria(foto, inUso, data, DateTime.Now));
+    }
+
+    [Fact]
+    public void Il_caricamento_con_non_primaria_registra_la_data_e_lascia_l_omonima_com_era()
+    {
+        string controller = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Controllers/SyncFotoController.cs")).Replace("\r", "");
+        string vista = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Views/Shared/_GestioneFoto.cshtml")).Replace("\r", "");
+
+        Assert.Contains("bool nonPrimaria = _file.nonPrimaria && !soloArchivio && _file.tipo == TipoFoto.Foto && _file.uploadMethod != FileInddUploadMethod.RelativoAllaLavorazione;", controller);
+        //Le due nascite di una foto con un nome nuovo.
+        Assert.Equal(2, Regex.Matches(controller, Regex.Escape("result = nonPrimaria ? RegistraFotoNonPrimaria(articolo, nuovaFoto) : RegistraFoto(articolo, nuovaFoto);")).Count);
+        Assert.Contains("registrata.DataModifica = RegistroFotoArticolo.DataModificaNonPrimaria(articolo.ArticoliFotos, registrata, dataDaTenere, DateTime.Now);", controller);
+        //L'omonima sostituita: ne' la data ne' lo stato cambiano, come con «Salva in archivio».
+        Assert.Equal(2, Regex.Matches(controller, Regex.Escape("if (!soloArchivio && !nonPrimaria)")).Count);
+        Assert.Contains("id=\"nonPrimariaNuovaFotoArticolo\"", vista);
+        Assert.Contains(">Non metterla come primaria</label>", vista);
+    }
 }

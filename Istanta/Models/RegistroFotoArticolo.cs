@@ -125,6 +125,30 @@ namespace Istanta.Models
                 .FirstOrDefault();
         }
 
+        /// <summary>
+        /// TASK-78558a49: la data di modifica di una foto del prodotto caricata dalla Scheda articolo con
+        /// «Non metterla come primaria». La foto resta attiva, e fra le attive e' in uso la piu' recente
+        /// (FotoInUso): con un secondo prima della piu' recente delle altre foto del prodotto attive la
+        /// foto in uso resta quella di prima, e «Seleziona», che porta la data ad adesso, la mette in uso.
+        /// Senza altre foto attive e' adesso: la foto e' l'unica e diventa quella in uso. dataDaTenere e'
+        /// la data di una riga che l'articolo aveva gia' ed era in uso: resta in uso, con la sua data.
+        /// </summary>
+        public static DateTime DataModificaNonPrimaria(IEnumerable<ArticoliFoto>? fotoDellArticolo, ArticoliFoto? registrata, DateTime? dataDaTenere, DateTime adesso)
+        {
+            if (dataDaTenere.HasValue)
+            {
+                return dataDaTenere.Value;
+            }
+
+            DateTime? piuRecente = (fotoDellArticolo ?? Enumerable.Empty<ArticoliFoto>())
+                .Where(f => f != null && !ReferenceEquals(f, registrata)
+                    && (!f.Tipo.HasValue || f.Tipo == (byte)TipoFoto.Foto) && f.Attiva == true && f.DataModifica.HasValue)
+                .Select(f => f.DataModifica)
+                .Max();
+
+            return piuRecente.HasValue ? piuRecente.Value.AddSeconds(-1) : adesso;
+        }
+
         /// <summary>TASK-dc0c0350: la parte che la rinomina aggiunge al nome, prima del numero.</summary>
         public const string SuffissoSoloLavorazione = "_soloLavorazione_";
 

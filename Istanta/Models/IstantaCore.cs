@@ -2301,6 +2301,13 @@ namespace Istanta.Models
         /// </summary>
         public bool salvaInArchivioSenzaUso { get; set; } = false;
         /// <summary>
+        /// TASK-78558a49: «Non metterla come primaria» della Scheda articolo. La foto del prodotto entra
+        /// nell'archivio attiva ma con una data di modifica piu' vecchia della foto in uso, che resta
+        /// quella di prima (RegistroFotoArticolo.DataModificaNonPrimaria); un'omonima sostituita cambia
+        /// il file e basta, in uso o no come prima. Il Plugin non la manda.
+        /// </summary>
+        public bool nonPrimaria { get; set; } = false;
+        /// <summary>
         /// I20-1307: la foto caricata solo per la lavorazione prende il nome nome_soloLavorazione_N
         /// anche se il suo nome e' libero (RegistroFotoArticolo.NomePerLaSolaLavorazione). Solo da
         /// «Aggiorna Istanta con la foto del box»: Cambia foto non lo manda.

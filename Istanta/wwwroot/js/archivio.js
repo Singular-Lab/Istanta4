@@ -368,7 +368,9 @@ class Archivio {
     /// tipo 1 e' la foto del prodotto. archiviaSenzaSelezionare dice al server di non metterla
     /// in uso: caricarla non vuol dire volerla, e senza quell'indicazione il server la
     /// selezionerebbe spegnendo la primaria di adesso.
-    static datiNuovaFotoArticolo(codice, nomeFile, destinazione) {
+    /// TASK-78558a49: nonPrimaria e' la casella «Non metterla come primaria»: il server la registra
+    /// attiva ma piu' vecchia della foto in uso, che resta quella di prima.
+    static datiNuovaFotoArticolo(codice, nomeFile, destinazione, nonPrimaria) {
         var dove = destinazione != null ? destinazione : { area: "", canale: "" };
 
         return {
@@ -380,7 +382,8 @@ class Archivio {
             idLavorazione: 0,
             idRec: 0,
             uploadMethod: 0,
-            archiviaSenzaSelezionare: true
+            archiviaSenzaSelezionare: true,
+            nonPrimaria: nonPrimaria === true
         };
     }
 
@@ -661,6 +664,8 @@ class Archivio {
         this.fileNuovaFotoArticolo = null;
 
         $("#fileNuovaFotoArticolo").val("");
+        //TASK-78558a49: la casella vale per un caricamento solo.
+        $("#nonPrimariaNuovaFotoArticolo").prop("checked", false);
         this.SvuotaImmagineFotoArticolo();
         $("#txtAnteprimaNuovaFotoArticolo").hide().text("");
         $("#nomeNuovaFotoArticolo").text("");
@@ -886,7 +891,8 @@ class Archivio {
             return;
         }
 
-        var dati = Archivio.datiNuovaFotoArticolo(Archivio.codiceDellaSezioneFoto(), file.name, destinazione);
+        var dati = Archivio.datiNuovaFotoArticolo(Archivio.codiceDellaSezioneFoto(), file.name, destinazione,
+            $("#nonPrimariaNuovaFotoArticolo").prop("checked") === true);
 
         this.CaricaChiedendoSeOmonima(file, dati, function () {
             ME.AnnullaFotoArticolo();
