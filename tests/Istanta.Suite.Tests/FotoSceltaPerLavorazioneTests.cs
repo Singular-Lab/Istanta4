@@ -369,7 +369,8 @@ public class FotoSceltaPerLavorazioneTests
 
         Assert.Contains("bool soloArchivio = _file.salvaInArchivioSenzaUso && _file.tipo == TipoFoto.Foto && _file.uploadMethod != FileInddUploadMethod.RelativoAllaLavorazione;", upload);
         //Non spegne le altre e, mantenuta e rinominata, nasce disattiva (selezioneNuovaFoto).
-        Assert.Contains("var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare || soloArchivio);", upload);
+        //TASK-78558a49: anche «Non metterla come primaria» non spegne le altre.
+        Assert.Contains("var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare || soloArchivio || nonPrimaria);", upload);
         var (stato, attiva, spegne) = Istanta.Utility.Main.selezioneNuovaFoto(true);
         Assert.Equal((byte)StatoSelezioneFoto.NonSelezionata, stato);
         Assert.False(attiva);
@@ -396,12 +397,13 @@ public class FotoSceltaPerLavorazioneTests
     {
         string sovrascrivi = Tra(SorgenteDelCaricamento(), "if (artFoto != null && _file.uploadMethod == FileInddUploadMethod.Sovrascrivi)", "else if (_file.uploadMethod == FileInddUploadMethod.Mantieni)");
 
-        //La data decide la foto in uso fra le attive: con «Salva in archivio» non si tocca.
-        Assert.Contains("if (!soloArchivio)\n                                        {\n                                            foto.DataModifica = DateTime.Now;", sovrascrivi);
+        //La data decide la foto in uso fra le attive: con «Salva in archivio» non si tocca
+        //(TASK-78558a49: e nemmeno con «Non metterla come primaria»).
+        Assert.Contains("if (!soloArchivio && !nonPrimaria)\n                                        {\n                                            foto.DataModifica = DateTime.Now;", sovrascrivi);
         Assert.Contains("foto.Hash = md5;", sovrascrivi);
         Assert.Contains("foto.GuidId = guidOlympo;", sovrascrivi);
         //Stato, selezione e ambito cambiano solo senza «Salva in archivio».
-        string inUso = Tra(sovrascrivi, "if (!soloArchivio)\n                                    {\n                                        artFoto.Attiva = true;", "TogliCopie(");
+        string inUso = Tra(sovrascrivi, "if (!soloArchivio && !nonPrimaria)\n                                    {\n                                        artFoto.Attiva = true;", "TogliCopie(");
         Assert.Contains("artFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;", inUso);
         Assert.Contains("RimuoviDuplicatiRiassorbiti(", inUso);
     }

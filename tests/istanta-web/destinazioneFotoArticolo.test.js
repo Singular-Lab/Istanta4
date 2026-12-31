@@ -87,6 +87,21 @@ test('la destinazione entra nei dati del caricamento', () => {
     assert.strictEqual(dati.archiviaSenzaSelezionare, true, 'caricarla non vuol dire volerla in uso');
 });
 
+// TASK-78558a49: la casella «Non metterla come primaria» arriva al server solo se spuntata.
+test('«Non metterla come primaria» entra nei dati del caricamento solo se spuntata', () => {
+    const destinazione = { area: 'NORD', canale: 'GDO' };
+    assert.strictEqual(Archivio.datiNuovaFotoArticolo('6119227', 'scatto.psd', destinazione, true).nonPrimaria, true);
+    assert.strictEqual(Archivio.datiNuovaFotoArticolo('6119227', 'scatto.psd', destinazione, false).nonPrimaria, false);
+    assert.strictEqual(Archivio.datiNuovaFotoArticolo('6119227', 'scatto.psd', destinazione).nonPrimaria, false);
+    assert.strictEqual(Archivio.datiNuovaFotoArticolo('6119227', 'scatto.psd', destinazione, 'on').nonPrimaria, false);
+    //Sostituendo un'omonima la casella resta.
+    assert.strictEqual(Archivio.conSostituzione(Archivio.datiNuovaFotoArticolo('6119227', 'scatto.psd', destinazione, true)).nonPrimaria, true);
+
+    const archivio = sorgente('Istanta/wwwroot/js/archivio.js');
+    assert.ok(archivio.includes('$("#nonPrimariaNuovaFotoArticolo").prop("checked") === true);'), 'la Conferma legge la casella');
+    assert.ok(archivio.includes('$("#nonPrimariaNuovaFotoArticolo").prop("checked", false);'), 'Annulla e il caricamento riuscito la tolgono');
+});
+
 /* ---- quando si puo' archiviare ---- */
 
 test('senza file o senza destinazione non si archivia', () => {

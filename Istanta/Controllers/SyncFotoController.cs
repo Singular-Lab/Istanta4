@@ -2145,6 +2145,9 @@ namespace Istanta.Controllers
                 //I20-1307: «Salva in archivio» dal Plugin. La foto entra in archivio disattiva e non
                 //selezionata, qualunque sia il nome, e i meta della lavorazione non si toccano.
                 bool soloArchivio = _file.salvaInArchivioSenzaUso && _file.tipo == TipoFoto.Foto && _file.uploadMethod != FileInddUploadMethod.RelativoAllaLavorazione;
+                //TASK-78558a49: «Non metterla come primaria» dalla Scheda articolo. La foto nuova nasce attiva
+                //ma piu' vecchia della foto in uso; un'omonima sostituita cambia il file e basta.
+                bool nonPrimaria = _file.nonPrimaria && !soloArchivio && _file.tipo == TipoFoto.Foto && _file.uploadMethod != FileInddUploadMethod.RelativoAllaLavorazione;
 
 
                 //Collegamento ad Olympus
@@ -2291,7 +2294,7 @@ namespace Istanta.Controllers
                                 //dire anche non spegnere quella in uso: il caricamento disattiva
                                 //le altre prima ancora di creare la nuova, e l'articolo
                                 //resterebbe senza nessuna foto attiva.
-                                var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare || soloArchivio);
+                                var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare || soloArchivio || nonPrimaria);
 
                                 if (nascita.spegniLeAltre && _file.tracciatoArea != null && _file.tracciatoCanale != null)
                                 {
@@ -2318,7 +2321,7 @@ namespace Istanta.Controllers
                                         //I20-1307: «Salva in archivio» cambia il file e basta. La data
                                         //decide la foto in uso fra le attive: aggiornarla metterebbe in
                                         //uso una foto che non lo era.
-                                        if (!soloArchivio)
+                                        if (!soloArchivio && !nonPrimaria)
                                         {
                                             foto.DataModifica = DateTime.Now;
                                         }
@@ -2332,8 +2335,8 @@ namespace Istanta.Controllers
                                     }
 
                                     //I20-1307: con «Salva in archivio» la foto resta in uso, o no, come
-                                    //prima, e nel suo ambito.
-                                    if (!soloArchivio)
+                                    //prima, e nel suo ambito. TASK-78558a49: anche con «Non metterla come primaria».
+                                    if (!soloArchivio && !nonPrimaria)
                                     {
                                         artFoto.Attiva = true;
                                         artFoto.Area = _file.area!;
@@ -2483,7 +2486,7 @@ namespace Istanta.Controllers
                                         nuovaFoto.Tipo = (Byte)_file.tipo;
                                         nuovaFoto.GuidId = guidOlympo;
 
-                                        result = RegistraFoto(articolo, nuovaFoto);
+                                        result = nonPrimaria ? RegistraFotoNonPrimaria(articolo, nuovaFoto) : RegistraFoto(articolo, nuovaFoto);
                                     }
 
                                 }
@@ -2505,7 +2508,7 @@ namespace Istanta.Controllers
                                 nuovaFoto.GuidId = guidOlympo;
                                 nuovaFoto.Tipo = (Byte)_file.tipo;
 
-                                result = RegistraFoto(articolo, nuovaFoto);
+                                result = nonPrimaria ? RegistraFotoNonPrimaria(articolo, nuovaFoto) : RegistraFoto(articolo, nuovaFoto);
                             }
 
                             //await this.RimuoviFotoDaMeta(_file, id_operazione);
@@ -2929,6 +2932,21 @@ namespace Istanta.Controllers
 
             articolo.ArticoliFotos!.Add(nuova);
             return nuova;
+        }
+
+        /// TASK-78558a49: registra una foto del prodotto caricata con «Non metterla come primaria»: attiva,
+        /// con la data di modifica di RegistroFotoArticolo.DataModificaNonPrimaria. Se l'articolo aveva gia'
+        /// la riga (stesso GUID e ambito) ed era la foto in uso, resta in uso con la sua data.
+        ArticoliFoto RegistraFotoNonPrimaria(Articoli articolo, ArticoliFoto nuova)
+        {
+            var riusata = RegistroFotoArticolo.GiaRegistrata(articolo.ArticoliFotos!, nuova.GuidId, nuova.Area, nuova.Canale);
+            DateTime? dataDaTenere = riusata != null && ReferenceEquals(RegistroFotoArticolo.FotoInUso(articolo.ArticoliFotos), riusata)
+                ? riusata.DataModifica
+                : null;
+
+            var registrata = RegistraFoto(articolo, nuova);
+            registrata.DataModifica = RegistroFotoArticolo.DataModificaNonPrimaria(articolo.ArticoliFotos, registrata, dataDaTenere, DateTime.Now);
+            return registrata;
         }
 
         // Dopo aver cambiato guid o ambito a una riga, le altre dell'articolo con lo stesso guid nello
