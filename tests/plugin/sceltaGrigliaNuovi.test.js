@@ -173,3 +173,40 @@ test("il pulsante Impagina in coda controlla la griglia prima di chiedere confer
     const riempi = pannelli.substring(pannelli.indexOf("    _refreshPickerLibreriaNuovi() {"), pannelli.indexOf("    _renderNuoviTable() {"));
     assert.doesNotMatch(riempi, /selectedLibraryItemName = nomeBase/);
 });
+
+/* IST-682: Impagina in coda riscarica le regole del CssFramework prima di impaginare, come Reimpagina.
+ * Senza, i box uscivano con la copia locale delle regole, vecchia se il CssFramework era cambiato sul
+ * server dopo l'apertura del Plugin. */
+
+test("Impagina in coda chiede di riscaricare il CssFramework prima della prima pagina", async () => {
+    const ordine = [];
+    const state = statoNuovi("4x4_SS");
+    await conSostituti(globalThis, {
+        messaggioUtente: () => {},
+        showLoading: () => {},
+        hideLoading: () => {},
+        CssFramework: { richiediDiScaricareFramework: () => ordine.push("riscarica") }
+    }, () => conSostituti(ReportIntegrita, {
+        _confrontoNuoviState: state,
+        _updateMassiveLoadingNuovi: async () => {},
+        _createPageAtEnd: () => { ordine.push("pagina"); return null; }
+    }, () => ReportIntegrita._impaginaTuttiNuoviInCoda()));
+
+    assert.deepStrictEqual(ordine, ["riscarica", "pagina"]);
+});
+
+test("senza griglia scelta Impagina in coda non riscarica il CssFramework", async () => {
+    const chiamate = [];
+    const state = statoNuovi("");
+    await conSostituti(globalThis, {
+        messaggioUtente: () => {},
+        showLoading: () => {},
+        hideLoading: () => {},
+        CssFramework: { richiediDiScaricareFramework: () => chiamate.push(1) }
+    }, () => conSostituti(ReportIntegrita, {
+        _confrontoNuoviState: state,
+        _createPageAtEnd: () => null
+    }, () => ReportIntegrita._impaginaTuttiNuoviInCoda()));
+
+    assert.strictEqual(chiamate.length, 0);
+});
