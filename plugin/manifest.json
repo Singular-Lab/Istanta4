@@ -1,7 +1,7 @@
 {
   "id": "PluginIstantaImpaginazione",
   "name": "IstantaImpaginazione",
-  "version": "2.1.14",
+  "version": "2.1.15",
   "main": "index.html",
   "manifestVersion": 5,
   "host": [
