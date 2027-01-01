@@ -6,7 +6,7 @@
 # tests/plugin/pacchettoPlugin.test.js li prova tutti e due con gli stessi casi. Il perche' di ogni
 # passo e' spiegato nei commenti di pacchetto-plugin.sh.
 #
-# Il .ccx si chiama <id>_<app>.ccx e viene chiuso in <id>_<app>_<versione con _>.zip, da caricare
+# Il .ccx si chiama <id>_<app>.ccx e viene chiuso in <id>_<app>_<versione>.zip, da caricare
 # su FTP con il manifest.json sciolto che gli sta accanto (vedi pacchetto-plugin.sh).
 #
 # Lo zip si crea con System.IO.Compression e i percorsi con la barra normale: Compress-Archive di
@@ -137,7 +137,7 @@ if (-not $inRepository) { Fermo "lo script legge da git i file del Plugin, ma qu
 $USCITA = "dist/plugin/$CLIENTE"
 $CONTENUTO = "$USCITA/contenuto"
 $NOME = "${ID}_${APP}.ccx"
-$NOME_ZIP = "${ID}_${APP}_" + $VERSIONE_PACCHETTO.Replace('.', '_') + ".zip"
+$NOME_ZIP = "${ID}_${APP}_${VERSIONE_PACCHETTO}.zip"
 $uscitaCompleta = Join-Path $PSScriptRoot $USCITA
 $contenutoCompleto = Join-Path $PSScriptRoot $CONTENUTO
 if (Test-Path -LiteralPath $uscitaCompleta) { Remove-Item -LiteralPath $uscitaCompleta -Recurse -Force }

@@ -9,7 +9,7 @@
 # radice: si installa con un doppio clic, senza passare da UXP Developer Tool.
 #
 # Il .ccx si chiama <id>_<app>.ccx, come lo chiama UXP Developer Tool, e viene chiuso in
-# <id>_<app>_<versione con _ al posto dei punti>.zip: e' questo lo zip che si carica su FTP,
+# <id>_<app>_<versione>.zip (per esempio PluginIstantaImpaginazione_ID_2.1.16.zip): e' questo lo zip che si carica su FTP,
 # insieme al manifest.json sciolto che gli sta accanto e che il sistema di download legge.
 #
 # Nella copia:
@@ -224,7 +224,7 @@ fi
 USCITA="dist/plugin/$CLIENTE"
 CONTENUTO="$USCITA/contenuto"
 NOME="${ID}_${APP}.ccx"
-NOME_ZIP="${ID}_${APP}_${VERSIONE_PACCHETTO//./_}.zip"
+NOME_ZIP="${ID}_${APP}_${VERSIONE_PACCHETTO}.zip"
 rm -rf "$USCITA"
 mkdir -p "$CONTENUTO"
 
